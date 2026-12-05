@@ -156,6 +156,13 @@ pub enum GitAction {
         #[n(2)]
         expected_tree: String,
     },
+    #[n(37)]
+    TargetDiff {
+        #[n(0)]
+        directory: Option<ServerPath>,
+        #[n(1)]
+        line_limit: Option<u32>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -374,6 +381,22 @@ pub struct GitPreviewFile {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct GitTargetDiff {
+    #[n(0)]
+    pub worktree: ServerPath,
+    #[n(1)]
+    pub branch: Option<String>,
+    #[n(2)]
+    pub target: Option<String>,
+    #[n(3)]
+    pub diff: GitRawDiff,
+    #[n(4)]
+    pub files: Vec<GitPreviewFile>,
+    #[n(5)]
+    pub worktrees: Vec<GitWorktree>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
 pub enum GitBaseSwitch {
     #[n(0)]
     Updated,
@@ -430,6 +453,8 @@ pub enum GitReply {
         #[n(1)]
         message: String,
     },
+    #[n(21)]
+    TargetDiff(#[n(0)] Option<Box<GitTargetDiff>>),
 }
 
 impl GitRequest {
@@ -489,6 +514,13 @@ impl GitRequest {
             }
             GitAction::ChangesPreview { line_limit } | GitAction::StagedPreview { line_limit } => {
                 validate_line_limit(*line_limit)
+            }
+            GitAction::TargetDiff {
+                directory,
+                line_limit,
+            } => {
+                validate_line_limit(*line_limit)?;
+                directory.as_ref().map_or(Ok(()), validate_absolute_path)
             }
             GitAction::CommitAll {
                 message,
