@@ -11,8 +11,6 @@ flowchart LR
     DESKTOP <-->|"SSH · muxy stdio<br/>from another computer"| LOCAL
     DESKTOP <-->|"TLS · after pairing<br/>from another computer"| NETWORK
     TUI <-->|"SSH · muxy stdio<br/>from another computer"| LOCAL
-    PHONE["Phone app"] <-->|"TLS · after pairing"| NETWORK
-    PHONE <-->|"SSH · muxy stdio"| LOCAL
     subgraph SERVER["muxy-server · one per profile"]
         LOCAL["Local listener"]
         NETWORK["Network listener · opt-in"]
@@ -46,7 +44,6 @@ flowchart TB
     APP --> CLIENT["muxy-client"]
     CLI["muxy-cli"] --> APPCORE
     CLI --> CLIENT
-    MOBILE["muxy-mobile"] --> CLIENT
     CLIENT --> PROTOCOL["muxy-protocol"]
     APPCORE --> PROTOCOL
     SERVER["muxy-server"] --> TERMINAL["muxy-terminal"]
@@ -61,7 +58,6 @@ flowchart TB
 | `muxy-app-core` | The app model without UI, shared by desktop and terminal UI: layouts, workspaces, settings, extensions. |
 | `muxy-cli` | The `muxy` command: CLI and terminal UI. |
 | `muxy-client` | Connects to a server, starting a local one if needed. |
-| `muxy-mobile` | The client library for phones, with Swift and Kotlin bindings. |
 | `muxy-protocol` | Messages, encoding, screen types, and transports. |
 | `muxy-server` | The server: projects, sessions, history, Git, files, and mobile access. |
 | `muxy-terminal` | Wraps the Ghostty terminal and the PTY. |
@@ -165,8 +161,6 @@ flowchart LR
 - Apps get agent status from the server. They never read terminal output
   themselves.
 - One desktop app delivers system notifications, so alerts are never doubled.
-- The server sends paired phones encrypted push notifications through the
-  `muxy.app` relay. See [Mobile](./mobile.md#push-notifications).
 
 ## Updates
 

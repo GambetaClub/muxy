@@ -268,6 +268,5 @@ basics either way:
 - [How Muxy works](../features/server.md): the server, sessions, and history.
 - [Projects](../features/projects.md), [Terminal](../features/terminal.md), and
   [Keyboard shortcuts](keyboard-shortcuts.md).
-- [Remote servers](../features/remote-servers.md) and
-  [Mobile](../features/mobile.md).
+- [Remote servers](../features/remote-servers.md).
 - [Settings](settings.md) and [Troubleshooting](troubleshooting.md).

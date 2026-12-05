@@ -135,7 +135,7 @@ Everything lives in one profile folder:
 | `server.log` | Server log |
 | `server.sock` | The socket apps connect to |
 | `sessions/` | Projects, sessions, saved terminal output, and the programs to resume |
-| `remote.json` | Mobile access settings, paired phones, and their push notification registrations |
+| `remote.json` | Client access settings and paired devices |
 | `settings.toml`, `terminal.toml`, `themes/` | Desktop app settings, see [Settings](../user-guide/settings.md) |
 | `tui-state.json` | Terminal UI layouts |
 

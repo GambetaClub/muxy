@@ -19,13 +19,13 @@ On macOS, choose **About Gambeterm** from the app menu to open
 | Keyboard | Every shortcut. See [Keyboard shortcuts](keyboard-shortcuts.md) |
 | Commands | Your own commands, each run in a new tab, with optional shortcuts |
 | Terminal | Fonts, spacing, transparency, vibrancy, colors, cursor, padding, selection, scrolling, Option keys, key bindings |
-| Servers | This computer's [server](../features/server.md#settings): connect, restart and stop, shell, history, shell integration, and [program resume](../features/server.md#program-resume); the [phones](../features/mobile.md) and computers paired as clients; and [remote servers](../features/remote-servers.md) |
+| Servers | This computer's [server](../features/server.md#settings): connect, restart and stop, shell, history, shell integration, and [program resume](../features/server.md#program-resume); the computers paired as clients; and [remote servers](../features/remote-servers.md) |
 | Extensions | Installed extensions and the marketplace |
 | AI | Tools and prompts for [Git](../features/git.md) actions, and for rewriting the Rich Input |
 | Backup & Restore | Export, restore, and import from 1.x |
 | About | App name, version, channel |
 
-To pair phones and computers, see [Mobile](../features/mobile.md) and
+To pair computers, see
 [Remote servers](../features/remote-servers.md#pair-with-another-computer).
 
 ## Files

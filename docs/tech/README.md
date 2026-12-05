@@ -7,7 +7,6 @@ flowchart LR
     subgraph APPS["Apps · one shared client library"]
         DESKTOP["muxy-app<br/>desktop · Rust + GPUI"]
         TUI["muxy<br/>CLI and terminal UI · Ratatui"]
-        PHONE["Phone apps<br/>muxy-mobile SDK"]
     end
     SERVER["muxy-server<br/>Ghostty terminals · history · projects"]
     REMOTE["muxy-server<br/>on another computer"]
@@ -15,8 +14,6 @@ flowchart LR
     TUI <-->|"Unix socket"| SERVER
     DESKTOP <-->|"SSH · muxy stdio, or TLS after pairing"| REMOTE
     TUI <-->|"SSH · muxy stdio"| REMOTE
-    PHONE <-->|"TLS"| SERVER
-    PHONE <-->|"SSH · muxy stdio"| REMOTE
 ```
 
 The big ideas:
@@ -26,8 +23,8 @@ The big ideas:
    of styled text and draw them.
 2. **Only changes are sent.** About 60 times a second the server sends the rows
    that changed. A slow app gets one merged update, never a backlog.
-3. **One client library.** The desktop app, the terminal UI, and the phone apps
-   all use the same Rust client and protocol.
+3. **One client library.** The desktop app and the terminal UI use the same
+   Rust client and protocol.
 4. **The protocol only grows.** New fields and messages don't break older
    builds.
 
@@ -37,4 +34,3 @@ The big ideas:
    travels.
 2. [Protocol](./protocol.md): how apps and the server talk, and the
    compatibility rules.
-3. [Mobile](./mobile.md): how phones pair and connect.
