@@ -88,7 +88,7 @@ def signing_identity(requested):
 
 
 def package_app(directory, binaries, version, identity):
-    app = directory / "Muxy Beta.app"
+    app = directory / "Gambeterm Beta.app"
     contents = app / "Contents"
     executables = contents / "MacOS"
     resources = contents / "Resources"
@@ -100,7 +100,7 @@ def package_app(directory, binaries, version, identity):
     if version == "2.0.0-beta-0":
         info = bundle_info("2.0.0-beta.1", "1")
         info.update(CFBundleVersion="0", MuxyVersion=version,
-                    CFBundleGetInfoString="Muxy Beta " + version)
+                    CFBundleGetInfoString="Gambeterm Beta " + version)
     else:
         info = bundle_info(version, build_number(version))
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
@@ -139,7 +139,7 @@ def install(artifact, bin_dir, app_dir=None):
     bin_dir.mkdir(parents=True, exist_ok=True)
     with (bin_dir / ".muxy-build-install.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        destination = app_dir / "Muxy Beta.app" if app_dir else bin_dir / ".muxy-local"
+        destination = app_dir / "Gambeterm Beta.app" if app_dir else bin_dir / ".muxy-local"
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.is_symlink() or (destination.exists() and not destination.is_dir()):
             raise ValueError(f"Expected a regular installation directory: {destination}")

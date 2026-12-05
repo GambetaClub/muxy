@@ -58,13 +58,22 @@ mod tests {
     #[test]
     fn store_links_open_the_extension_in_their_own_channel_only() {
         for (channel, text) in [
-            (Channel::Stable, "muxy://extensions/install/git-status"),
-            (Channel::Beta, "muxy-beta://extensions/install/git-status"),
-            (Channel::Stable, "MUXY://Extensions/Install/git-status/"),
-            (Channel::Stable, "muxy://extensions/install/git%2Dstatus"),
+            (Channel::Stable, "gambeterm://extensions/install/git-status"),
+            (
+                Channel::Beta,
+                "gambeterm-beta://extensions/install/git-status",
+            ),
             (
                 Channel::Stable,
-                "muxy://extensions/install/git-status?ref=store#top",
+                "GAMBETERM://Extensions/Install/git-status/",
+            ),
+            (
+                Channel::Stable,
+                "gambeterm://extensions/install/git%2Dstatus",
+            ),
+            (
+                Channel::Stable,
+                "gambeterm://extensions/install/git-status?ref=store#top",
             ),
         ] {
             assert_eq!(
@@ -74,29 +83,32 @@ mod tests {
             );
         }
         assert_eq!(
-            ExtensionLink::parse_in(Channel::Beta, "muxy://extensions/install/git-status"),
+            ExtensionLink::parse_in(Channel::Beta, "gambeterm://extensions/install/git-status"),
             None
         );
         assert_eq!(
-            ExtensionLink::parse_in(Channel::Stable, "muxy-beta://extensions/install/git-status"),
+            ExtensionLink::parse_in(
+                Channel::Stable,
+                "gambeterm-beta://extensions/install/git-status"
+            ),
             None
         );
     }
 
     #[test]
     fn links_that_name_no_valid_extension_are_refused() {
-        let long = format!("muxy://extensions/install/{}", "a".repeat(MAX_LINK));
+        let long = format!("gambeterm://extensions/install/{}", "a".repeat(MAX_LINK));
         for text in [
-            "muxy://extensions/install",
-            "muxy://extensions/install/",
-            "muxy://extensions/git-status",
-            "muxy://extensions/install/git/status",
-            "muxy://extensions/install/git%2Fstatus",
-            "muxy://extensions/install/..",
-            "muxy://extensions/install/.hidden",
-            "muxy://extensions/install/bad%zz",
-            "muxy://extensions/install/bad%2",
-            "muxy://session/7",
+            "gambeterm://extensions/install",
+            "gambeterm://extensions/install/",
+            "gambeterm://extensions/git-status",
+            "gambeterm://extensions/install/git/status",
+            "gambeterm://extensions/install/git%2Fstatus",
+            "gambeterm://extensions/install/..",
+            "gambeterm://extensions/install/.hidden",
+            "gambeterm://extensions/install/bad%zz",
+            "gambeterm://extensions/install/bad%2",
+            "gambeterm://session/7",
             "https://extensions/install/git-status",
             &long,
         ] {

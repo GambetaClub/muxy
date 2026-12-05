@@ -167,7 +167,6 @@
 "Add the %@ marketplace before installing from it." = "Add the %@ marketplace before installing from it.";
 "Add the essentials" = "Add the essentials";
 "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"" = "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"";
-"Added %lld projects and %lld workspaces from Muxy 1.x. Projects, tabs, and workspaces you already had are unchanged." = "Added %lld projects and %lld workspaces from Muxy 1.x. Projects, tabs, and workspaces you already had are unchanged.";
 "Adding…" = "Adding…";
 "Additional Prompt" = "Additional Prompt";
 "Additional instructions" = "Additional instructions";
@@ -1006,7 +1005,6 @@
 "History budget is too large" = "History budget is too large";
 "History budget per session (MiB)" = "History budget per session (MiB)";
 "Home" = "Home";
-"Home directory is unavailable" = "Home directory is unavailable";
 "Home directory unavailable" = "Home directory unavailable";
 "Home page" = "Home page";
 "Homepage" = "Homepage";
@@ -1031,11 +1029,9 @@
 "Import cancelled." = "Import cancelled.";
 "Import from Muxy 1.x" = "Import from Muxy 1.x";
 "Import from another browser" = "Import from another browser";
-"Import installed 1.x" = "Import installed 1.x";
-"Import projects and workspaces" = "Import projects and workspaces";
 "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings." = "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings.";
 "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder." = "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder.";
-"Import supported settings and local projects from the installed 1.x app, only its projects and workspaces, or a backup file. Unsupported options are skipped." = "Import supported settings and local projects from the installed 1.x app, only its projects and workspaces, or a backup file. Unsupported options are skipped.";
+"Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped." = "Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped.";
 "Imported %lld cookies from %@ into “%@”" = "Imported %lld cookies from %@ into “%@”";
 "Imported %lld supported 1.x items." = "Imported %lld supported 1.x items.";
 "Imported %lld visits and %lld bookmarks from %@" = "Imported %lld visits and %lld bookmarks from %@";
@@ -1258,9 +1254,6 @@
 "Muxy %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there." = "Muxy %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there.";
 "Muxy %@ requires a server restart. You can update automatically when all terminal sessions end, or end them now. Terminal panes will close. App-only panes and settings will remain." = "Muxy %@ requires a server restart. You can update automatically when all terminal sessions end, or end them now. Terminal panes will close. App-only panes and settings will remain.";
 "Muxy %@ will install and restart the app when all terminal sessions end. Currently %lld sessions are running, including idle shells and detached sessions." = "Muxy %@ will install and restart the app when all terminal sessions end. Currently %lld sessions are running, including idle shells and detached sessions.";
-"Muxy 1.x has no projects or workspaces to import." = "Muxy 1.x has no projects or workspaces to import.";
-"Muxy 1.x was imported. Check these items:" = "Muxy 1.x was imported. Check these items:";
-"Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@" = "Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@";
 "Muxy Quick Terminal" = "Muxy Quick Terminal";
 "Muxy Settings" = "Muxy Settings";
 "Muxy Update" = "Muxy Update";
@@ -1315,7 +1308,6 @@
 "Next match" = "Next match";
 "Next screenshot" = "Next screenshot";
 "No Group" = "No Group";
-"No Muxy 1.x configuration was found on this computer. Choose a 1.x backup file instead." = "No Muxy 1.x configuration was found on this computer. Choose a 1.x backup file instead.";
 "No SSH? Pair instead" = "No SSH? Pair instead";
 "No Shortcut" = "No Shortcut";
 "No agent CLI is installed" = "No agent CLI is installed";

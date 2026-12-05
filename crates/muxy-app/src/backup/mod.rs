@@ -32,7 +32,6 @@ pub(super) const ROOTS: &[&str] = &[
 pub(super) const MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub(super) const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 pub(super) const PENDING: &str = "pending-import.muxy";
-const MIGRATION_CHECKED: &str = "legacy-import-checked";
 const LEGACY_SETTINGS: &[&str] = &[
     "settings.json",
     "keybindings.json",
@@ -59,131 +58,10 @@ pub(crate) struct PreparedImport {
     pub(super) files: Files,
     pub(super) restore: Restore,
     pub(crate) summary: String,
-    attention: Vec<String>,
     extensions: Option<extensions::Copies>,
 }
 
 type LegacyExtensions<'a> = Option<(&'a Path, &'a dyn Fn(&str) -> bool)>;
-
-pub(crate) fn prepare_installed(profile: &Path) -> Result<PreparedImport> {
-    let root = extensions::legacy_root();
-    prepare_from(
-        profile,
-        &legacy_directory()?,
-        root.as_deref()
-            .map(|root| (root, &extensions::enabled_in_legacy as _)),
-    )
-}
-
-pub(crate) struct LegacyProjects {
-    pub(crate) state: muxy_app_core::AppState,
-    pub(crate) settings: Settings,
-    report: ImportReport,
-}
-
-impl LegacyProjects {
-    pub(crate) fn summary(&self, projects: usize, workspaces: usize) -> Result<String> {
-        let mut summary = tr!(
-            "Added %lld projects and %lld workspaces from Muxy 1.x. Projects, tabs, and workspaces you already had are unchanged.",
-            projects,
-            workspaces
-        )
-        .to_string();
-        describe_left_out(&mut summary, &self.report)?;
-        Ok(summary)
-    }
-}
-
-pub(crate) fn installed_projects() -> Result<LegacyProjects> {
-    projects_from(&legacy_directory()?)
-}
-
-pub(crate) fn projects_from(source: &Path) -> Result<LegacyProjects> {
-    let files = archive::collect(source, LEGACY_PROJECTS)?;
-    let mut settings = Settings::default();
-    let (state, report) = muxy_app_core::backup::import_projects(
-        files.get("projects.json").map_or(b"[]", Vec::as_slice),
-        files.get("workspaces.json").map(Vec::as_slice),
-        files.get("project-groups.json").map(Vec::as_slice),
-        &files,
-        &mut settings,
-    )?;
-    if report.imported == 0 {
-        let mut reason = tr!("Muxy 1.x has no projects or workspaces to import.").to_string();
-        describe_left_out(&mut reason, &report)?;
-        return Err(reason.into());
-    }
-    Ok(LegacyProjects {
-        state,
-        settings,
-        report,
-    })
-}
-
-fn legacy_directory() -> Result<PathBuf> {
-    installed_legacy()?.ok_or_else(|| tr!("No Muxy 1.x configuration was found on this computer. Choose a 1.x backup file instead.").to_string().into())
-}
-
-fn installed_legacy() -> Result<Option<PathBuf>> {
-    let home =
-        std::env::home_dir().ok_or_else(|| tr!("Home directory is unavailable").to_string())?;
-    let path = home.join("Library/Application Support/Muxy");
-    Ok(path.is_dir().then_some(path))
-}
-
-pub(crate) fn migrate_installed(profile: &Path) -> Result<Option<String>> {
-    if std::env::var_os("MUXY_DIR").is_some() {
-        return Ok(None);
-    }
-    let Some(source) = installed_legacy()? else {
-        return Ok(None);
-    };
-    let root = extensions::legacy_root();
-    migrate_once(
-        profile,
-        &source,
-        root.as_deref()
-            .map(|root| (root, &extensions::enabled_in_legacy as _)),
-    )
-}
-
-fn migrate_once(
-    profile: &Path,
-    source: &Path,
-    extensions: LegacyExtensions<'_>,
-) -> Result<Option<String>> {
-    let checked = profile.join(MIGRATION_CHECKED);
-    if checked.try_exists()? || profile.join(PENDING).try_exists()? {
-        return Ok(None);
-    }
-    let state = muxy_app_core::store::load(profile.join("desktop-state.json"))?;
-    let untouched = state.projects().iter().all(|project| project.home)
-        && state.workspaces().is_empty()
-        && !transaction::applied_before(profile);
-    let notice = if untouched {
-        migrate_into(profile, source, extensions)
-    } else {
-        Ok(None)
-    };
-    std::fs::write(checked, b"")?;
-    notice
-}
-
-fn migrate_into(
-    profile: &Path,
-    source: &Path,
-    extensions: LegacyExtensions<'_>,
-) -> Result<Option<String>> {
-    let import = prepare_from(profile, source, extensions)?;
-    stage(profile, &import)?;
-    Ok((!import.attention.is_empty()).then(|| {
-        format!(
-            "{}\n{}",
-            tr!("Muxy 1.x was imported. Check these items:"),
-            checklist(&import.attention)
-        )
-    }))
-}
 
 pub(crate) fn export(
     profile: &Path,
@@ -301,7 +179,6 @@ fn prepare_from(
         files,
         restore,
         summary,
-        attention: report.attention,
         extensions: copies,
     })
 }

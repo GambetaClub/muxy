@@ -47,16 +47,7 @@ impl Boot {
                 .unwrap_or_else(|| std::path::Path::new(".")),
         );
         let profile = state_path.parent().ok_or("Missing profile directory")?;
-        let migration = crate::backup::migrate_installed(profile).unwrap_or_else(|error| {
-            Some(
-                tr!(
-                    "Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@",
-                    error.to_string()
-                )
-                .to_string(),
-            )
-        });
-        let import_message = crate::backup::apply_pending(profile)?.or(migration);
+        let import_message = crate::backup::apply_pending(profile)?;
         reset_close_shortcuts_once(profile);
         let state = store::load(&state_path)?;
         let settings =

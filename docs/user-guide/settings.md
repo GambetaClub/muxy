@@ -5,7 +5,7 @@ tab. Use the search box to find a setting. Changes apply immediately, and
 Settings works while the server is offline. Close it with the tab’s close button
 or `Cmd+W`; pending edits are saved.
 
-On macOS, choose **About Muxy** (or **About Muxy Beta**) from the app menu to open
+On macOS, choose **About Gambeterm** (or **About Gambeterm Beta**) from the app menu to open
 **Settings → About** in the same Settings tab.
 
 ## Sections
@@ -173,12 +173,11 @@ to Hidden never floats, and `Cmd+B` expands it into the floating panel.
 
 ## Import from Muxy 1.x
 
-**Import installed 1.x** reads Muxy 1.x's settings from this Mac. **Choose
-file…** takes a 1.x `.muxy` backup or `settings.json`. Muxy imports supported
-settings, shortcuts, custom commands, local projects, workspaces, worktrees, and
-terminal tabs, and lists what it skipped. Projects, tabs, and workspaces you
-already have are kept. **Import installed 1.x** also brings the default shell
-and extensions.
+**Choose file…** takes a 1.x `.muxy` backup or `settings.json`. Gambeterm
+imports supported settings, shortcuts, custom commands, local projects,
+workspaces, worktrees, and terminal tabs, and lists what it skipped. Projects,
+tabs, and workspaces you already have are kept. Gambeterm never reads an
+installed Muxy's data on its own.
 
 ## Extensions
 

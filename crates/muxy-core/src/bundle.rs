@@ -131,7 +131,7 @@ fn identity(bundle: &Path) -> io::Result<String> {
 }
 
 fn lease_directory() -> io::Result<PathBuf> {
-    Ok(crate::paths::home_dir()?.join("Library/Application Support/Muxy Runtime/leases"))
+    Ok(crate::paths::home_dir()?.join("Library/Application Support/Gambeterm Runtime/leases"))
 }
 
 fn lease_file(directory: &Path, identity: &str) -> io::Result<File> {

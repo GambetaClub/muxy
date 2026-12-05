@@ -132,7 +132,7 @@ mod tests {
         }
         assert_eq!(
             link(7, Some(0xab), Some(Direction::Right)).link_in(Channel::Stable),
-            "muxy://session/7?server=000000000000000000000000000000ab&split=right"
+            "gambeterm://session/7?server=000000000000000000000000000000ab&split=right"
         );
     }
 
@@ -140,18 +140,18 @@ mod tests {
     fn links_from_browsers_and_newer_apps_still_open() {
         let server = "000000000000000000000000000000ab";
         for (text, expected) in [
-            ("MUXY://Session/7/", link(7, None, None)),
+            ("GAMBETERM://Session/7/", link(7, None, None)),
             (
-                "muxy://session/7/?split=down#top",
+                "gambeterm://session/7/?split=down#top",
                 link(7, None, Some(Direction::Down)),
             ),
-            ("muxy://session/7?split=left", link(7, None, None)),
+            ("gambeterm://session/7?split=left", link(7, None, None)),
             (
-                "muxy://session/7?tab=new&&split=right",
+                "gambeterm://session/7?tab=new&&split=right",
                 link(7, None, Some(Direction::Right)),
             ),
             (
-                &format!("muxy://session/7?server={server}"),
+                &format!("gambeterm://session/7?server={server}"),
                 link(7, Some(0xab), None),
             ),
         ] {
@@ -165,23 +165,23 @@ mod tests {
 
     #[test]
     fn links_that_could_reach_the_wrong_session_are_refused() {
-        let long = format!("muxy://session/7?note={}", "a".repeat(MAX_LINK));
+        let long = format!("gambeterm://session/7?note={}", "a".repeat(MAX_LINK));
         for text in [
-            "muxy://session/",
-            "muxy://session/0",
-            "muxy://session/-7",
-            "muxy://session/+7",
-            "muxy://session/7x",
-            "muxy://session/7/8",
-            "muxy://session/18446744073709551616",
-            "muxy://sessions/7",
-            "muxy://pair?v=1",
-            "muxy:session/7",
+            "gambeterm://session/",
+            "gambeterm://session/0",
+            "gambeterm://session/-7",
+            "gambeterm://session/+7",
+            "gambeterm://session/7x",
+            "gambeterm://session/7/8",
+            "gambeterm://session/18446744073709551616",
+            "gambeterm://sessions/7",
+            "gambeterm://pair?v=1",
+            "gambeterm:session/7",
             "https://session/7",
-            "muxy://session/7?server=devbox",
-            "muxy://session/7?server=",
-            "muxy://session/7?server=000000000000000000000000000000ab&server=000000000000000000000000000000ac",
-            "muxy://session/7?split=right&split=down",
+            "gambeterm://session/7?server=devbox",
+            "gambeterm://session/7?server=",
+            "gambeterm://session/7?server=000000000000000000000000000000ab&server=000000000000000000000000000000ac",
+            "gambeterm://session/7?split=right&split=down",
             &long,
         ] {
             assert_eq!(SessionLink::parse_in(Channel::Stable, text), None, "{text}");

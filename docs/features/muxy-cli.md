@@ -227,8 +227,8 @@ a Muxy terminal it defaults to that terminal, so an agent can hand its own
 terminal to a dashboard or another app.
 
 ```bash
-muxy session link                   # muxy://session/42?server=…
-muxy session link 42 --split right  # muxy://session/42?server=…&split=right
+muxy session link                   # gambeterm://session/42?server=…
+muxy session link 42 --split right  # gambeterm://session/42?server=…&split=right
 ```
 
 Opening the link raises the desktop app on this computer, starting it if needed,
@@ -236,10 +236,10 @@ and selects the project, worktree, and tab that show the terminal. If no tab
 shows it, Muxy opens it in a new tab of its project. With `--split right` or
 `--split down`, it splits the selected pane of that project instead.
 
-- The link is `muxy://session/<id>`, with `server=<MUXY_SERVER_ID>` and
+- The link is `gambeterm://session/<id>`, with `server=<MUXY_SERVER_ID>` and
   `split=right|down` as options. Without `server`, it means this computer's
   server.
-- Muxy Beta links start with `muxy-beta://`, so each link opens the app whose
+- Gambeterm Beta links start with `gambeterm-beta://`, so each link opens the app whose
   server owns the terminal.
 - A terminal on a [remote server](remote-servers.md) opens too, once the app has
   connected to that server before. `--host` prints links for that server.

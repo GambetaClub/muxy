@@ -336,11 +336,16 @@ mod tests {
     #[test]
     fn the_app_is_registered_by_its_identifier_with_its_name() {
         let activator = GUID::from_u128(0x25672a44_f13e_44de_9729_cd667e787c78);
-        let application = r"Software\Classes\AppUserModelId\com.muxy.app".to_owned();
+        let application = r"Software\Classes\AppUserModelId\club.gambeta.gambeterm".to_owned();
         assert_eq!(
-            registration("com.muxy.app", "Muxy", activator, r"C:\Muxy\muxy-app.exe"),
+            registration(
+                "club.gambeta.gambeterm",
+                "Gambeterm",
+                activator,
+                r"C:\Gambeterm\muxy-app.exe"
+            ),
             [
-                (application.clone(), "DisplayName", "Muxy".to_owned()),
+                (application.clone(), "DisplayName", "Gambeterm".to_owned()),
                 (
                     application,
                     "CustomActivator",
@@ -350,7 +355,7 @@ mod tests {
                     r"Software\Classes\CLSID\{25672A44-F13E-44DE-9729-CD667E787C78}\LocalServer32"
                         .to_owned(),
                     "",
-                    r#""C:\Muxy\muxy-app.exe""#.to_owned()
+                    r#""C:\Gambeterm\muxy-app.exe""#.to_owned()
                 ),
             ]
         );

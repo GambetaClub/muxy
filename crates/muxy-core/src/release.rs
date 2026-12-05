@@ -11,22 +11,22 @@ impl Channel {
 
     pub const fn app_name(self) -> &'static str {
         match self {
-            Self::Beta => "Muxy Beta",
-            Self::Stable => "Muxy",
+            Self::Beta => "Gambeterm Beta",
+            Self::Stable => "Gambeterm",
         }
     }
 
     pub const fn bundle_identifier(self) -> &'static str {
         match self {
-            Self::Beta => "com.muxy-beta.app",
-            Self::Stable => "com.muxy.app",
+            Self::Beta => "club.gambeta.gambeterm-beta",
+            Self::Stable => "club.gambeta.gambeterm",
         }
     }
 
     pub const fn url_scheme(self) -> &'static str {
         match self {
-            Self::Beta => "muxy-beta",
-            Self::Stable => "muxy",
+            Self::Beta => "gambeterm-beta",
+            Self::Stable => "gambeterm",
         }
     }
 }
