@@ -651,6 +651,14 @@ impl Registry {
             .collect()
     }
 
+    pub(crate) fn session_processes(&self) -> Vec<muxy_protocol::SessionProcess> {
+        lock(&self.sessions)
+            .sessions
+            .values()
+            .map(SessionHandle::process)
+            .collect()
+    }
+
     pub fn handle(&self, id: SessionId) -> Option<SessionHandle> {
         lock(&self.sessions).sessions.get(&id).cloned()
     }

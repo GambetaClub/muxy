@@ -10,6 +10,7 @@ use crate::model::AppModel;
 pub(crate) enum Overlay {
     Updates,
     Server,
+    Memory,
     Webview,
     Popover,
     Native(Entity<super::native_modal::NativeModal>),
@@ -98,6 +99,7 @@ impl Overlay {
         match self {
             Self::Updates => &super::updates::UpdatesPopover,
             Self::Server => &super::server_status::ServerPopover,
+            Self::Memory => &super::memory::MemoryPopover,
             Self::Webview => &super::webview::modal::WebviewModal,
             Self::Popover => &super::webview::popover::ExtensionPopover,
             Self::Native(modal) => modal,

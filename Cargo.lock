@@ -4034,6 +4034,8 @@ dependencies = [
  "hayro-jpeg2000",
  "icns",
  "image",
+ "libc",
+ "libproc",
  "muxy-app-core",
  "muxy-client",
  "muxy-core",

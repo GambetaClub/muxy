@@ -22,6 +22,7 @@ pub(crate) mod git;
 mod insert_path;
 mod language;
 mod links;
+pub(crate) mod memory;
 pub(crate) mod onboarding;
 mod pairing;
 pub(crate) use pairing::PairingForm;
@@ -166,6 +167,7 @@ pub(crate) struct AppModel {
     server_probe_generation: u64,
     pub(crate) pairing: pairing::Pairing,
     server_anchor: muxy_ui::popover::PopoverAnchor,
+    pub(crate) memory: memory::Memory,
     pub(crate) remote_anchor: muxy_ui::popover::PopoverAnchor,
     pub(crate) extensions_anchor: muxy_ui::popover::PopoverAnchor,
     pub(crate) remote_selection: Vec<ServerId>,
@@ -651,6 +653,7 @@ impl AppModel {
             server_probe_generation: 0,
             pairing: pairing::Pairing::default(),
             server_anchor: Rc::default(),
+            memory: memory::Memory::default(),
             remote_anchor: Rc::default(),
             extensions_anchor: Rc::default(),
             remote_selection: Vec::new(),
@@ -758,6 +761,7 @@ impl AppModel {
                 .record((model.state.current_project().id, tab));
         }
         Self::start_diagnostics(cx);
+        Self::start_memory(cx);
         model.start_tips(window, cx);
         model.sync_ssh_proxy(cx);
         model.start_servers();

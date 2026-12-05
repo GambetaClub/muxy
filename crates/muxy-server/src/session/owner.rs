@@ -146,6 +146,7 @@ pub(crate) fn start(
         .start_reader(sender.clone())
         .map_err(ServerError::spawn_failed)?;
 
+    let pid = shell.pty.child_pid();
     let published = std::sync::Arc::new(super::Published::new(&info, notifier));
     let owner_published = std::sync::Arc::clone(&published);
     let session = info.clone();
@@ -226,7 +227,7 @@ pub(crate) fn start(
     ready
         .recv()
         .map_err(|_| ServerError::spawn_failed("session thread stopped before it was ready"))??;
-    Ok(SessionHandle::new(info, sender, published))
+    Ok(SessionHandle::new(info, pid, sender, published))
 }
 
 fn set_colors(

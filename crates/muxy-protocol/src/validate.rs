@@ -278,6 +278,7 @@ fn validate_request(body: &RequestBody) -> Result<(), ErrorCode> {
         | RequestBody::DeferImages
         | RequestBody::StreamImages
         | RequestBody::ShareImages
+        | RequestBody::ListSessionProcesses
         | RequestBody::ReadRemoteAccess
         | RequestBody::StartPairing
         | RequestBody::CancelPairing
@@ -431,6 +432,7 @@ fn validate_reply(body: &ReplyBody) -> Result<(), ErrorCode> {
         | ReplyBody::ImagesDeferred
         | ReplyBody::ImagesStreamed
         | ReplyBody::ImagesShared
+        | ReplyBody::SessionProcesses(_)
         | ReplyBody::ExecCancelled
         | ReplyBody::ActivityAcknowledged
         | ReplyBody::InputWritten

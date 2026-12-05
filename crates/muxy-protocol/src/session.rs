@@ -53,6 +53,14 @@ pub struct SessionInfo {
     pub directory: ServerPath,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct SessionProcess {
+    #[n(0)]
+    pub session: SessionId,
+    #[n(1)]
+    pub pid: u32,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ExitReason {
     Exited(i32),

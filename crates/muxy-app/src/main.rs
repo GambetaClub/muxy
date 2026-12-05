@@ -15,6 +15,8 @@ mod extensions;
 mod instance;
 #[cfg(test)]
 mod localization_tests;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod memory;
 mod model;
 mod navigation;
 mod opener;
@@ -46,6 +48,7 @@ mod views {
     pub(crate) mod floating_tab;
     pub(crate) mod font_picker;
     pub(crate) mod git;
+    pub(crate) mod memory;
     pub(crate) mod menu;
     pub(crate) mod move_drag;
     pub(crate) mod native_modal;

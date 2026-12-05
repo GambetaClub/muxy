@@ -106,8 +106,22 @@ impl Message {
         samples.extend(activity_samples(session));
         samples.extend(remote_samples());
         samples.extend(push_samples());
+        samples.extend(session_process_samples(session));
         samples
     }
+}
+
+fn session_process_samples(session: SessionId) -> [Message; 2] {
+    [
+        Message::Request {
+            id: RequestId(12),
+            body: RequestBody::ListSessionProcesses,
+        },
+        Message::Reply {
+            id: RequestId(12),
+            body: ReplyBody::SessionProcesses(vec![crate::SessionProcess { session, pid: 4242 }]),
+        },
+    ]
 }
 
 fn push_samples() -> Vec<Message> {
