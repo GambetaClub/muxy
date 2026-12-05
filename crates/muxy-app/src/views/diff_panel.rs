@@ -773,17 +773,19 @@ fn file_row(
     }
 }
 
-fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
+fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
     let path = display_path(file);
     let (folder, name) = path
         .rsplit_once('/')
         .map_or((None, path.as_str()), |(folder, name)| {
-            (Some(folder.to_owned()), name)
+            ((!compact).then(|| folder.to_owned()), name)
         });
     let renamed = match (&file.old_path, &file.new_path) {
-        (Some(old), Some(new)) if old != new => Some(String::from_utf8_lossy(&old.0).into_owned()),
+        (Some(old), Some(new)) if old != new && !compact => {
+            Some(String::from_utf8_lossy(&old.0).into_owned())
+        }
         _ => None,
     };
     div()
@@ -860,7 +862,7 @@ fn file_body(
     let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
     let compact = measured > 0.0 && measured < MORE_BELOW;
     let toolbar = bar(model)
-        .child(file_title(file, model))
+        .child(file_title(file, compact, model))
         .child(div().flex_1())
         .when(!file.binary, |toolbar| {
             toolbar.child(counts(file.added, file.removed, &model.theme))
@@ -1209,9 +1211,7 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
 }
 
 fn counter_width(count: usize, m: Metrics) -> Pixels {
-    let longest = tr!("%lld of %lld", count, count)
-        .len()
-        .max(tr!("%lld changes", count).len());
+    let longest = tr!("%lld of %lld", count, count).len();
     #[allow(
         clippy::cast_precision_loss,
         reason = "A label is a few dozen characters"
