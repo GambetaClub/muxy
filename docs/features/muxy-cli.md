@@ -5,10 +5,8 @@ projects, terminal sessions, worktrees, server settings, and phone access. No
 desktop app is needed, so it works on Linux and over SSH too.
 
 Commands work with what the server owns: projects and sessions. Tabs, panes, and
-workspaces belong to each app, so there are no commands for them. Browser tabs
-are the exception: they live in the desktop app, and `muxy browser` talks to
-the app on this computer. The [terminal UI](terminal-ui.md) is an app of its
-own, with its own layout.
+workspaces belong to each app, so there are no commands for them. The
+[terminal UI](terminal-ui.md) is an app of its own, with its own layout.
 
 ## Install
 
@@ -62,7 +60,6 @@ muxy help session send  # help for one subcommand
 | `muxy settings get\|set` | Reads or changes [server settings](server.md#settings). |
 | `muxy config list\|get\|set\|unset\|reload` | Reads or changes the desktop app's settings on this computer and applies them to the running app. See [App settings](#app-settings). |
 | `muxy activity list\|ack` | Reads or clears [AI agent](ai-agents.md) activity. |
-| `muxy browser open\|list\|read\|click\|…` | Drives browser tabs in the desktop app on this computer. See [Browser control](#browser-control). |
 | `muxy extension list\|status\|logs\|load\|enable\|disable\|reload\|unload\|validate\|publish\|dev\|pages\|open\|run\|emit\|page` | Manages, develops, and tests extensions in the desktop app on this computer. See [Extension commands](#extension-commands). |
 | `muxy status <state> [--app APP] [--msg TEXT]` | Tells the terminal what a script is doing (OSC 7501): `idle`, `working`, `done`, `blocked`, `error`, or `clear`. Needs no server. |
 | `muxy exec <project> -- <program> [args]` | Runs a program in the project folder, without a shell. |
@@ -128,7 +125,7 @@ them too.
 | `muxy extension open <name> panel:<id>\|tab:<type>\|modal:<entry> [--data JSON]` | Opens a panel, tab, or modal page, waits for it to load, and prints its page ID. |
 | `muxy extension run <name> <command>` | Runs one of the extension's commands, as the command palette does. |
 | `muxy extension emit <name> <event> [payload]` | Sends the extension an event its manifest lists, with a JSON object payload, to test how it reacts. |
-| `muxy extension page <action> <page-id> …` | Drives a page with the [browser](#browser-control) page actions: `read`, `screenshot [--out FILE]`, `eval`, `click`, `type`, `fill`, `press`, `select`, `hover`, `scroll-into-view`, `check`, `uncheck`, `is`, `wait`, `wait-for`, `get-text`, `get-html`, `get-value`, `get-attribute`, `get-count`, `find`, `snapshot`, and `storage get\|set\|clear`. |
+| `muxy extension page <action> <page-id> …` | Drives a page with these actions: `read`, `screenshot [--out FILE]`, `eval`, `click`, `type`, `fill`, `press`, `select`, `hover`, `scroll-into-view`, `check`, `uncheck`, `is`, `wait`, `wait-for`, `get-text`, `get-html`, `get-value`, `get-attribute`, `get-count`, `find`, `snapshot`, and `storage get\|set\|clear`. |
 
 ```bash
 muxy extension dev extensions/hello --once
@@ -243,26 +240,6 @@ shows it, Muxy opens it in a new tab of its project. With `--split right` or
   connected to that server before. `--host` prints links for that server.
 - A link to an ended terminal, or to a server the app doesn't know, shows an
   error and changes nothing.
-
-## Browser control
-
-```bash
-tab=$(muxy browser open localhost:3000)
-muxy browser wait-for-navigation "$tab"
-muxy browser fill "$tab" "#email" "me@example.com"
-muxy browser click "$tab" "button[type=submit]"
-muxy browser wait "$tab" --text "Welcome"
-muxy browser read "$tab"
-muxy browser screenshot "$tab" --out page.png
-muxy browser close "$tab"
-```
-
-- Browser commands need the desktop app and don't take `--host`. `open` starts
-  the app if it isn't running.
-- `open` prints the new tab's ID. Pass it to the other commands.
-- `snapshot` lists a page's interactive elements, each with a selector for
-  `click`, `fill`, or `type`.
-- `muxy browser --help` lists every command.
 
 ## Exit codes
 

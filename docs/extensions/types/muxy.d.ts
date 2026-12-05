@@ -60,8 +60,7 @@ declare namespace Muxy {
         kind: "extensionWebView";
         extension: { id: string; tabType: string; data?: JSONValue; singleton?: boolean };
       }
-    | { kind: "terminal"; directory?: string; command?: string }
-    | { kind: "browser"; url?: string };
+    | { kind: "terminal"; directory?: string; command?: string };
 
   type Edge = "left" | "right" | "up" | "down";
 
@@ -438,14 +437,6 @@ declare namespace Muxy {
       move(tabID: string, to: { index?: number; project?: string }): Promise<void>;
       moveToWindow(tabID: string): Promise<void>;
       dock(tabID: string): Promise<void>;
-    };
-    browser: {
-      open(url?: string, options?: { split?: boolean }): Promise<string>;
-      navigate(tabID: string, url: string): Promise<void>;
-      list(): Promise<{ tabId: string; title: string; url: string; profile: string; active: boolean }[]>;
-      read(tabID: string): Promise<{ title: string; url: string; text: string }>;
-      close(tabID: string): Promise<void>;
-      [action: string]: unknown;
     };
     panes: {
       list(): Promise<PaneInfo[]>;

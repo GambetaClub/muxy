@@ -51,7 +51,7 @@ pets. `references/panels.md` covers them.
 
    `open` takes `panel:<id>`, `tab:<type>` or `modal:<entry>` and prints the
    page ID once the page has loaded. `pages` lists the pages already open.
-   `page` takes the same actions as `muxy browser`: `snapshot` lists the
+   `page` drives the page: `snapshot` lists the
    interactive elements with selectors, `eval` runs JavaScript in the page and
    prints its result, and `screenshot --out` saves a PNG you can look at. Look
    at it in both light and dark themes when the extension draws its own
@@ -113,8 +113,7 @@ muxy extension publish my-extension
   package name changed, it prints why and the running copy stays as it was.
 - `unload` forgets an unpacked folder and keeps its files. It doesn't work on
   extensions installed from the marketplace.
-- `page` takes every page action `muxy browser` has except opening,
-  navigating, and cookies; run `muxy help extension page`.
+- `page` lists its actions in `muxy help extension page`.
 - There is no command to uninstall a marketplace extension, or to change what
   an extension may do. If the user wants that, they do it in **Settings →
   Extensions**.

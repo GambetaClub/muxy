@@ -152,8 +152,7 @@ running an older Muxy asks to be updated first.
   go to Finder or the system file manager.
 - The project-app picker in the topbar only opens the project when clicked;
   it never controls terminal file links.
-- Web links open in your system browser, or in the
-  [built-in browser](browser.md) when **Settings → Browser** says so.
+- Web links open in your system browser.
 - Dropping files on a terminal pastes their paths.
 - On a [remote server](remote-servers.md), dropped and pasted files are
   uploaded first and the remote path is pasted. `Cmd`-clicking a remote file

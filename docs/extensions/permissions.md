@@ -34,7 +34,6 @@ loading. Ask for the minimum.
 | `commands:run-script` | `runScript` commands |
 | `commands:exec` | `exec`, `execAsync` |
 | `shortcuts:register` | `shortcuts.register`, `shortcuts.unregister` |
-| `browser:read` / `browser:write` | Read / drive [browser tabs](../features/browser.md) with `muxy.browser` |
 | `ui:write` | Every `ui.*` call but `ui.state`: panels, layout, the command palette, Settings, history, floats, and the Quick Terminal |
 | `commands:read` / `commands:run` | `commands.list` / `commands.run` |
 | `composer:write` | `composer.*` |
