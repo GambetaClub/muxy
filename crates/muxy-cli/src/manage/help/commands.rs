@@ -198,7 +198,7 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
     (
         "mobile pair",
         "[--address HOST]...",
-        "Print a pairing code and wait for a phone. Repeat --address for DNS names or IPv4 addresses, without ports, up to 8 addresses in all.",
+        "Print a pairing link and wait for a device. Repeat --address for DNS names or IPv4 addresses, without ports, up to 8 addresses in all.",
     ),
     (
         "mobile revoke",

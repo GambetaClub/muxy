@@ -27,7 +27,6 @@ pub(crate) struct ClientAccess {
     stale: bool,
     cancel: bool,
     copy_link: bool,
-    pub(super) restore_off: bool,
     pub(crate) error: Option<String>,
     expiry: Option<Task<()>>,
 }
@@ -44,7 +43,6 @@ impl ClientAccess {
     pub(super) fn after_disconnect(&self) -> Self {
         Self {
             page_open: self.page_open,
-            restore_off: self.restore_off,
             ..Self::default()
         }
     }
@@ -75,15 +73,11 @@ impl AppModel {
         }
     }
 
-    fn client_access_shown(&self) -> bool {
-        self.servers_page_open() || self.onboarding_pairing_shown()
-    }
-
     pub(crate) fn sync_servers_page(&mut self, opened: bool, cx: &mut Context<Self>) {
         let page = self.servers_page_open();
         let returned = page && !self.client_access.page_shown;
         self.client_access.page_shown = page;
-        if !self.client_access_shown() {
+        if !page {
             self.withdraw_pairing(cx);
         } else if opened || returned {
             self.read_remote_access(cx);
@@ -103,7 +97,7 @@ impl AppModel {
     }
 
     pub(super) fn remote_access_changed(&mut self, cx: &mut Context<Self>) {
-        if self.client_access_shown() {
+        if self.servers_page_open() {
             self.read_remote_access(cx);
         }
     }
@@ -313,7 +307,7 @@ impl AppModel {
         match result {
             Ok(_)
                 if self.client_access.cancel
-                    || !(self.client_access_shown() || self.client_access.copy_link) =>
+                    || !(self.servers_page_open() || self.client_access.copy_link) =>
             {
                 self.client_access.cancel = true;
             }
@@ -361,33 +355,6 @@ impl AppModel {
             self.fail(error, cx);
         }
         self.continue_link_copy(cx);
-        self.settle_restored_access(cx);
-        self.continue_onboarding_pairing(cx);
         cx.notify();
-    }
-
-    pub(super) fn settle_restored_access(&mut self, cx: &mut Context<Self>) {
-        if !self.client_access.restore_off
-            || self.client_access.busy
-            || !self.client_access_available()
-        {
-            return;
-        }
-        let Some(enabled) = self
-            .client_access
-            .state
-            .as_ref()
-            .map(|state| state.settings.enabled)
-        else {
-            if self.client_access.error.is_none() {
-                self.read_remote_access(cx);
-            }
-            return;
-        };
-        if !enabled {
-            self.client_access.restore_off = false;
-        } else if self.client_access.error.is_none() {
-            self.set_client_access(false, cx);
-        }
     }
 }

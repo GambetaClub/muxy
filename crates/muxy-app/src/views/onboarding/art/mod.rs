@@ -2,7 +2,6 @@ mod agents;
 mod composer;
 mod extensions;
 pub(crate) mod kit;
-mod mobile;
 mod projects;
 mod remote;
 mod server;
@@ -26,8 +25,6 @@ use super::{ART_RADIUS, Layout};
 use crate::model::AppModel;
 use crate::model::onboarding::Step;
 use crate::views::shortcut_hints::key_glyph;
-
-pub(crate) const STORE_QR_MODULE: f32 = 3.0;
 
 const SCENE_FADE: f32 = 0.35;
 const OUTGOING_FADE: f32 = 0.22;
@@ -138,7 +135,6 @@ fn scene(step: Step, frame: &Frame) -> Div {
         Step::Agents => agents::scene(frame),
         Step::Composer => composer::scene(frame),
         Step::Remote => remote::scene(frame),
-        Step::Mobile => mobile::scene(frame),
         Step::Shortcuts => shortcuts::scene(frame),
     }
 }
@@ -152,7 +148,6 @@ fn still_time(step: Step) -> f32 {
         Step::Agents => agents::STILL,
         Step::Composer => composer::STILL,
         Step::Remote => remote::STILL,
-        Step::Mobile => mobile::STILL,
         Step::Shortcuts => shortcuts::STILL,
     }
 }
@@ -170,7 +165,6 @@ fn description(step: Step) -> gpui::SharedString {
         Step::Agents => tr!("AI agents working, waiting for you, and done."),
         Step::Composer => tr!("The composer open over two terminals, with a prompt being written."),
         Step::Remote => tr!("This computer connected to remote servers over SSH."),
-        Step::Mobile => tr!("A phone beside the code that pairs it."),
         Step::Shortcuts => tr!("Keys being pressed as a window splits and the palette opens."),
     }
 }

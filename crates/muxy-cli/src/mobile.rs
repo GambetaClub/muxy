@@ -4,7 +4,6 @@ use std::io::{self, Write};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use muxy_app_core::qr::{QUIET_ZONE, QrCode};
 use muxy_client::{Client, ClientEvent};
 use muxy_protocol::{ListenerStatus, RemoteAccessSettings, RemoteAccessState};
 
@@ -115,12 +114,10 @@ fn pair(client: &Client, addresses: Vec<String>) -> Result {
         .collect();
     let offer = client.start_pairing_with(addresses)?;
     let link = offer.invite.to_link();
-    let code = QrCode::encode(&link).ok_or("the pairing link does not fit in a QR code")?;
     let mut stdout = io::stdout().lock();
-    print_code(&mut stdout, &code)?;
     writeln!(
         stdout,
-        "\nScan with the Muxy app, or open this link on the phone:\n{link}\n\nWaiting for the phone. The code expires in 5 minutes; Ctrl-C cancels it."
+        "On the other computer, choose Pair with Link… in Settings → Servers and paste:\n{link}\n\nWaiting for it. The link expires in 5 minutes; Ctrl-C cancels it."
     )?;
     stdout.flush()?;
     drop(stdout);
@@ -150,27 +147,6 @@ fn pair(client: &Client, addresses: Vec<String>) -> Result {
             Err(RecvTimeoutError::Timeout) => return Err("the pairing code expired".into()),
         }
     }
-}
-
-fn print_code(output: &mut impl Write, code: &QrCode) -> io::Result<()> {
-    let span = code.size() + 2 * QUIET_ZONE;
-    let dark = |x: usize, y: usize| {
-        x >= QUIET_ZONE && y >= QUIET_ZONE && code.dark(x - QUIET_ZONE, y - QUIET_ZONE)
-    };
-    for y in (0..span).step_by(2) {
-        write!(output, "\x1b[30;47m")?;
-        for x in 0..span {
-            let glyph = match (dark(x, y), dark(x, y + 1)) {
-                (true, true) => '█',
-                (true, false) => '▀',
-                (false, true) => '▄',
-                (false, false) => ' ',
-            };
-            write!(output, "{glyph}")?;
-        }
-        writeln!(output, "\x1b[0m")?;
-    }
-    Ok(())
 }
 
 fn ago(seconds: u64) -> String {

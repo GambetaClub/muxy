@@ -74,7 +74,7 @@ Commands:
   (no action)               Mobile access status and paired devices
   enable [--port N]         Let phones connect; --port changes the port (7419)
   disable                   Turn mobile access off
-  pair [--address HOST]...  Show a pairing code and wait for the phone
+  pair [--address HOST]...  Show a pairing link and wait for a device
   revoke <device>           Revoke a device by the start of its ID
 
 Pairing codes list the server's own addresses. --address puts a DNS name or

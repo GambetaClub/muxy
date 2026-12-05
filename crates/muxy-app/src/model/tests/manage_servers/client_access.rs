@@ -213,7 +213,9 @@ fn closing_settings_withdraws_a_code_still_on_screen(cx: &mut TestAppContext) {
     view.update(cx, |model, cx| {
         model.receive_pairing(Ok(offer(now() + 300)), cx);
     });
-    assert!(cx.debug_bounds("clients-code").is_some());
+    view.read_with(cx, |model, _| {
+        assert!(model.client_access.pairing.is_some());
+    });
     close_servers_tab(&view, cx);
     assert!(
         work(&requests)
