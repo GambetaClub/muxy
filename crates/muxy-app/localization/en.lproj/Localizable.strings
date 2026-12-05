@@ -974,8 +974,6 @@
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
 "Hide Changes" = "Hide Changes";
-"Hide Leading/Trailing Whitespace Differences" = "Hide Leading/Trailing Whitespace Differences";
-"Hide Moves" = "Hide Moves";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
 "Hide projects without tabs" = "Hide projects without tabs";
@@ -1764,13 +1762,12 @@
 "Show Gambeterm Tip" = "Show Gambeterm Tip";
 "Show Inline" = "Show Inline";
 "Show Leading/Trailing Whitespace Differences" = "Show Leading/Trailing Whitespace Differences";
-"Show Moves" = "Show Moves";
+"Show Moved Code" = "Show Moved Code";
 "Show Only in %@" = "Show Only in %@";
 "Show Open in App button" = "Show Open in App button";
 "Show Pairing Code" = "Show Pairing Code";
 "Show Project in File Manager" = "Show Project in File Manager";
 "Show Side by Side" = "Show Side by Side";
-"Show Unchanged Regions" = "Show Unchanged Regions";
 "Show Welcome Tour" = "Show Welcome Tour";
 "Show Worktrees" = "Show Worktrees";
 "Show a Gambeterm tip from time to time in the bottom-right corner of the window." = "Show a Gambeterm tip from time to time in the bottom-right corner of the window.";
@@ -2043,8 +2040,6 @@
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
 "Try another category or a different search." = "Try another category or a different search.";
-"Turn Off Word Wrap" = "Turn Off Word Wrap";
-"Turn On Word Wrap" = "Turn On Word Wrap";
 "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours." = "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours.";
 "Turn on Allow clients in Settings → Servers to copy a pairing link." = "Turn on Allow clients in Settings → Servers to copy a pairing link.";
 "Type" = "Type";
@@ -2164,6 +2159,7 @@
 "Window size" = "Window size";
 "Windows refused a notification: %@" = "Windows refused a notification: %@";
 "Windows refused to set up notifications: %@" = "Windows refused to set up notifications: %@";
+"Word Wrap" = "Word Wrap";
 "Word selection characters" = "Word selection characters";
 "Work finished and is ready to review." = "Work finished and is ready to review.";
 "Work is in progress." = "Work is in progress.";

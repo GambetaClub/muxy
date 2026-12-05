@@ -914,7 +914,11 @@ fn file_body(
                     .child(tool_button(
                         "diff-panel-previous-change",
                         Icon::ChevronUp,
-                        tr!("Previous Change"),
+                        muxy_ui::shortcuts::tooltip_text(
+                            tr!("Previous Change"),
+                            &super::workspace::PreviousDiffChange,
+                            cx,
+                        ),
                         false,
                         model,
                         move |model, _, cx| model.step_diff_change(id, false, cx),
@@ -923,7 +927,11 @@ fn file_body(
                     .child(tool_button(
                         "diff-panel-next-change",
                         Icon::ChevronDown,
-                        tr!("Next Change"),
+                        muxy_ui::shortcuts::tooltip_text(
+                            tr!("Next Change"),
+                            &super::workspace::NextDiffChange,
+                            cx,
+                        ),
                         false,
                         model,
                         move |model, _, cx| model.step_diff_change(id, true, cx),
@@ -936,48 +944,34 @@ fn file_body(
                 (
                     DiffToggle::Wrap,
                     "diff-panel-wrap",
-                    Icon::Quote,
-                    if tab.diff.wrap {
-                        tr!("Turn Off Word Wrap")
-                    } else {
-                        tr!("Turn On Word Wrap")
-                    },
+                    Icon::WrapText,
+                    tr!("Word Wrap"),
                     tab.diff.wrap,
-                ),
-                (
-                    DiffToggle::Moves,
-                    "diff-panel-moves",
-                    Icon::Move,
-                    if moves_capped {
-                        tr!("Moves were not searched: this diff has too many changed blocks")
-                    } else if tab.diff.hide_moves {
-                        tr!("Show Moves")
-                    } else {
-                        tr!("Hide Moves")
-                    },
-                    !tab.diff.hide_moves,
                 ),
                 (
                     DiffToggle::Whitespace,
                     "diff-panel-whitespace",
-                    Icon::Eye,
-                    if tab.diff.whitespace {
-                        tr!("Hide Leading/Trailing Whitespace Differences")
-                    } else {
-                        tr!("Show Leading/Trailing Whitespace Differences")
-                    },
+                    Icon::Pilcrow,
+                    tr!("Show Leading/Trailing Whitespace Differences"),
                     tab.diff.whitespace,
                 ),
                 (
                     DiffToggle::Unchanged,
                     "diff-panel-unchanged",
-                    Icon::ChevronsUpDown,
-                    if tab.diff.expanded {
-                        tr!("Collapse Unchanged Regions")
+                    Icon::FoldVertical,
+                    tr!("Collapse Unchanged Regions"),
+                    !tab.diff.expanded,
+                ),
+                (
+                    DiffToggle::Moves,
+                    "diff-panel-moves",
+                    Icon::ArrowRightLeft,
+                    if moves_capped {
+                        tr!("Moves were not searched: this diff has too many changed blocks")
                     } else {
-                        tr!("Show Unchanged Regions")
+                        tr!("Show Moved Code")
                     },
-                    tab.diff.expanded,
+                    !tab.diff.hide_moves,
                 ),
                 (
                     DiffToggle::Inline,
@@ -1000,24 +994,32 @@ fn file_body(
                         Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active)
                     })
                     .collect();
-                return toolbar.child(more_button(items, model, cx));
+                return toolbar
+                    .child(separator(model))
+                    .child(more_button(items, model, cx));
             }
-            toolbar.children(
-                toggles
-                    .into_iter()
-                    .map(|(toggle, name, icon, label, active)| {
-                        tool_button(
-                            name,
-                            icon,
-                            label,
-                            active,
-                            model,
-                            move |model, _, cx| model.toggle_diff_setting(id, toggle, cx),
-                            cx,
-                        )
-                    }),
-            )
+            let mut buttons = toggles
+                .into_iter()
+                .map(|(toggle, name, icon, label, active)| {
+                    tool_button(
+                        name,
+                        icon,
+                        label,
+                        active,
+                        model,
+                        move |model, _, cx| model.toggle_diff_setting(id, toggle, cx),
+                        cx,
+                    )
+                })
+                .collect::<Vec<_>>();
+            let layout = buttons.pop();
+            toolbar
+                .child(separator(model))
+                .children(buttons)
+                .child(separator(model))
+                .children(layout)
         })
+        .child(separator(model))
         .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
         binary_body(panel, file, model)
@@ -1245,6 +1247,15 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
         .into_any_element()
 }
 
+fn separator(model: &AppModel) -> gpui::Div {
+    div()
+        .flex_none()
+        .w(px(1.0))
+        .h(model.metrics.icon_lg())
+        .mx(model.metrics.spacing1())
+        .bg(model.theme.border)
+}
+
 fn counter_width(count: usize, m: Metrics) -> Pixels {
     let longest = tr!("%lld of %lld", count, count)
         .len()
@@ -1311,7 +1322,7 @@ fn open_file_button(
     let Some(reason) = reason else {
         return tool_button(
             "diff-panel-open-file",
-            Icon::File,
+            Icon::ExternalLink,
             tr!("Open File"),
             false,
             model,
@@ -1336,7 +1347,7 @@ fn open_file_button(
             .size(m.control_small())
             .child(
                 svg()
-                    .path(Icon::File.path())
+                    .path(Icon::ExternalLink.path())
                     .size(m.icon_md())
                     .text_color(model.theme.fg_dim.opacity(0.5)),
             ),
