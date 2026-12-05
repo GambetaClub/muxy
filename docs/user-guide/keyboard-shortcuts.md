@@ -76,22 +76,6 @@ you can give any of them one.
 
 A line feed is a new line in many AI tools, but shells treat it like Return.
 
-## Browser
-
-| Action | Shortcut |
-| --- | --- |
-| New browser tab | `Cmd+Opt+B` |
-| Address bar | `Cmd+L` |
-| Reload | `Cmd+R` |
-| Back / forward | `Cmd+[` / `Cmd+]` |
-| Find on page | `Cmd+F` |
-| Zoom in / out / reset | `Cmd+=` / `Cmd+-` / `Cmd+0` |
-| Copy address | `Cmd+Shift+C` |
-| Web Inspector | `Cmd+Opt+I` |
-
-In a browser, `Cmd+[` and `Cmd+]` go back and forward in the page instead of
-through recent tabs.
-
 ## Composer
 
 | Action | Shortcut |
@@ -111,7 +95,6 @@ you can give them a shortcut.
 | Panes | Focus next / previous pane, move pane to new tab, move pane to new window, detach terminal |
 | Projects | Rename project, remove project, copy project path, reveal project in Finder, toggle project focus, toggle worktrees, switch workspace, new workspace, servers |
 | Terminal | Clear screen, select all, scroll to top, select command output |
-| Browser | Open page in default browser |
 | App | Keyboard shortcuts, toggle status bar, create extension, manage extensions, show welcome tour, show Muxy tip |
 
 Clear screen, select all, and scroll to top already have

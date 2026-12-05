@@ -36,13 +36,6 @@ impl AppModel {
         else {
             return;
         };
-        if let Target::Url(url) = &target
-            && self.browser_enabled()
-            && self.settings.browser.open_terminal_links
-        {
-            self.open_url_in_browser(url.clone(), cx);
-            return;
-        }
         let request = OpenRequest { target, context };
         let Target::File(file) = &request.target else {
             self.open_system_link(request, cx);

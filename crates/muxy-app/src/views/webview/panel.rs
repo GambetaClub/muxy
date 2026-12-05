@@ -234,18 +234,9 @@ impl AppModel {
             )
             .map(|view| std::rc::Rc::downgrade(&view.read(cx).native))
             .collect();
-        let browsers: Vec<_> = self
-            .browsers
-            .views
-            .values()
-            .map(|surface| std::rc::Rc::downgrade(&surface.view.read(cx).native))
-            .collect();
         move |bounds| {
             for page in pages.iter().filter_map(std::rc::Weak::upgrade) {
                 page.occlude_also(bounds);
-            }
-            for browser in browsers.iter().filter_map(std::rc::Weak::upgrade) {
-                browser.occlude_also(bounds);
             }
         }
     }

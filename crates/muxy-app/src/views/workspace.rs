@@ -84,17 +84,6 @@ actions!(
         PreviousPrompt,
         NextPrompt,
         SelectCommandOutput,
-        NewBrowserTab,
-        BrowserFocusAddress,
-        BrowserReload,
-        BrowserBack,
-        BrowserForward,
-        BrowserZoomIn,
-        BrowserZoomOut,
-        BrowserZoomReset,
-        BrowserCopyUrl,
-        BrowserInspect,
-        BrowserOpenExternally,
         CreateExtension,
         ManageExtensions,
         ShowTip,
@@ -197,10 +186,6 @@ impl AppModel {
         if self.overlay.is_some() {
             return;
         }
-        if let Some(view) = self.active_browser() {
-            view.update(cx, |view, cx| view.open_find(window, cx));
-            return;
-        }
         if let Some(pane) = self.active_pane().and_then(|id| self.terminal(&id)) {
             pane.view.update(cx, |pane, cx| {
                 pane.open_find(&self.theme, self.metrics, window, cx);
@@ -210,10 +195,6 @@ impl AppModel {
 
     fn step_find(&mut self, previous: bool, cx: &mut Context<Self>) {
         if self.overlay.is_some() {
-            return;
-        }
-        if let Some(view) = self.active_browser() {
-            view.update(cx, |view, cx| view.step_find(previous, cx));
             return;
         }
         if let Some(pane) = self.active_pane().and_then(|id| self.terminal(&id)) {
@@ -263,15 +244,6 @@ impl AppModel {
     }
 
     pub(crate) fn focus_active(&self, window: &mut Window, cx: &App) {
-        if let Some(view) = self.active_pane().and_then(|id| self.browser_view(id)) {
-            let view = view.read(cx);
-            if !view.focus.contains_focused(window, cx) {
-                self.blur_webviews(cx);
-                view.focus.focus(window);
-                view.native.focus();
-            }
-            return;
-        }
         self.blur_webviews(cx);
         if self
             .active_pane()

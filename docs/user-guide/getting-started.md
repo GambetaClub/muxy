@@ -164,7 +164,7 @@ Visual C++ v14 Redistributable for your PC and open Muxy again.
 [Microsoft’s runtime downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 
 Terminals run PowerShell 7 when it's installed, and Windows PowerShell
-otherwise. Not available on Windows yet: browser panes, the Quick Terminal,
+otherwise. Not available on Windows yet: the Quick Terminal,
 remote servers over SSH, extensions that run scripts or show pages, and
 automatic updates. Settings says why for each one.
 

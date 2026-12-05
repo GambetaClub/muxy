@@ -11,7 +11,6 @@ mod cli_install;
 mod console;
 mod diagnostics;
 mod extensions;
-mod favicon;
 #[cfg(any(target_os = "linux", windows))]
 mod instance;
 #[cfg(test)]
@@ -34,7 +33,6 @@ mod views {
     pub(crate) mod agent_sessions;
     pub(crate) mod agents_panel;
     pub(crate) mod banners;
-    pub(crate) mod browser;
     pub(crate) mod cached;
     pub(crate) mod clients;
     pub(crate) mod command_palette;
@@ -118,8 +116,8 @@ use views::workspace::{
     AddProject, ClosePane, CloseTab, DecreaseFontSize, EndAllSessionsAndQuit, EnhancePrompt,
     EqualizeSplits, Find, FindNext, FindPrevious, FocusPaneDown, FocusPaneLeft, FocusPaneRight,
     FocusPaneUp, HideApp, HideOthers, IncreaseFontSize, InstallCommandLineTool, Minimize,
-    NewBrowserTab, NewHomeTab, NewTab, NewTabInProject, NewWorktree, NextProject, NextPrompt,
-    NextTab, OpenSettings, PreviousProject, PreviousPrompt, PreviousTab, Quit, SelectCommandOutput,
+    NewHomeTab, NewTab, NewTabInProject, NewWorktree, NextProject, NextPrompt, NextTab,
+    OpenSettings, PreviousProject, PreviousPrompt, PreviousTab, Quit, SelectCommandOutput,
     SelectProject, SelectTab, ShowAll, SplitDown, SplitRight, SwitchWorktree, ToggleAgentSessions,
     ToggleAgentsPanel, ToggleCommandPalette, ToggleComposer, ToggleFloatingTerminals,
     ToggleFullScreen, ToggleSidebar, ToggleThemePicker, ToggleZoomPane, Zoom, bind_keys,
@@ -197,7 +195,6 @@ fn run() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    muxy_ui::browser::polybrowser::init();
     let profile = profiler::init();
     let boot = {
         let _span = profiler::span(profiler::Metric::BootLoad);
@@ -441,7 +438,6 @@ fn menus() -> Vec<Menu> {
             items: vec![
                 menu_item(views::workspace::NewWindow),
                 menu_item(NewTab),
-                menu_item(NewBrowserTab),
                 menu_item(NewHomeTab),
                 menu_item(NewTabInProject),
                 menu_item(NewWorktree),

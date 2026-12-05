@@ -5,7 +5,6 @@ pub(crate) mod agents_panel;
 pub(crate) mod ai;
 mod background;
 pub(crate) mod banners;
-pub(crate) mod browsers;
 pub(crate) mod capabilities;
 mod catalog;
 mod client_access;
@@ -135,7 +134,7 @@ pub(crate) struct AppModel {
     pub(crate) extensions: extensions::Runtime,
     pub(crate) sidebar_view: Entity<crate::views::cached::CachedView<Self>>,
     pub(crate) webviews: webviews::Webviews,
-    pub(crate) browsers: browsers::Browsers,
+    pub(crate) app_socket: Option<crate::app_socket::AppSocket>,
     pub(crate) panels: muxy_ui::panel::PanelHost,
     pub(crate) floating: floating::Floating,
     pub(crate) composer: composer::ComposerRuntime,
@@ -226,7 +225,7 @@ pub(crate) struct AppModel {
     problem_task: Option<Task<()>>,
     notice_task: Option<Task<()>>,
     language_task: Option<Task<()>>,
-    path: PathBuf,
+    pub(crate) path: PathBuf,
     deferred_save: Option<Task<()>>,
     webview_shortcuts: Option<Rc<Vec<gpui::Keystroke>>>,
     pub(crate) spinners: crate::views::tab_activity::Spinners,
@@ -606,7 +605,7 @@ impl AppModel {
                 cx,
             ),
             webviews: webviews::Webviews::default(),
-            browsers: browsers::Browsers::default(),
+            app_socket: None,
             panels: muxy_ui::panel::PanelHost::default(),
             floating: floating::Floating::default(),
             composer: composer::ComposerRuntime::new(boot.composer),
@@ -3250,8 +3249,6 @@ pub(crate) mod tests {
     mod agents_panel;
     mod ai;
     mod background;
-    #[cfg(not(windows))]
-    mod browsers;
     mod commands;
     mod composer;
     mod coverage;

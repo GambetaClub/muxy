@@ -961,7 +961,6 @@ fn pane_icon(content: &muxy_app_core::PaneContent) -> Icon {
             Icon::Settings
         }
         muxy_app_core::PaneContent::Webview(_) => Icon::Puzzle,
-        muxy_app_core::PaneContent::Browser(_) => Icon::Globe,
     }
 }
 

@@ -40,11 +40,10 @@ Every payload value is a string.
 | `settings.changed` | `key` of the extension's own setting that changed | |
 
 **Tab context:** `tabID`, `projectID`, `worktreeID`, `areaID`, `title`,
-`projectPath`, `isPinned`, `color` when set, and `kind` (`terminal`,
-`extensionWebView`, or `browser`).
+`projectPath`, `isPinned`, `color` when set, and `kind` (`terminal` or
+`extensionWebView`).
 Terminal tabs add `paneID` and `cwd`. Extension tabs add
 `extensionID`, `tabTypeID`, `tabInstanceID`, and `data` as a JSON string.
-Browser tabs add `paneID` and `url`.
 
 - `projectID` is the top-level project. `worktreeID` is the project or
   worktree the tab belongs to.

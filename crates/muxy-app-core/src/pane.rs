@@ -16,10 +16,7 @@ impl Pane {
     pub fn session(&self) -> Option<SessionId> {
         match self.content {
             PaneContent::Terminal { session } => session,
-            PaneContent::Settings
-            | PaneContent::Webview(_)
-            | PaneContent::Browser(_)
-            | PaneContent::Servers => None,
+            PaneContent::Settings | PaneContent::Webview(_) | PaneContent::Servers => None,
         }
     }
 }
@@ -27,9 +24,11 @@ impl Pane {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PaneContent {
-    Terminal { session: Option<SessionId> },
+    Terminal {
+        session: Option<SessionId>,
+    },
     Settings,
     Webview(crate::webview::WebviewDescriptor),
-    Browser(crate::browser::BrowserPane),
+    #[serde(alias = "browser")]
     Servers,
 }

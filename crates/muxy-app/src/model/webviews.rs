@@ -201,7 +201,6 @@ impl AppModel {
                 );
             });
         }
-        self.sync_browsers(blocked, resizing, window, cx);
     }
 
     pub(crate) fn page_window(&self, pane: PaneId) -> gpui::WindowId {
@@ -223,12 +222,6 @@ impl AppModel {
                     && let Some(surface) = self.webviews.panes.get_mut(&pane)
                 {
                     surface.subscription = page_subscription(&view, window, cx);
-                }
-                Some(moved)
-            } else if let Some(view) = self.browser_view(pane).cloned() {
-                let moved = view.read(cx).native.move_to_window(window);
-                if moved.is_ok() {
-                    self.resubscribe_browser(pane, &view, window, cx);
                 }
                 Some(moved)
             } else {
@@ -548,7 +541,6 @@ impl AppModel {
         if let Err(error) = self.authorize_page(
             &view.read(cx).source.owner,
             request.body["verb"].as_str().unwrap_or(""),
-            &request.body["args"],
         ) {
             view.read(cx).reply(request, Err(error));
             return;
@@ -956,11 +948,6 @@ impl AppModel {
         {
             return title;
         }
-        if matches!(pane.content, PaneContent::Browser(_))
-            && let Some(title) = self.browser_title(pane.id, cx)
-        {
-            return title;
-        }
         &pane.title
     }
 }
@@ -973,9 +960,6 @@ pub(super) fn dispatch_shortcut(key: gpui::Keystroke, window: &Window, cx: &mut 
 
 impl AppModel {
     pub(crate) fn blur_webviews(&self, cx: &gpui::App) {
-        for surface in self.browsers.views.values() {
-            surface.view.read(cx).native.blur();
-        }
         for view in self
             .webviews
             .panes
@@ -1085,13 +1069,6 @@ impl AppModel {
             .filter(|(pane, _)| self.page_window(**pane) != main)
             .map(|(_, surface)| surface.view.read(cx).native.clone())
             .collect();
-        let browsers_elsewhere: Vec<_> = self
-            .browsers
-            .views
-            .iter()
-            .filter(|(pane, _)| self.page_window(**pane) != main)
-            .map(|(_, surface)| surface.view.read(cx).native.clone())
-            .collect();
         let views: Vec<_> = self
             .webviews
             .panes
@@ -1112,18 +1089,6 @@ impl AppModel {
             )
             .map(|(view, pane)| (view.entity_id(), view.read(cx).native.clone(), pane))
             .collect();
-        let browsers: Vec<_> = self
-            .browsers
-            .views
-            .iter()
-            .filter(|(pane, _)| self.page_window(**pane) == main)
-            .map(|(_, surface)| {
-                (
-                    surface.view.entity_id(),
-                    surface.view.read(cx).native.clone(),
-                )
-            })
-            .collect();
         let occlusions = self.webviews.occlusions.clone();
         let covers = self.webviews.occlusions.clone();
         let grips = self.webviews.grips.clone();
@@ -1134,17 +1099,9 @@ impl AppModel {
                     view.occlude(&[], window);
                     view.set_grips(&[]);
                 }
-                for view in &browsers_elsewhere {
-                    view.occlude(&[], window);
-                    view.set_grips(&[]);
-                }
                 for (id, view, pane) in &views {
                     view.occlude(&occlusions_for(*id, &occlusions.borrow()), window);
                     view.set_grips(&grips_for(*id, *pane, &grips.borrow()));
-                }
-                for (id, view) in &browsers {
-                    view.occlude(&occlusions_for(*id, &occlusions.borrow()), window);
-                    view.set_grips(&grips_for(*id, true, &grips.borrow()));
                 }
             },
             move |_, (), _, _| {
@@ -1186,7 +1143,6 @@ impl AppModel {
 
     pub(super) fn invalidate_webview_shortcuts(&mut self) {
         self.webview_shortcuts = None;
-        self.invalidate_browser_shortcuts();
     }
 
     fn webview_metadata(
@@ -1291,9 +1247,6 @@ impl AppModel {
         cx: &gpui::App,
     ) -> Option<gpui::AnyElement> {
         use gpui::{IntoElement, Styled};
-        if matches!(pane.content, PaneContent::Browser(_)) {
-            return Some(self.browser_glyph(pane.id, size, foreground, cx));
-        }
         if !matches!(pane.content, PaneContent::Webview(_)) {
             return None;
         }
@@ -1545,17 +1498,6 @@ mod open_failure_tests {
             };
             assert!(model.open_webview_tab(descriptor, false, cx).is_err());
             assert_eq!(model.state, before, "webview tab");
-
-            let browser = crate::model::browsers::OpenBrowser {
-                url: None,
-                profile: None,
-                project: model.state.current_project().id,
-                split: false,
-                select: true,
-                focus_address: false,
-            };
-            assert!(model.open_browser(browser, cx).is_err());
-            assert_eq!(model.state, before, "browser tab");
         });
     }
 }

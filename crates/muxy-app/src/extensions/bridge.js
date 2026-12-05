@@ -1,7 +1,6 @@
 ((dispatch, initial) => {
   const surface = initial.surface || 'script';
   const background = surface === 'background';
-  const page = surface === 'page';
   const text = value => String(value == null ? '' : value);
   const optional = value => (value == null ? null : String(value));
   const pick = (o, fields) => {
@@ -114,21 +113,6 @@
       moveToWindow: tab => dispatch('tabs.moveToWindow', { tabId: text(tab) }),
       dock: tab => dispatch('tabs.dock', { tabId: text(tab) }),
     };
-    const tabId = (verb, extra) => (tabId, ...rest) => dispatch(verb, { tabId: String(tabId), ...extra(...rest) });
-    muxy.browser = {
-      open: (url, opts) => dispatch('browser.open', { url: optional(url), split: Boolean((opts || {}).split) }),
-      navigate: tabId('browser.navigate', url => ({ url: String(url) })),
-      list: () => dispatch('browser.list', {}),
-      read: tabId('browser.read', () => ({})),
-      close: tabId('browser.close', () => ({})),
-    };
-    if (!page) {
-      for (const verb of ['eval', 'click', 'type', 'waitFor', 'wait', 'fill', 'press', 'select', 'hover', 'scrollIntoView', 'setChecked', 'is', 'getValue', 'getCount', 'find', 'snapshot', 'getText', 'getHTML', 'getAttribute', 'reload', 'back', 'forward', 'waitForNavigation', 'screenshot']) {
-        muxy.browser[verb] = (tabId, ...args) => dispatch('browser.' + verb, { tabId: String(tabId), args });
-      }
-      muxy.browser.storage = Object.freeze(Object.fromEntries(['get', 'set', 'clear'].map(verb => [verb, (tabId, ...args) => dispatch('browser.storage.' + verb, { tabId: String(tabId), args })])));
-      muxy.browser.cookies = Object.freeze(Object.fromEntries(['get', 'set', 'delete', 'clear'].map(verb => [verb, (tabId, ...args) => dispatch('browser.cookies.' + verb, { tabId: String(tabId), args })])));
-    }
     muxy.panes = {
       list: () => dispatch('panes.list', {}),
       send: (paneID, value) => dispatch('panes.send', { paneID, text: String(value) }),

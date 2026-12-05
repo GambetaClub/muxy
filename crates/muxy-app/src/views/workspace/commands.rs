@@ -9,18 +9,16 @@ use muxy_ui::command_palette::{Command, Registry};
 use muxy_ui::l10n::tr_key;
 
 use super::{
-    AddProject, ApplyLayout, BrowserBack, BrowserCopyUrl, BrowserFocusAddress, BrowserForward,
-    BrowserInspect, BrowserOpenExternally, BrowserReload, BrowserZoomIn, BrowserZoomOut,
-    BrowserZoomReset, ClearScreen, CloseOtherTabs, ClosePane, CloseTab, CloseTabsToTheLeft,
+    AddProject, ApplyLayout, ClearScreen, CloseOtherTabs, ClosePane, CloseTab, CloseTabsToTheLeft,
     CloseTabsToTheRight, CopyProjectPath, CreateExtension, DecreaseFontSize, DetachTerminal,
     DockFloatingTerminal, EndAllSessionsAndQuit, EnhancePrompt, EqualizeSplits, ExistingTerminals,
     Find, FindNext, FindPrevious, FloatPane, FocusNextPane, FocusPaneDown, FocusPaneLeft,
     FocusPaneRight, FocusPaneUp, FocusPreviousPane, HideApp, HideOthers, IncreaseFontSize,
     InsertPath, InstallCommandLineTool, ManageExtensions, Minimize, MovePaneToNewTab,
     MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow, MoveTabToNewWindow,
-    NavigateBack, NavigateForward, NewBrowserTab, NewHomeTab, NewTab, NewTabInProject,
-    NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab,
-    OpenAbout, OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
+    NavigateBack, NavigateForward, NewHomeTab, NewTab, NewTabInProject, NewTabToTheLeft,
+    NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab, OpenAbout,
+    OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
     PreviousProject, PreviousPrompt, PreviousTab, Quit, ReloadConfiguration, RemoveProject,
     RenameProject, RenameTab, ResetFontSize, ResetTabTitle, ResizePaneDown, ResizePaneLeft,
     ResizePaneRight, ResizePaneUp, RevealProject, ScrollToBottom, ScrollToTop, SelectAllInTerminal,
@@ -32,7 +30,6 @@ use super::{
     ToggleWorktrees, ToggleZoomPane, Zoom,
 };
 use crate::model::AppModel;
-use crate::model::browsers::BrowserAction;
 use crate::model::tab_windows::Surface;
 use crate::views::command_palette::{Handler, chord_label};
 use crate::views::menu::application_handles;
@@ -42,14 +39,14 @@ mod available;
 mod tests;
 
 use available::{
-    browser_enabled, can_add_worktree, can_close_other_tabs, can_close_tabs_to_the_left,
+    can_add_worktree, can_close_other_tabs, can_close_tabs_to_the_left,
     can_close_tabs_to_the_right, can_float_pane, can_go_back, can_go_forward, can_move_tab_left,
-    can_move_tab_right, can_open_browser, can_open_project_in_app, can_remove_project,
-    can_rename_project, can_resize_down, can_resize_left, can_resize_right, can_resize_up,
-    can_reveal_project, can_switch_worktree, can_toggle_worktrees, float_in_all_projects,
-    float_in_project, has_browser, has_detached_tab, has_floats, has_listed_tab, has_other_project,
-    has_other_tab, has_pane, has_split, has_tab, has_terminal, has_titled_tab, has_workspaces,
-    in_float, pane_can_leave_window, project_available, project_present, tips_shown,
+    can_move_tab_right, can_open_project_in_app, can_remove_project, can_rename_project,
+    can_resize_down, can_resize_left, can_resize_right, can_resize_up, can_reveal_project,
+    can_switch_worktree, can_toggle_worktrees, float_in_all_projects, float_in_project,
+    has_detached_tab, has_floats, has_listed_tab, has_other_project, has_other_tab, has_pane,
+    has_split, has_tab, has_terminal, has_titled_tab, has_workspaces, in_float,
+    pane_can_leave_window, project_available, project_present, tips_shown,
 };
 
 pub(crate) const SWITCH_PROJECT_PAGE: &str = ALL[ShortcutId::SwitchProject as usize].id;
@@ -576,12 +573,6 @@ static COMMANDS: &[CommandDef] = &[
     .run(|model, _, cx| {
         model.install_command_line(cx);
     }),
-    row::<NewBrowserTab>(
-        ShortcutId::NewBrowserTab,
-        Label::Key(tr_key!("New Browser Tab")),
-    )
-    .available(can_open_browser)
-    .run(|model, _, cx| model.new_browser_tab(cx)),
     row::<AddProject>(ShortcutId::AddProject, Label::Key(tr_key!("Open Project…")))
         .placed()
         .run(AppModel::open_project_picker),
@@ -933,101 +924,6 @@ static COMMANDS: &[CommandDef] = &[
                 model.show_tip(cx);
             }
         }),
-    row::<BrowserFocusAddress>(
-        ShortcutId::BrowserFocusAddress,
-        Label::Key(tr_key!("Focus Address Bar")),
-    )
-    .keywords("Focus Address Bar Browser URL Location")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::FocusAddress, window, cx);
-    }),
-    row::<BrowserReload>(
-        ShortcutId::BrowserReload,
-        Label::Key(tr_key!("Reload Page")),
-    )
-    .keywords("Reload Page Browser Refresh")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::Reload, window, cx);
-    }),
-    row::<BrowserBack>(ShortcutId::BrowserBack, Label::Key(tr_key!("Page Back")))
-        .keywords("Page Back Browser History Previous")
-        .available(has_browser)
-        .visible(browser_enabled)
-        .run(|model, window, cx| {
-            model.browser_action(BrowserAction::Back, window, cx);
-        }),
-    row::<BrowserForward>(
-        ShortcutId::BrowserForward,
-        Label::Key(tr_key!("Page Forward")),
-    )
-    .keywords("Page Forward Browser History Next")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::Forward, window, cx);
-    }),
-    row::<BrowserZoomIn>(
-        ShortcutId::BrowserZoomIn,
-        Label::Key(tr_key!("Zoom In Page")),
-    )
-    .keywords("Zoom In Page Browser Bigger")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::ZoomIn, window, cx);
-    }),
-    row::<BrowserZoomOut>(
-        ShortcutId::BrowserZoomOut,
-        Label::Key(tr_key!("Zoom Out Page")),
-    )
-    .keywords("Zoom Out Page Browser Smaller")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::ZoomOut, window, cx);
-    }),
-    row::<BrowserZoomReset>(
-        ShortcutId::BrowserZoomReset,
-        Label::Key(tr_key!("Reset Page Zoom")),
-    )
-    .keywords("Reset Page Zoom Browser Actual Size")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::ZoomReset, window, cx);
-    }),
-    row::<BrowserCopyUrl>(
-        ShortcutId::BrowserCopyUrl,
-        Label::Key(tr_key!("Copy Page Address")),
-    )
-    .keywords("Copy Page Address Browser URL Link")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::CopyUrl, window, cx);
-    }),
-    row::<BrowserInspect>(
-        ShortcutId::BrowserInspect,
-        Label::Key(tr_key!("Open Web Inspector")),
-    )
-    .keywords("Open Web Inspector Browser Developer Tools DevTools")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, window, cx| {
-        model.browser_action(BrowserAction::Inspect, window, cx);
-    }),
-    row::<BrowserOpenExternally>(
-        ShortcutId::BrowserOpenExternally,
-        Label::Key(tr_key!("Open Page in Default Browser")),
-    )
-    .keywords("Open Page in Default Browser External")
-    .available(has_browser)
-    .visible(browser_enabled)
-    .run(|model, _, cx| model.open_active_page_externally(cx)),
 ];
 
 pub(super) fn action_handlers(cx: &mut Context<AppModel>) -> Div {

@@ -255,22 +255,6 @@ pub(crate) fn open_url(url: &str, app: Option<&Path>) -> io::Result<()> {
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct WebBrowser {
-    pub name: String,
-    pub path: PathBuf,
-}
-
-pub(crate) fn web_browsers() -> &'static [WebBrowser] {
-    static BROWSERS: OnceLock<Vec<WebBrowser>> = OnceLock::new();
-    BROWSERS.get_or_init(|| {
-        muxy_ui::browser::installed_browsers()
-            .into_iter()
-            .map(|(name, path)| WebBrowser { name, path })
-            .collect()
-    })
-}
-
 pub(crate) fn open_with_default_app(path: &Path) -> io::Result<()> {
     launch(&Launch::system([path.as_os_str().to_owned()]))
 }

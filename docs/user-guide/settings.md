@@ -19,7 +19,6 @@ On macOS, choose **About Gambeterm** from the app menu to open
 | Keyboard | Every shortcut. See [Keyboard shortcuts](keyboard-shortcuts.md) |
 | Commands | Your own commands, each run in a new tab, with optional shortcuts |
 | Terminal | Fonts, spacing, transparency, vibrancy, colors, cursor, padding, selection, scrolling, Option keys, key bindings |
-| Browser | The [built-in browser](../features/browser.md): terminal links, search engine, home page, profiles, import |
 | Servers | This computer's [server](../features/server.md#settings): connect, restart and stop, shell, history, shell integration, and [program resume](../features/server.md#program-resume); the [phones](../features/mobile.md) and computers paired as clients; and [remote servers](../features/remote-servers.md) |
 | Extensions | Installed extensions and the marketplace |
 | AI | Tools and prompts for [Git](../features/git.md) actions, and for rewriting the Rich Input |
@@ -208,7 +207,7 @@ Under **General → Files**, inspect the types registered by enabled extensions.
 An extension opens matching project files from terminal links. If more than one
 matches, choose an opener or turn on **Always use for this type** in the chooser
 before selecting it. No match means Finder on macOS or the system file manager
-on Linux. URLs keep their browser settings. Remote paths use remote-file
+on Linux. URLs open in the system browser. Remote paths use remote-file
 handling when no extension matches.
 
 Use **File type rules → Add Rule** for custom types and defaults. Patterns such

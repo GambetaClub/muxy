@@ -1,5 +1,4 @@
 mod backup;
-mod browser;
 mod catalog;
 mod custom_commands;
 mod file_openers;

@@ -140,7 +140,6 @@ mod tests {
     fn completes_commands_aliases_nested_commands_and_options() {
         assert!(suggestions(&[""]).contains(&"capture".into()));
         assert!(suggestions(&["session", "in"]).contains(&"inspect".into()));
-        assert_eq!(suggestions(&["browser", "cookies", "s"]), vec!["set"]);
         assert_eq!(suggestions(&["send", "42", "--st"]), vec!["--stdin"]);
         assert!(suggestions(&["--host", "devbox", "ls", "--"]).contains(&"--quiet".into()));
         assert_eq!(suggestions(&["completion", "z"]), vec!["zsh"]);

@@ -110,10 +110,7 @@ pub(crate) fn detail(path: &str) -> Option<String> {
             }
             text.push_str("  Pipes retain their original output format.\n");
         }
-        if path.starts_with("browser ")
-            || path.starts_with("extension ")
-            || path.starts_with("config ")
-        {
+        if path.starts_with("extension ") || path.starts_with("config ") {
             text.push_str("\nThis command uses the desktop app on this computer, not --host.\n");
         }
         if let Some(example) = example(path) {

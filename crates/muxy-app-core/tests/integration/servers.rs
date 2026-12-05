@@ -844,6 +844,43 @@ fn a_saved_devices_pane_beside_a_terminal_goes_and_the_terminal_stays() -> TestR
 }
 
 #[test]
+fn browser_panes_saved_by_an_older_version_are_removed_on_load() -> TestResult {
+    let mut state = AppState::bootstrap()?;
+    let home = state.home().id;
+    let tab = state.open_terminal_tab(home)?;
+    let terminal = state.window().active_pane.ok_or("pane")?;
+    let beside = state.split_pane(terminal, Direction::Right)?;
+    let browser_tab = state.show_settings_tab(home, "General")?;
+
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("desktop-state.json");
+    store::save(&path, &state)?;
+    let mut saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
+    assert!(save_as_devices_pane(&mut saved, &beside.to_string()));
+    let saved = saved.to_string();
+    let older = saved
+        .replace(
+            r#"{"type":"servers"}"#,
+            r#"{"type":"browser","url":"https://example.com","profile":"work"}"#,
+        )
+        .replace(r#"{"type":"settings"}"#, r#"{"type":"browser"}"#);
+    assert_eq!(older.matches(r#""type":"browser""#).count(), 2);
+    std::fs::write(&path, older)?;
+
+    let loaded = store::load(&path)?;
+    let home = loaded.project(home).ok_or("home")?;
+    assert!(home.tabs.iter().all(|listed| listed.id != browser_tab));
+    let tab = home
+        .tabs
+        .iter()
+        .find(|listed| listed.id == tab)
+        .ok_or("the terminal's tab stays")?;
+    assert_eq!(tab.panes.len(), 1);
+    assert_eq!(tab.panes[0].id, terminal);
+    Ok(())
+}
+
+#[test]
 fn a_devices_tab_in_a_set_aside_view_stays_gone_when_the_view_returns() -> TestResult {
     let TwoServers { mut state, .. } = two_servers()?;
     let project = state

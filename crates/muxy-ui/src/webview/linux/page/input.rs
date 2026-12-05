@@ -19,7 +19,6 @@ impl Page {
     }
 
     fn attached_inspector(&self, g: &Api) -> Option<gpointer> {
-        self.browser.as_ref()?;
         unsafe {
             let inspector = g.webkit_web_view_get_inspector(self.view);
             if g.webkit_web_inspector_is_attached(inspector) == FALSE {

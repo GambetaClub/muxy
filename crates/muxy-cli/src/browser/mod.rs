@@ -7,71 +7,26 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::app::call_app;
+pub(crate) use args::Invocation;
 use args::Output;
-pub(crate) use args::{Invocation, parse};
 
 const INVALID_REPLY: &str = "invalid reply from Muxy";
 
 pub(crate) fn run(invocation: Invocation) -> Result<(), Box<dyn Error>> {
-    let starts_app = invocation.verb == "browser.open";
     let reply = call_app(
         invocation.verb,
         invocation.args,
-        starts_app,
+        false,
         invocation.extra_time,
     )?;
-    print(invocation.output, invocation.out.as_deref(), reply)
+    print(invocation.output, invocation.out.as_deref(), &reply)
 }
 
-fn print(output: Output, out: Option<&Path>, reply: Value) -> Result<(), Box<dyn Error>> {
+fn print(output: Output, out: Option<&Path>, reply: &Value) -> Result<(), Box<dyn Error>> {
     let mut stdout = io::stdout().lock();
     match output {
-        Output::Ok => writeln!(stdout, "ok")?,
         Output::Json => writeln!(stdout, "{reply}")?,
-        Output::Text => {
-            let text = match reply {
-                Value::String(text) => text,
-                other => other.to_string(),
-            };
-            if crate::output::Display::stdout().terminal {
-                writeln!(stdout, "{}", crate::output::terminal_text(&text))?;
-            } else {
-                writeln!(stdout, "{text}")?;
-            }
-        }
-        Output::Tabs => {
-            let display = crate::output::Display::stdout();
-            let columns = ["tabId", "title", "url", "profile", "active"];
-            let rows: Vec<Vec<_>> = reply
-                .as_array()
-                .ok_or(INVALID_REPLY)?
-                .iter()
-                .map(|tab| {
-                    columns
-                        .iter()
-                        .map(|key| {
-                            if display.terminal {
-                                crate::output::cell(&tab[key])
-                            } else {
-                                cell(&tab[key])
-                            }
-                        })
-                        .collect()
-                })
-                .collect();
-            if display.terminal {
-                write!(
-                    stdout,
-                    "{}",
-                    display.table(&columns, &rows, "No browser tabs.")
-                )?;
-            } else {
-                for row in rows {
-                    writeln!(stdout, "{}", row.join("\t"))?;
-                }
-            }
-        }
-        Output::Page => write!(stdout, "{}", page(&reply))?,
+        Output::Page => write!(stdout, "{}", page(reply))?,
         Output::Screenshot => {
             let png = reply["png"].as_str().ok_or(INVALID_REPLY)?;
             match out {
@@ -94,14 +49,6 @@ fn page(reply: &Value) -> String {
         crate::output::cell(&Value::String(text(&reply["url"]).to_owned())),
         crate::output::terminal_text(text(&reply["text"])),
     )
-}
-
-fn cell(value: &Value) -> String {
-    match value {
-        Value::String(text) => crate::output::terminal_text(&text.replace(['\t', '\n', '\r'], " ")),
-        Value::Null => String::new(),
-        other => other.to_string(),
-    }
 }
 
 fn text(value: &Value) -> &str {
@@ -130,6 +77,5 @@ mod tests {
              first line\n\tindented\\u{1b}[31m red\n"
         );
         assert_eq!(page(&json!({})), "\n\n\n");
-        assert_eq!(cell(&json!("a\tb\u{1b}c")), "a b\\u{1b}c");
     }
 }

@@ -75,7 +75,7 @@ Agents also check their work in the running app, the way you would use it:
 ```bash
 muxy extension dev extensions/my-extension --once   # build, load, and reload once
 page=$(muxy extension open my-extension panel:main)  # open a panel, tab, or modal
-muxy extension page click "$page" "#save"           # drive the page like a browser tab
+muxy extension page click "$page" "#save"           # drive the page
 muxy extension page screenshot "$page" --out shot.png
 muxy extension emit my-extension file.changed '{"path":"README.md"}'
 ```

@@ -78,12 +78,6 @@ pub mod webview;
 
 #[allow(
     unsafe_code,
-    reason = "The browser view is built inside a native container"
-)]
-pub mod browser;
-
-#[allow(
-    unsafe_code,
     reason = "JavaScriptCore contexts confined to script threads"
 )]
 pub mod javascript;

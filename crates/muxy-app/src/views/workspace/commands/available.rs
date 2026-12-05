@@ -83,18 +83,6 @@ pub(super) fn can_switch_worktree(model: &AppModel) -> bool {
     model.worktree_switcher_project().is_some()
 }
 
-pub(super) fn can_open_browser(model: &AppModel) -> bool {
-    project_present(model) && model.browser_enabled()
-}
-
-pub(super) fn browser_enabled(model: &AppModel) -> bool {
-    model.browser_enabled()
-}
-
-pub(super) fn has_browser(model: &AppModel) -> bool {
-    model.active_browser().is_some()
-}
-
 pub(super) fn can_go_back(model: &AppModel) -> bool {
     model.can_navigate(false)
 }

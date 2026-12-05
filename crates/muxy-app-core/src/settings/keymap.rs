@@ -27,7 +27,7 @@ impl Default for Keymap {
 }
 
 impl Keymap {
-    pub const ACTIONS: [ShortcutId; 82] = [
+    pub const ACTIONS: [ShortcutId; 81] = [
         ShortcutId::OpenSettings,
         ShortcutId::NewHomeTab,
         ShortcutId::NewTabInProject,
@@ -94,7 +94,6 @@ impl Keymap {
         ShortcutId::SelectCommandOutput,
         ShortcutId::IncreaseFontSize,
         ShortcutId::DecreaseFontSize,
-        ShortcutId::NewBrowserTab,
         ShortcutId::SwitchProject,
         ShortcutId::RenameTab,
         ShortcutId::MoveTabLeft,
@@ -357,7 +356,7 @@ fn former_linux_default(name: &str, value: &str) -> bool {
     !cfg!(target_os = "macos") && FORMER_LINUX_DEFAULTS.contains(&(name, value))
 }
 
-const RETIRED: [&str; 9] = [
+const RETIRED: [&str; 20] = [
     "project_colors.previous_color",
     "project_colors.next_color",
     "project_colors.choose_color",
@@ -367,9 +366,20 @@ const RETIRED: [&str; 9] = [
     "voice.finish",
     "voice.cancel",
     "voice.pause",
+    "new_browser_tab",
+    "browser.focus_address",
+    "browser.reload",
+    "browser.back",
+    "browser.forward",
+    "browser.zoom_in",
+    "browser.zoom_out",
+    "browser.zoom_reset",
+    "browser.copy_url",
+    "browser.inspect",
+    "browser.open_externally",
 ];
 
-const YIELDING: [ShortcutId; 92] = [
+const YIELDING: [ShortcutId; 82] = [
     ShortcutId::OpenSettings,
     ShortcutId::NewHomeTab,
     ShortcutId::NewTabInProject,
@@ -416,16 +426,6 @@ const YIELDING: [ShortcutId; 92] = [
     ShortcutId::ClosePane,
     ShortcutId::MenuOpenSubmenu,
     ShortcutId::MenuCloseSubmenu,
-    ShortcutId::NewBrowserTab,
-    ShortcutId::BrowserFocusAddress,
-    ShortcutId::BrowserReload,
-    ShortcutId::BrowserBack,
-    ShortcutId::BrowserForward,
-    ShortcutId::BrowserZoomIn,
-    ShortcutId::BrowserZoomOut,
-    ShortcutId::BrowserZoomReset,
-    ShortcutId::BrowserCopyUrl,
-    ShortcutId::BrowserInspect,
     ShortcutId::FormNextControl,
     ShortcutId::FormPreviousControl,
     ShortcutId::SwitchProject,

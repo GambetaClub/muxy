@@ -176,31 +176,11 @@ impl AppModel {
                 self.extension_server_call(call, cx);
                 return;
             }
-            verb if verb.starts_with("browser.") => {
-                self.extension_browser_call(call, window, cx);
-                return;
-            }
             _ => Err(format!("unsupported extension API: {}", call.verb)),
         };
         call.reply.send(result, cx);
         self.sync_extension_events(cx);
         cx.notify();
-    }
-
-    fn extension_browser_call(&mut self, call: Call, window: &mut Window, cx: &mut Context<Self>) {
-        let args = crate::model::browsers::automation::extension_args(&call.verb, &call.args);
-        let reply = self.browser_call(&call.verb, &args, window, cx);
-        cx.spawn(async move |model, cx| {
-            let result = reply.await;
-            let _ = model.update(cx, |model, cx| {
-                if model.call_live(&call, cx) {
-                    call.reply.send(result, cx);
-                } else {
-                    call.reply.send(Err("extension call expired".into()), cx);
-                }
-            });
-        })
-        .detach();
     }
 
     fn console(&mut self, call: &Call) {
