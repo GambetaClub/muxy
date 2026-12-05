@@ -73,14 +73,14 @@ impl Theme {
             diff_remove: danger.into(),
             diff_hunk: diff_hunk.into(),
             syntax: SyntaxColors {
-                comment: with_alpha(fg, 0.5).into(),
-                string: readable(diff_add, bg),
-                constant: readable(warning, bg),
-                keyword: readable(theme.palette_color(5).unwrap_or(accent), bg),
-                function: readable(accent, bg),
-                type_name: readable(diff_hunk, bg),
-                tag: readable(danger, bg),
-                attribute: readable(theme.palette_color(11).unwrap_or(warning), bg),
+                comment: readable(blend(with_alpha(fg, 0.55).into(), bg.into()), bg),
+                string: readable(diff_add.into(), bg),
+                constant: readable(warning.into(), bg),
+                keyword: readable(theme.palette_color(5).unwrap_or(accent).into(), bg),
+                function: readable(accent.into(), bg),
+                type_name: readable(diff_hunk.into(), bg),
+                tag: readable(danger.into(), bg),
+                attribute: readable(theme.palette_color(11).unwrap_or(warning).into(), bg),
             },
         }
     }
@@ -120,22 +120,29 @@ fn blend(top: Hsla, bottom: Hsla) -> Hsla {
     .into()
 }
 
-fn readable(color: Rgba, background: Rgba) -> Hsla {
-    let contrast = |color: Hsla| {
-        let (a, b) = (luminance(color.into()), luminance(background));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    };
-    let step = if luminance(background) > 0.5 {
-        -0.04
-    } else {
-        0.04
-    };
-    let mut shown: Hsla = color.into();
-    for _ in 0..20 {
-        if contrast(shown) >= 3.0 {
-            break;
+fn relative_luminance(color: Hsla) -> f32 {
+    let color: Rgba = color.into();
+    let linear = |channel: f32| {
+        if channel <= 0.040_45 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
         }
-        shown.l = (shown.l + step).clamp(0.0, 1.0);
+    };
+    0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+}
+
+fn contrast(color: Hsla, background: Hsla) -> f32 {
+    let (a, b) = (relative_luminance(color), relative_luminance(background));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+fn readable(color: Hsla, background: Rgba) -> Hsla {
+    let background: Hsla = background.into();
+    let step = if background.l > 0.5 { -0.01 } else { 0.01 };
+    let mut shown = color;
+    while contrast(shown, background) < 4.5 && (0.0..=1.0).contains(&(shown.l + step)) {
+        shown.l += step;
     }
     shown
 }
@@ -165,6 +172,32 @@ mod tests {
                 ..ColorScheme::default()
             })
         })
+    }
+
+    #[test]
+    fn every_bundled_theme_keeps_syntax_colors_readable_and_coloured() {
+        for (name, source) in crate::assets::Assets::themes() {
+            let theme = Theme::from_scheme(&ColorScheme::parse(source));
+            let syntax = theme.syntax;
+            let colored = [
+                syntax.string,
+                syntax.constant,
+                syntax.keyword,
+                syntax.function,
+                syntax.type_name,
+                syntax.tag,
+                syntax.attribute,
+            ];
+            for color in colored.iter().chain([&syntax.comment]) {
+                let ratio = contrast(*color, theme.bg);
+                assert!(ratio >= 4.5, "{name}: {color:?} has contrast {ratio}");
+            }
+            if ["Dark Modern", "Brogrammer", "Atom One Light"].contains(&name) {
+                for color in colored {
+                    assert!(color.s >= 0.4, "{name}: {color:?} lost its hue");
+                }
+            }
+        }
     }
 
     #[test]
