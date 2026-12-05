@@ -229,34 +229,35 @@ fn ignoring_whitespace_hides_indentation_and_trailing_space_changes() {
 }
 
 #[test]
-fn ruler_marks_sit_at_their_place_in_the_whole_modified_file() {
-    let old: Vec<String> = (0..100).map(|line| format!("line {line}")).collect();
-    let mut new: Vec<String> = old[..10].iter().chain(&old[12..]).cloned().collect();
-    new[48] = "changed 50".into();
-    new.extend(["x".into(), "y".into()]);
-    let comparison = Comparison::new(&old.join("\n"), &new.join("\n"), true);
-
-    let marks: Vec<(Mark, u32, u32)> = ruler_marks(&comparison.changes, &comparison.moves, 100)
-        .into_iter()
-        .map(|(mark, span)| {
-            let percent = |share: f32| {
-                format!("{:.0}", share * 100.0)
-                    .parse::<u32>()
-                    .expect("percent")
-            };
-            (mark, percent(span.start), percent(span.end))
-        })
-        .collect();
-
-    assert_eq!(
-        marks,
-        [
-            (Mark::Removed, 10, 12),
-            (Mark::Removed, 48, 49),
-            (Mark::Added, 48, 49),
-            (Mark::Added, 98, 100),
-        ]
+fn ruler_marks_sit_beside_their_rows_in_short_long_and_wrapped_files() {
+    let short = Comparison::new(
+        "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n",
+        "a\nb\nc\nd\nE\nf\ng\nh\ni\nj\n",
+        true,
     );
+    let shown = lines(&short.side_by_side, &[]);
+    let offsets: Vec<u32> = (0..=10).collect();
+    assert_eq!(
+        ruler_marks(&shown, &[]),
+        [(Mark::Removed, 4..5), (Mark::Added, 4..5)]
+    );
+    let wrapped = [0, 1, 4, 5];
+    for (offsets, rows, viewport, share) in [
+        (&offsets[..], ruler_offset(&offsets, 4), 40.0, 0.1),
+        (&offsets[..], ruler_offset(&offsets, 4), 5.0, 0.4),
+        (&wrapped[..], ruler_offset(&wrapped, 2), 2.0, 0.8),
+    ] {
+        assert!(
+            (ruler_share(offsets, rows, viewport) - share).abs() < 1e-6,
+            "{rows} in {viewport}"
+        );
+    }
+    assert_eq!(ruler_scroll(&offsets, 0.05, 40.0), (0, 0.0));
+
+    let long: Vec<u32> = (0..=2000).collect();
+    assert_eq!(ruler_scroll(&long, 0.5, 50.0), (975, 0.0));
+    assert_eq!(ruler_scroll(&long, 1.0, 50.0), (1950, 0.0));
+    assert_eq!(ruler_scroll(&[0, 1, 4, 5, 6, 7, 8], 0.5, 2.0), (1, 2.0));
 }
 
 #[test]

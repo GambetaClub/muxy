@@ -236,48 +236,71 @@ impl Comparison {
     }
 }
 
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "A position on a ruler a few hundred pixels tall"
-)]
-pub(crate) fn fraction(line: u32, total: u32) -> f32 {
-    (line as f32 / total.max(1) as f32).min(1.0)
-}
-
-pub(crate) fn ruler_marks(
-    changes: &[Change],
-    moves: &[Move],
-    total: u32,
-) -> Vec<(Mark, Range<f32>)> {
-    let mut marks = Vec::new();
-    for change in changes {
-        let at = change.new.start;
-        if !change.old.is_empty() {
-            let end = at + (change.old.end - change.old.start);
-            marks.push((Mark::Removed, fraction(at, total)..fraction(end, total)));
+pub(crate) fn ruler_marks(lines: &[Line], moves: &[Move]) -> Vec<(Mark, Range<usize>)> {
+    let mut marks: Vec<(Mark, Range<usize>)> = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Line::Row(_, row) = line else {
+            continue;
+        };
+        if row.change.is_none() {
+            continue;
         }
-        if !change.new.is_empty() {
-            marks.push((
-                Mark::Added,
-                fraction(at, total)..fraction(change.new.end, total),
-            ));
+        let shifted = moves.iter().any(|found| {
+            row.old.is_some_and(|old| found.old.contains(&old))
+                || row.new.is_some_and(|new| found.new.contains(&new))
+        });
+        for (mark, on) in [
+            (Mark::Removed, row.old.is_some()),
+            (Mark::Added, row.new.is_some()),
+            (Mark::Moved, shifted),
+        ] {
+            if !on {
+                continue;
+            }
+            match marks.iter_mut().rev().find(|(kind, _)| *kind == mark) {
+                Some((_, span)) if span.end == index => span.end = index + 1,
+                _ => marks.push((mark, index..index + 1)),
+            }
         }
-    }
-    for moved in moves {
-        if let Some(change) = changes
-            .iter()
-            .find(|change| change.old.contains(&moved.old.start))
-        {
-            let at = change.new.start + (moved.old.start - change.old.start);
-            let end = at + (moved.old.end - moved.old.start);
-            marks.push((Mark::Moved, fraction(at, total)..fraction(end, total)));
-        }
-        marks.push((
-            Mark::Moved,
-            fraction(moved.new.start, total)..fraction(moved.new.end, total),
-        ));
     }
     marks
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+fn ruler_total(offsets: &[u32], viewport: f32) -> f32 {
+    (offsets.last().copied().unwrap_or(0) as f32)
+        .max(viewport)
+        .max(1.0)
+}
+
+pub(crate) fn ruler_share(offsets: &[u32], rows: f32, viewport: f32) -> f32 {
+    rows / ruler_total(offsets, viewport)
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+pub(crate) fn ruler_offset(offsets: &[u32], index: usize) -> f32 {
+    offsets[index.min(offsets.len().saturating_sub(1))] as f32
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+pub(crate) fn ruler_scroll(offsets: &[u32], share: f32, viewport: f32) -> (usize, f32) {
+    let content = offsets.last().copied().unwrap_or(0) as f32;
+    let top = (share.clamp(0.0, 1.0) * ruler_total(offsets, viewport) - viewport / 2.0)
+        .clamp(0.0, (content - viewport).max(0.0));
+    let index = offsets
+        .partition_point(|offset| *offset as f32 <= top)
+        .saturating_sub(1)
+        .min(offsets.len().saturating_sub(2));
+    (index, top - ruler_offset(offsets, index))
 }
 
 pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
@@ -307,12 +330,6 @@ pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
             .unwrap_or(region.start),
         None => u32::MAX,
     }
-}
-
-pub(crate) fn index_of_file_line(lines: &[Line], target: u32) -> usize {
-    (0..lines.len())
-        .find(|index| file_line(lines, *index) >= target)
-        .unwrap_or(lines.len().saturating_sub(1))
 }
 
 const SYMBOLS: [&str; 11] = [
