@@ -418,10 +418,10 @@ impl Comparison {
             &self.new[new.start as usize..new.end as usize],
         );
         let (mut left, mut right) = (old.start, new.start);
-        for (paired_left, paired_right) in pairs
+        for (paired_left, paired_right, similar) in pairs
             .into_iter()
-            .map(|(left, right)| (old.start + left, new.start + right))
-            .chain([(old.end, new.end)])
+            .map(|(left, right, similar)| (old.start + left, new.start + right, similar))
+            .chain([(old.end, new.end, false)])
         {
             self.side_by_side
                 .extend((left..paired_left).map(|line| Row {
@@ -438,13 +438,15 @@ impl Comparison {
             if paired_left == old.end {
                 break;
             }
-            let (old_marks, new_marks) = changed_ranges(
-                &self.old[paired_left as usize],
-                &self.new[paired_right as usize],
-                self.ignore_whitespace,
-            );
-            self.old_marks[paired_left as usize] = old_marks;
-            self.new_marks[paired_right as usize] = new_marks;
+            if similar {
+                let (old_marks, new_marks) = changed_ranges(
+                    &self.old[paired_left as usize],
+                    &self.new[paired_right as usize],
+                    self.ignore_whitespace,
+                );
+                self.old_marks[paired_left as usize] = old_marks;
+                self.new_marks[paired_right as usize] = new_marks;
+            }
             self.side_by_side.push(Row {
                 old: Some(paired_left),
                 new: Some(paired_right),
@@ -538,7 +540,7 @@ fn similarity(left: &[(char, char)], right: &[(char, char)]) -> usize {
     2000 * common / (left.len() + right.len())
 }
 
-fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
+fn align(old: &[String], new: &[String]) -> Vec<(u32, u32, bool)> {
     let old: Vec<_> = old.iter().map(|line| bigrams(line)).collect();
     let new: Vec<_> = new.iter().map(|line| bigrams(line)).collect();
     let score = |left: usize, right: usize| {
@@ -546,10 +548,12 @@ fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
         (score >= SIMILAR).then_some(score)
     };
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
-    if old.len().saturating_mul(new.len()) > ALIGN_CELLS {
+    if old.len() == new.len() || old.len().saturating_mul(new.len()) > ALIGN_CELLS {
         return (0..old.len().min(new.len()))
-            .filter(|&line| score(line, line).is_some())
-            .map(|line| (index(line), index(line)))
+            .filter_map(|line| {
+                let similar = score(line, line).is_some();
+                (similar || old.len() == new.len()).then(|| (index(line), index(line), similar))
+            })
             .collect();
     }
     let width = new.len() + 1;
@@ -571,7 +575,7 @@ fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
         } else if here == best[left * width + right + 1] {
             right += 1;
         } else {
-            pairs.push((index(left), index(right)));
+            pairs.push((index(left), index(right), true));
             left += 1;
             right += 1;
         }

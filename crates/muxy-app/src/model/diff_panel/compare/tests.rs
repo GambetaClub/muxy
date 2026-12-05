@@ -140,7 +140,7 @@ fn change_navigation_starts_from_the_viewport_and_wraps_at_both_ends() {
 }
 
 #[test]
-fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
+fn a_changed_block_pairs_lines_by_position_when_counts_match_and_by_similarity_otherwise() {
     for (old, new, rows) in [
         (
             "fn parse() {\n    let (key, value) = line.split_once('=')?;\n    Some((key.trim().to_owned(), value.trim().to_owned()))\n}\n",
@@ -167,7 +167,12 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
         (
             "{\n    total += 1;\n}\n",
             "{\n    render_everything(&window);\n}\n",
-            vec![(Some(1), None), (None, Some(1))],
+            vec![(Some(1), Some(1))],
+        ),
+        (
+            "{\n    total += 1;\n    count -= 2;\n}\n",
+            "{\n    render_everything(&window);\n    count -= 3;\n    done();\n}\n",
+            vec![(Some(1), None), (None, Some(1)), (Some(2), Some(2)), (None, Some(3))],
         ),
     ] {
         let comparison = Comparison::new(old, new, true);
@@ -178,6 +183,9 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
             .map(|row| (row.old, row.new))
             .collect();
         assert_eq!(changed, rows, "{new}");
+        if old.contains("total") {
+            assert!(comparison.old_marks[1].is_empty() && comparison.new_marks[1].is_empty());
+        }
         for row in &rows {
             match *row {
                 (Some(line), None) => assert!(comparison.old_marks[line as usize].is_empty()),

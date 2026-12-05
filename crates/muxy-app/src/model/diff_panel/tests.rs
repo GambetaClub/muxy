@@ -446,7 +446,7 @@ fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
     cx.simulate_click(button.center(), Modifiers::none());
     let first = next_launch();
     settle(cx);
-    let number = shown(cx, "diff-side-row-3-new").expect("line number");
+    let number = shown(cx, "diff-side-row-2-new").expect("line number");
     cx.simulate_click(number.center(), Modifiers::command());
     let second = next_launch();
 
