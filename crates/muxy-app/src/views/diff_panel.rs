@@ -1025,8 +1025,24 @@ fn file_body(
         .flex_1()
         .min_h_0()
         .child(toolbar)
-        .children(finder)
-        .child(body)
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .child(body)
+                .children(finder.map(|finder| {
+                    div()
+                        .absolute()
+                        .top(model.metrics.spacing2())
+                        .right(px(RULER) + model.metrics.spacing5())
+                        .w(px(440.0))
+                        .max_w(gpui::relative(0.9))
+                        .child(finder)
+                })),
+        )
         .into_any_element()
 }
 
@@ -1052,11 +1068,14 @@ fn find_bar(
             input,
             counter: tr!("%lld of %lld", current, total).to_string(),
             ignore_case: !tab.diff.find_case,
+            whole_word: Some(tab.diff.find_word),
+            regex: Some(tab.diff.find_regex),
+            floating: true,
             theme: &model.theme,
             metrics: model.metrics,
         },
         move |model: &mut AppModel, previous, _, cx| model.step_diff_find(id, previous, cx),
-        move |model, cx| model.toggle_diff_find_case(id, cx),
+        move |model, option, cx| model.toggle_diff_find(id, option, cx),
         move |model, _, cx| model.close_diff_find(id, cx),
         cx,
     );
@@ -2473,7 +2492,22 @@ fn half(
         let spans = view.spans.as_ref().map(|spans| &spans[source as usize]);
         let index = line as usize;
         let marks: &[Range<usize>] = if kind.is_some() { &marks[index] } else { &[] };
-        let mut overlays: Vec<(Range<usize>, Hsla)> = Vec::new();
+        let background = |color: Hsla| HighlightStyle {
+            background_color: Some(color),
+            ..HighlightStyle::default()
+        };
+        let mut overlays: Vec<(Range<usize>, HighlightStyle)> = style
+            .selection
+            .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
+            .and_then(|selection| selection::columns(&selection, row_index))
+            .map(|columns| {
+                (
+                    selection::bytes(&lines[index], columns),
+                    background(theme.accent.opacity(0.35)),
+                )
+            })
+            .into_iter()
+            .collect();
         if let Some((found, current)) = &style.found {
             let first = found.partition_point(|found| found.row < row_index);
             for (number, found) in found[first..]
@@ -2482,26 +2516,22 @@ fn half(
                 .take_while(|(_, found)| found.row == row_index)
             {
                 if side.is_none() || found.both || found.old == (source == Side::Old) {
-                    let current = *current == Some(first + number);
-                    overlays.push((
-                        found.range.clone(),
-                        theme.warning.opacity(if current { 0.7 } else { 0.3 }),
-                    ));
+                    let highlight = if *current == Some(first + number) {
+                        HighlightStyle {
+                            underline: Some(gpui::UnderlineStyle {
+                                thickness: px(2.0),
+                                color: Some(theme.fg),
+                                wavy: false,
+                            }),
+                            ..background(theme.warning.opacity(0.65))
+                        }
+                    } else {
+                        background(theme.warning.opacity(0.4))
+                    };
+                    overlays.push((found.range.clone(), highlight));
                 }
             }
         }
-        overlays.extend(
-            style
-                .selection
-                .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
-                .and_then(|selection| selection::columns(&selection, row_index))
-                .map(|columns| {
-                    (
-                        selection::bytes(&lines[index], columns),
-                        theme.accent.opacity(0.35),
-                    )
-                }),
-        );
         styled_line(
             &lines[index],
             marks,
@@ -2601,7 +2631,7 @@ fn styled_line(
     text: &str,
     marks: &[Range<usize>],
     spans: Option<&Spans>,
-    overlays: Vec<(Range<usize>, Hsla)>,
+    overlays: Vec<(Range<usize>, HighlightStyle)>,
     strong: Hsla,
     theme: &Theme,
     wrap: bool,
@@ -2610,38 +2640,45 @@ fn styled_line(
         let tabs = |offset: usize| text[..offset.min(text.len())].matches('\t').count() * 3;
         range.start + tabs(range.start)..range.end + tabs(range.end)
     };
-    let colors = spans.into_iter().flatten().map(|(range, role)| {
-        (
-            shift(range),
-            HighlightStyle {
-                color: Some(role_color(*role, theme)),
-                ..HighlightStyle::default()
-            },
-        )
-    });
-    let backgrounds = marks.iter().map(|range| {
-        (
-            shift(range),
-            HighlightStyle {
-                background_color: Some(strong),
-                ..HighlightStyle::default()
-            },
-        )
-    });
-    let mut highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
-    for (range, color) in overlays {
-        highlights = gpui::combine_highlights(
-            highlights,
-            [(
-                shift(&range),
+    let layers: Vec<(Range<usize>, HighlightStyle)> = spans
+        .into_iter()
+        .flatten()
+        .map(|(range, role)| {
+            (
+                range.clone(),
+                HighlightStyle::color(role_color(*role, theme)),
+            )
+        })
+        .chain(marks.iter().map(|range| {
+            (
+                range.clone(),
                 HighlightStyle {
-                    background_color: Some(color),
+                    background_color: Some(strong),
                     ..HighlightStyle::default()
                 },
-            )],
-        )
+            )
+        }))
+        .chain(overlays)
+        .map(|(range, style)| (shift(&range), style))
         .collect();
-    }
+    let mut edges: Vec<usize> = layers
+        .iter()
+        .flat_map(|(range, _)| [range.start, range.end])
+        .collect();
+    edges.sort_unstable();
+    edges.dedup();
+    let highlights: Vec<(Range<usize>, HighlightStyle)> = edges
+        .windows(2)
+        .filter_map(|edge| {
+            let piece = edge[0]..edge[1];
+            layers
+                .iter()
+                .filter(|(range, _)| range.start <= piece.start && piece.end <= range.end)
+                .map(|(_, style)| *style)
+                .reduce(HighlightStyle::highlight)
+                .map(|style| (piece, style))
+        })
+        .collect();
     div()
         .when(!wrap, Styled::flex_none)
         .text_color(theme.fg)

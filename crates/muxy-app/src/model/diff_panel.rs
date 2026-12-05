@@ -48,7 +48,7 @@ pub(crate) struct DiffPanel {
     found: std::cell::RefCell<Option<(FoundKey, Rc<[find::Match]>)>>,
 }
 
-type FoundKey = (*const Comparison, bool, String, bool);
+type FoundKey = (*const Comparison, bool, String, find::Options);
 
 pub(crate) struct Shown {
     pub(crate) inline: bool,
@@ -515,11 +515,21 @@ impl AppModel {
         );
     }
 
-    pub(crate) fn toggle_diff_find_case(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_diff_find(
+        &mut self,
+        tab: TabId,
+        option: crate::views::terminal::find::FindOption,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::views::terminal::find::FindOption;
         self.edit_diff_settings(
             tab,
             |settings| {
-                settings.find_case = !settings.find_case;
+                match option {
+                    FindOption::Case => settings.find_case = !settings.find_case,
+                    FindOption::Word => settings.find_word = !settings.find_word,
+                    FindOption::Regex => settings.find_regex = !settings.find_regex,
+                }
                 settings.find_match = None;
             },
             cx,
@@ -531,12 +541,12 @@ impl AppModel {
         let query = settings.find.clone().filter(|query| !query.is_empty())?;
         let (comparison, inline) = self.shown_diff(tab)?;
         let panel = self.diff_panels.get(&tab)?;
-        let key = (
-            Rc::as_ptr(&comparison),
-            inline,
-            query.clone(),
-            settings.find_case,
-        );
+        let options = find::Options {
+            case: settings.find_case,
+            word: settings.find_word,
+            regex: settings.find_regex,
+        };
+        let key = (Rc::as_ptr(&comparison), inline, query.clone(), options);
         if let Some((cached, found)) = &*panel.found.borrow()
             && *cached == key
         {
@@ -548,7 +558,7 @@ impl AppModel {
             &comparison.side_by_side
         };
         let found: Rc<[find::Match]> =
-            find::matches(&comparison, rows, inline, &query, settings.find_case).into();
+            find::matches(&comparison, rows, inline, &query, options).into();
         panel.found.replace(Some((key, Rc::clone(&found))));
         Some(found)
     }

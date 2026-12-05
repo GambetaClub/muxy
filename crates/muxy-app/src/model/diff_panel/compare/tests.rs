@@ -285,41 +285,46 @@ fn the_hidden_lines_bar_names_the_symbols_around_its_first_line() {
 
 #[test]
 fn find_counts_matches_in_row_order_once_per_unchanged_line() {
+    use crate::model::diff_panel::find::{Options, matches};
     let comparison = Comparison::new(
         "let Value = 1;\nkeep value\nold value here\n",
-        "let value = 2;\nkeep value\nnew value\n",
+        "let value = 2;\nkeep values\nnew value\n",
         true,
     );
-
-    let found: Vec<(u32, bool, Range<usize>)> = crate::model::diff_panel::find::matches(
-        &comparison,
-        &comparison.side_by_side,
-        false,
-        "value",
-        false,
-    )
-    .into_iter()
-    .map(|found| (found.row, found.old, found.range))
-    .collect();
-    let exact = crate::model::diff_panel::find::matches(
-        &comparison,
-        &comparison.side_by_side,
-        false,
-        "Value",
-        true,
-    );
+    let found = |query: &str, options: Options| -> Vec<(u32, bool, Range<usize>)> {
+        matches(&comparison, &comparison.side_by_side, false, query, options)
+            .into_iter()
+            .map(|found| (found.row, found.old, found.range))
+            .collect()
+    };
+    let case = Options {
+        case: true,
+        ..Options::default()
+    };
+    let word = Options {
+        word: true,
+        ..Options::default()
+    };
+    let regex = Options {
+        regex: true,
+        ..Options::default()
+    };
 
     assert_eq!(
-        found,
+        found("value", Options::default()),
         [
             (0, true, 4..9),
             (0, false, 4..9),
+            (1, true, 5..10),
             (1, false, 5..10),
             (2, true, 4..9),
             (2, false, 4..9),
         ]
     );
-    assert_eq!(exact.len(), 1);
+    assert_eq!(found("Value", case), [(0, true, 4..9)]);
+    assert_eq!(found("value", word).len(), 5);
+    assert_eq!(found(r"v\w+e\b", regex).len(), 5);
+    assert_eq!(found("(", regex), []);
 }
 
 #[test]

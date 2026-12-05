@@ -10,38 +10,28 @@ pub(crate) struct Match {
     pub(crate) range: Range<usize>,
 }
 
-fn occurrences(text: &str, query: &str, case_sensitive: bool) -> Vec<Range<usize>> {
-    let mut found = Vec::new();
-    if query.is_empty() {
-        return found;
-    }
-    let same = |left: char, right: char| {
-        left == right || (!case_sensitive && left.to_lowercase().eq(right.to_lowercase()))
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Options {
+    pub(crate) case: bool,
+    pub(crate) word: bool,
+    pub(crate) regex: bool,
+}
+
+fn pattern(query: &str, options: Options) -> Option<regex::Regex> {
+    let text = if options.regex {
+        query.to_owned()
+    } else {
+        regex::escape(query)
     };
-    let mut from = 0;
-    for (start, _) in text.char_indices() {
-        if start < from {
-            continue;
-        }
-        let mut haystack = text[start..].char_indices();
-        let mut end = None;
-        for wanted in query.chars() {
-            match haystack.next() {
-                Some((offset, character)) if same(character, wanted) => {
-                    end = Some(start + offset + character.len_utf8());
-                }
-                _ => {
-                    end = None;
-                    break;
-                }
-            }
-        }
-        if let Some(end) = end {
-            found.push(start..end);
-            from = end;
-        }
-    }
-    found
+    let text = if options.word {
+        format!(r"\b(?:{text})\b")
+    } else {
+        text
+    };
+    regex::RegexBuilder::new(&text)
+        .case_insensitive(!options.case)
+        .build()
+        .ok()
 }
 
 pub(crate) fn matches(
@@ -49,9 +39,12 @@ pub(crate) fn matches(
     rows: &[Row],
     inline: bool,
     query: &str,
-    case_sensitive: bool,
+    options: Options,
 ) -> Vec<Match> {
     let mut found = Vec::new();
+    let Some(pattern) = pattern(query, options).filter(|_| !query.is_empty()) else {
+        return found;
+    };
     for (index, row) in (0_u32..).zip(rows) {
         let sides: &[(bool, bool)] = if inline {
             &[(false, false)]
@@ -66,13 +59,14 @@ pub(crate) fn matches(
                 continue;
             };
             found.extend(
-                occurrences(line, query, case_sensitive)
-                    .into_iter()
-                    .map(|range| Match {
+                pattern
+                    .find_iter(line)
+                    .filter(|found| !found.is_empty())
+                    .map(|found| Match {
                         row: index,
                         old,
                         both,
-                        range,
+                        range: found.range(),
                     }),
             );
         }

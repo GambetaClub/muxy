@@ -97,6 +97,10 @@ pub struct DiffSettings {
     pub find: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub find_case: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub find_word: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub find_regex: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub find_match: Option<u32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

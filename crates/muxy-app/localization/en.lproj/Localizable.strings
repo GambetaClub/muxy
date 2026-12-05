@@ -1002,7 +1002,6 @@
 "Identity file (automatic)" = "Identity file (automatic)";
 "Idle" = "Idle";
 "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again." = "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again.";
-"Ignore Case" = "Ignore Case";
 "Ignore key" = "Ignore key";
 "Image submission" = "Image submission";
 "Import cancelled." = "Import cancelled.";
@@ -1162,6 +1161,8 @@
 "Mark each agent with the color of the project it runs in." = "Mark each agent with the color of the project it runs in.";
 "Marketplace repository" = "Marketplace repository";
 "Marketplaces" = "Marketplaces";
+"Match Case" = "Match Case";
+"Match Whole Word" = "Match Whole Word";
 "Maximize" = "Maximize";
 "Maximize Pane" = "Maximize Pane";
 "Memory" = "Memory";
@@ -2104,6 +2105,7 @@
 "Use Default for %@" = "Use Default for %@";
 "Use Floating Composer" = "Use Floating Composer";
 "Use Global Prompt" = "Use Global Prompt";
+"Use Regular Expression" = "Use Regular Expression";
 "Use SSH config or agent" = "Use SSH config or agent";
 "Use Save to keep command edits. Shortcut changes apply immediately." = "Use Save to keep command edits. Shortcut changes apply immediately.";
 "Use Theme" = "Use Theme";

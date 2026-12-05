@@ -4074,6 +4074,7 @@ dependencies = [
  "muxy-terminal",
  "muxy-ui",
  "pulldown-cmark",
+ "regex",
  "resvg",
  "rustix 1.1.4",
  "serde",
