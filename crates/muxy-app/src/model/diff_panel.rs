@@ -12,7 +12,7 @@ pub(crate) use compare::{Comparison, Line, Reveal, Row, change_start, lines};
 pub(crate) use files::Entry;
 pub(crate) use highlight::{Role, Spans};
 
-mod compare;
+pub(crate) mod compare;
 mod files;
 mod highlight;
 #[cfg(test)]

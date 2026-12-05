@@ -77,6 +77,70 @@ pub(crate) fn step_change(
     })
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Mark {
+    Removed,
+    Added,
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "A position on a ruler a few hundred pixels tall"
+)]
+pub(crate) fn fraction(line: u32, total: u32) -> f32 {
+    (line as f32 / total.max(1) as f32).min(1.0)
+}
+
+pub(crate) fn ruler_marks(changes: &[Change], total: u32) -> Vec<(Mark, Range<f32>)> {
+    let mut marks = Vec::new();
+    for change in changes {
+        let at = change.new.start;
+        if !change.old.is_empty() {
+            let end = at + (change.old.end - change.old.start);
+            marks.push((Mark::Removed, fraction(at, total)..fraction(end, total)));
+        }
+        if !change.new.is_empty() {
+            marks.push((
+                Mark::Added,
+                fraction(at, total)..fraction(change.new.end, total),
+            ));
+        }
+    }
+    marks
+}
+
+pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
+    match lines.get(index) {
+        Some(Line::Row(Row { new: Some(new), .. })) => *new,
+        Some(Line::Row(_)) => lines[index..]
+            .iter()
+            .find_map(|line| match line {
+                Line::Row(Row { new: Some(new), .. }) => Some(*new),
+                _ => None,
+            })
+            .unwrap_or(u32::MAX),
+        Some(Line::Hidden(region)) => lines[..index]
+            .iter()
+            .rev()
+            .find_map(|line| match line {
+                Line::Row(Row {
+                    old: Some(old),
+                    new: Some(new),
+                    change: None,
+                }) => Some(new + (region.start - old)),
+                _ => None,
+            })
+            .unwrap_or(region.start),
+        None => u32::MAX,
+    }
+}
+
+pub(crate) fn index_of_file_line(lines: &[Line], target: u32) -> usize {
+    (0..lines.len())
+        .find(|index| file_line(lines, *index) >= target)
+        .unwrap_or(lines.len().saturating_sub(1))
+}
+
 pub(crate) fn reveal(hidden: &mut Vec<Range<u32>>, start: u32, how: Reveal) {
     let Some(index) = hidden.iter().position(|region| region.start == start) else {
         return;

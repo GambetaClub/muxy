@@ -17,7 +17,7 @@ use muxy_ui::tr;
 use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
-use crate::model::diff_panel::{CONTEXT_ABOVE, change_start, lines as compare_lines};
+use crate::model::diff_panel::{CONTEXT_ABOVE, change_start, compare, lines as compare_lines};
 use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
     display_path, selected,
@@ -672,6 +672,7 @@ fn file_row(
             .items_center()
             .gap(m.spacing2())
             .h(m.control_small())
+            .w_full()
             .pl(indent)
             .pr(m.spacing4())
             .cursor_pointer()
@@ -1245,7 +1246,7 @@ fn compared(
     })
     .size_full();
     let wheel_width = Rc::clone(&panel.width);
-    let ruler_strip = ruler(id, panel, &lines_for_ruler, &style, cx);
+    let ruler_strip = ruler(id, panel, view, &lines_for_ruler, &style, cx);
     let container = div()
         .id("diff-panel-lines")
         .debug_selector(|| "diff-panel-lines".into())
@@ -1299,79 +1300,58 @@ fn share_total(total: usize) -> f32 {
     total.max(1) as f32
 }
 
-fn share(index: usize, total: usize) -> f32 {
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "A position on a ruler a few hundred pixels tall"
-    )]
-    let index = index as f32;
-    index / share_total(total)
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "A share of the file clamped to its line count"
+)]
+fn line_at(share: f32, total: u32) -> u32 {
+    (f64::from(share.clamp(0.0, 1.0)) * f64::from(total)) as u32
 }
 
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "The share is clamped to the list before it becomes an index"
+    reason = "A count of rows that fit in the viewport"
 )]
-fn index_at(share: f32, total: usize) -> usize {
-    ((share * share_total(total)).max(0.0) as usize).min(total.saturating_sub(1))
-}
-
-fn ruler_marks(lines: &[Line]) -> Vec<(bool, f32, f32)> {
-    let total = lines.len().max(1);
-    let mut marks: Vec<(bool, f32, f32)> = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let Line::Row(row) = line else { continue };
-        if row.change.is_none() {
-            continue;
-        }
-        let sides = [(false, row.old.is_some()), (true, row.new.is_some())];
-        for (right, marked) in sides {
-            if !marked {
-                continue;
-            }
-            let start = share(index, total);
-            let end = share(index + 1, total);
-            match marks.iter_mut().rev().find(|mark| mark.0 == right) {
-                Some(mark) if (mark.2 - start).abs() < f32::EPSILON => mark.2 = end,
-                _ => marks.push((right, start, end)),
-            }
-        }
-    }
-    marks
-}
-
 fn ruler(
     tab: TabId,
     panel: &DiffPanel,
-    lines: &[Line],
+    view: &FileView,
+    lines: &Rc<[Line]>,
     style: &Style,
     cx: &mut Context<AppModel>,
 ) -> AnyElement {
     let theme = &style.theme;
-    let total = lines.len().max(1);
+    let total = u32::try_from(view.comparison.new.len().max(1)).unwrap_or(u32::MAX);
     let list_state = panel.list.clone();
     let row_height = style.height;
     let visible = move || {
         let height = list_state.viewport_bounds().size.height;
-        (f32::from(height) / f32::from(row_height)).max(1.0)
+        (f32::from(height) / f32::from(row_height)).max(1.0) as usize
     };
     let top = panel.list.logical_scroll_top().item_ix;
-    let shown = visible();
+    let bottom = top + visible();
+    let viewport = compare::fraction(compare::file_line(lines, top), total)
+        ..if bottom >= lines.len() {
+            1.0
+        } else {
+            compare::fraction(compare::file_line(lines, bottom), total)
+        };
     let (remove, add, slider) = (theme.diff_remove, theme.diff_add, theme.fg.opacity(0.2));
     let bounds = Rc::new(std::cell::Cell::new(gpui::Bounds::<Pixels>::default()));
     let measured = Rc::clone(&bounds);
-    let fraction = move |index: usize| share(index, total);
-    let marks = ruler_marks(lines);
+    let marks = compare::ruler_marks(&view.comparison.changes, total);
+    let lines = Rc::clone(lines);
     let scroll = move |model: &mut AppModel, y: Pixels, cx: &mut Context<AppModel>| {
         let area = bounds.get();
         let Some(panel) = model.diff_panels.get(&tab) else {
             return;
         };
         let share = f32::from(y - area.origin.y) / f32::from(area.size.height).max(1.0);
-        let target = share.clamp(0.0, 1.0) - visible() / 2.0 / share_total(total);
+        let index = compare::index_of_file_line(&lines, line_at(share, total));
         panel.list.scroll_to(ListOffset {
-            item_ix: index_at(target, total),
+            item_ix: index.saturating_sub(visible() / 2),
             offset_in_item: px(0.0),
         });
         cx.notify();
@@ -1406,27 +1386,27 @@ fn ruler(
                     let height = f32::from(area.size.height);
                     let lane = area.size.width / 2.0;
                     let at = |share: f32| area.origin.y + px(share * height);
-                    let top = fraction(top);
-                    let span = shown / share_total(total);
                     window.paint_quad(gpui::fill(
                         gpui::Bounds::new(
-                            gpui::point(area.origin.x, at(top)),
-                            gpui::size(area.size.width, px((span * height).max(8.0))),
+                            gpui::point(area.origin.x, at(viewport.start)),
+                            gpui::size(
+                                area.size.width,
+                                px(((viewport.end - viewport.start) * height).max(8.0)),
+                            ),
                         ),
                         slider,
                     ));
-                    for (right, start, end) in &marks {
-                        let x = if *right {
-                            area.origin.x + lane
-                        } else {
-                            area.origin.x
+                    for (mark, span) in &marks {
+                        let (x, color) = match mark {
+                            compare::Mark::Removed => (area.origin.x, remove),
+                            compare::Mark::Added => (area.origin.x + lane, add),
                         };
                         window.paint_quad(gpui::fill(
                             gpui::Bounds::new(
-                                gpui::point(x, at(*start)),
-                                gpui::size(lane, px(((end - start) * height).max(3.0))),
+                                gpui::point(x, at(span.start)),
+                                gpui::size(lane, px(((span.end - span.start) * height).max(2.0))),
                             ),
-                            if *right { add } else { remove },
+                            color,
                         ));
                     }
                 },
