@@ -606,6 +606,7 @@ mod tests {
             ],
         });
         let page = HistoryPage {
+            continued: None,
             prompts: Vec::new(),
             rows,
             next: None,

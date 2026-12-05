@@ -233,6 +233,7 @@ mod tests {
             let merged = merged.graphics.ok_or("no merged graphics")?;
             assert_eq!(&merged.images[0], expected, "defers: {defers}");
             let mut page = muxy_protocol::HistoryPage {
+                continued: None,
                 prompts: Vec::new(),
                 rows: Vec::new(),
                 next: None,

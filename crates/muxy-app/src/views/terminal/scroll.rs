@@ -467,6 +467,7 @@ mod tests {
 
     fn page(start: u16, end: u16, next: Option<HistoryCursor>) -> HistoryPage {
         HistoryPage {
+            continued: None,
             links: None,
             prompts: Vec::new(),
             rows: (start..end)

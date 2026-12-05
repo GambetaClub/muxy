@@ -248,6 +248,7 @@ impl Archive {
             .1
         };
         Ok(HistoryPage {
+            continued: None,
             links: None,
             prompts: Vec::new(),
             rows,
@@ -446,6 +447,16 @@ pub(crate) fn history_range(
     Ok((start as usize..end as usize, next))
 }
 
+fn shift_rows(rows: Vec<u16>, removed: usize) -> Vec<u16> {
+    rows.into_iter()
+        .filter_map(|row| {
+            usize::from(row)
+                .checked_sub(removed)
+                .and_then(|row| u16::try_from(row).ok())
+        })
+        .collect()
+}
+
 pub(crate) fn bound_history_page(
     session: SessionId,
     generation: u64,
@@ -503,15 +514,8 @@ pub(crate) fn bound_history_page(
         ));
     }
     let removed = page.rows.len() - usize::from(keep);
-    page.prompts = page
-        .prompts
-        .into_iter()
-        .filter_map(|row| {
-            usize::from(row)
-                .checked_sub(removed)
-                .and_then(|row| u16::try_from(row).ok())
-        })
-        .collect();
+    page.prompts = shift_rows(page.prompts, removed);
+    page.continued = page.continued.map(|rows| shift_rows(rows, removed));
     if let Some(links) = &mut page.links {
         links.retain_mut(|row| {
             let Some(index) = usize::from(row.row).checked_sub(removed) else {
@@ -920,6 +924,7 @@ mod tests {
             7,
             HistoryCursor(0),
             HistoryPage {
+                continued: None,
                 links: Some(
                     [0, 499]
                         .into_iter()
@@ -1019,6 +1024,7 @@ mod tests {
             7,
             HistoryCursor(0),
             HistoryPage {
+                continued: None,
                 links: None,
                 prompts: Vec::new(),
                 rows: (0..6)
@@ -1083,6 +1089,7 @@ mod tests {
             7,
             HistoryCursor(0),
             HistoryPage {
+                continued: None,
                 links: Some(vec![muxy_protocol::LinkRow {
                     row: 1,
                     spans: vec![muxy_protocol::LinkSpan {

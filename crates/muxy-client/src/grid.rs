@@ -428,6 +428,7 @@ mod tests {
         };
         let snapshot = snapshot();
         let page = |rows: u16, graphics, screen| HistoryPage {
+            continued: None,
             links: None,
             prompts: vec![],
             rows: (0..rows).map(|index| row(index, "line")).collect(),
@@ -500,6 +501,7 @@ mod tests {
         assert_eq!(grid.content_links(0)[0].uri, "https://history");
         assert_eq!(grid.content_links(1)[0].uri, "https://screen");
         grid.fetch_older(HistoryPage {
+            continued: None,
             links: Some(vec![link(0, "https://older")]),
             prompts: vec![],
             rows: vec![row(0, "link")],
@@ -517,6 +519,7 @@ mod tests {
         grid.links.replace(2, vec![link(0, "https://future")]);
         assert!(grid.content_links(2).is_empty());
         grid.replace_history(HistoryPage {
+            continued: None,
             links: Some(vec![link(1, "https://refreshed")]),
             prompts: vec![],
             rows: vec![row(0, "plain")],

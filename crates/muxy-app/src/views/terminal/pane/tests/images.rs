@@ -154,6 +154,7 @@ fn images_only_history_shows_are_drawn_while_scrolled_back(cx: &mut TestAppConte
         pane.receive_history(
             request,
             Ok(HistoryPage {
+                continued: None,
                 links: None,
                 rows: (0..10).map(|index| row(index, "older")).collect(),
                 next: None,

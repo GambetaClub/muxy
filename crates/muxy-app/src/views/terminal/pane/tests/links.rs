@@ -18,6 +18,7 @@ fn history_page(terminal: &mut muxy_terminal::Terminal, size: Size) -> HistoryPa
             }),
     );
     HistoryPage {
+        continued: None,
         links: Some(links),
         prompts,
         rows,

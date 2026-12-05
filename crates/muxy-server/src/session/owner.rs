@@ -611,6 +611,7 @@ impl Owner {
             mut prompts,
             mut links,
             graphics,
+            mut continued,
         } = self
             .terminal
             .history_with_links(range)
@@ -629,6 +630,13 @@ impl Owner {
                         row.row = u16::try_from(history.len() + usize::from(row.row)).ok()?;
                         Some(row)
                     }),
+            );
+            continued.extend(
+                self.terminal
+                    .screen_continued()
+                    .map_err(terminal_error)?
+                    .into_iter()
+                    .filter_map(|row| u16::try_from(history.len() + usize::from(row)).ok()),
             );
             prompts.extend(
                 self.terminal
@@ -659,6 +667,7 @@ impl Owner {
                 total_rows: total as u64,
                 screen,
                 graphics,
+                continued: Some(continued),
             },
         )
     }

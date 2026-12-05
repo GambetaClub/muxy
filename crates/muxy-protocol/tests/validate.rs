@@ -893,6 +893,7 @@ fn history_limits_and_page_shape_are_validated() {
         Err(ErrorCode::UnknownChannel)
     );
     let valid = HistoryPage {
+        continued: None,
         links: None,
         prompts: Vec::new(),
         rows: snapshot().rows,
@@ -953,6 +954,7 @@ fn history_page_images_must_cover_its_rows() {
     let rows = snapshot().rows;
     let count = i32::try_from(rows.len()).expect("rows");
     let placed = |row: i32, tall: u32| HistoryPage {
+        continued: None,
         links: None,
         prompts: Vec::new(),
         rows: rows.clone(),
@@ -1007,6 +1009,7 @@ fn history_links_reject_out_of_page_rows_and_invalid_spans() {
         }],
     };
     let page = HistoryPage {
+        continued: None,
         links: Some(vec![link.clone()]),
         prompts: vec![],
         rows: snapshot().rows,
@@ -1115,6 +1118,7 @@ fn history_and_screen_link_budgets_are_independent_and_bounded()
             expected
         );
         let mut page = HistoryPage {
+            continued: None,
             links: snapshot.links.clone(),
             prompts: vec![],
             rows: snapshot.history.clone(),
