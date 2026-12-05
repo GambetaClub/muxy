@@ -20,7 +20,7 @@ flowchart LR
 - Stopping or restarting it ends every terminal. Saved screens and history are
   kept. Use the status bar, **Settings → Servers**, or
   `muxy server stop --force`.
-- Muxy never restarts it on its own while terminals are running. After an
+- Gambeterm never restarts it on its own while terminals are running. After an
   update, the desktop app replaces this computer's server once no terminals are
   running.
 
@@ -66,7 +66,7 @@ budget applies to saved history after the server restarts.
 
 ## Shell integration
 
-Shell integration lets Muxy track each terminal's folder, jump between prompts,
+Shell integration lets Gambeterm track each terminal's folder, jump between prompts,
 and select a command's output. It loads automatically for zsh and fish, without
 editing your startup files.
 
@@ -81,7 +81,7 @@ fi
 
 Every terminal gets `TERM=xterm-256color`, `COLORTERM=truecolor`,
 `TERM_PROGRAM=muxy`, `MUXY_SERVER_ID`, and `MUXY_SESSION_ID`. If `LANG`,
-`LC_ALL`, and `LC_CTYPE` are all unset or empty, Muxy sets `LANG` to an
+`LC_ALL`, and `LC_CTYPE` are all unset or empty, Gambeterm sets `LANG` to an
 installed UTF-8 locale for the system language and region, or else `C.UTF-8` or
 `en_US.UTF-8`, so non-ASCII text displays correctly. If none of these is
 installed, it leaves them unset.
@@ -94,11 +94,11 @@ how Claude Code survives a server restart.
 
 - **Programs that report it.** Any program can say how to resume itself with
   the [program resume protocol](https://www.superlogical.com/rex/docs/build/program-resume)
-  (OSC 7577). While resume is on, Muxy gives each new terminal on macOS and
+  (OSC 7577). While resume is on, Gambeterm gives each new terminal on macOS and
   Linux a fresh `OSC7577_TOKEN` and accepts only reports signed with it, so output from `cat`, logs, or SSH can't create one.
   Reports must come from a process of the same user on that terminal, dated
   within 60 seconds.
-- **Claude Code.** Claude Code doesn't report it yet, so Muxy reads the session
+- **Claude Code.** Claude Code doesn't report it yet, so Gambeterm reads the session
   Claude writes for its process and resumes it with `claude --resume ID`, once
   that conversation is saved, which happens after its first message. A Claude
   with nothing sent yet comes back as a plain shell. A program that reports

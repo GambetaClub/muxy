@@ -48,7 +48,7 @@ impl Source {
     pub(crate) fn description(&self, name: &str) -> String {
         match self {
             Self::Release(version) => tr!(
-                "Muxy %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there.",
+                "Gambeterm %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there.",
                 version,
                 name
             ),

@@ -98,7 +98,7 @@ fn timeout_validation_precedes_connecting_and_missing_apps_keep_command_policy()
     assert!(output.stdout.is_empty());
     assert_eq!(
         String::from_utf8(output.stderr)?,
-        "muxy: the Muxy desktop app is not running\n"
+        "muxy: the Gambeterm desktop app is not running\n"
     );
     let output = command(directory.path(), &["config", "reload", "--json"]).output()?;
     assert!(output.status.success());

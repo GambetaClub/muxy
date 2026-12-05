@@ -1,4 +1,4 @@
-# Muxy CLI
+# Gambeterm CLI
 
 The `muxy` command talks to the [server](server.md) from a shell. It manages
 projects, terminal sessions, worktrees, server settings, and phone access. No
@@ -65,7 +65,7 @@ muxy help session send  # help for one subcommand
 | `muxy exec <project> -- <program> [args]` | Runs a program in the project folder, without a shell. |
 | `muxy git`, `muxy files` | Run raw server Git and file actions as JSON. Advanced; the JSON shape follows the protocol and may change. |
 | `muxy mobile` | Turns on client access, pairs devices, and revokes them. See [Remote servers](remote-servers.md#pair-with-another-computer). |
-| `muxy install-skills` | Installs the Muxy CLI skill for the AI agents found in your home folder. `--dir <path>` adds another skills folder. |
+| `muxy install-skills` | Installs the Gambeterm CLI skill for the AI agents found in your home folder. `--dir <path>` adds another skills folder. |
 | `muxy stdio` | Joins stdin and stdout to the server. Used by `--host` over SSH; you don't run it yourself. |
 
 ## Short commands and shell completion
@@ -193,7 +193,7 @@ muxy session end "$id" --yes
   this computer, starting it if needed. When a tab already shows the session,
   `show` selects that tab instead. It never brings a running app to the front.
   With `--background`, `show` adds the tab without switching to it.
-- Inside a Muxy terminal, session commands default to that terminal, and
+- Inside a Gambeterm terminal, session commands default to that terminal, and
   `create` to its project.
 - `create` can take a `--directory` and a command to run after `--`.
 - `wait --text <text>` waits for text on the screen, and `wait --exit` for the
@@ -220,7 +220,7 @@ naming report that the operation is unsupported.
 ## Session links
 
 `muxy session link` prints a link that opens a terminal in the desktop app. Inside
-a Muxy terminal it defaults to that terminal, so an agent can hand its own
+a Gambeterm terminal it defaults to that terminal, so an agent can hand its own
 terminal to a dashboard or another app.
 
 ```bash
@@ -230,7 +230,7 @@ muxy session link 42 --split right  # gambeterm://session/42?server=…&split=ri
 
 Opening the link raises the desktop app on this computer, starting it if needed,
 and selects the project, worktree, and tab that show the terminal. If no tab
-shows it, Muxy opens it in a new tab of its project. With `--split right` or
+shows it, Gambeterm opens it in a new tab of its project. With `--split right` or
 `--split down`, it splits the selected pane of that project instead.
 
 - The link is `gambeterm://session/<id>`, with `server=<MUXY_SERVER_ID>` and

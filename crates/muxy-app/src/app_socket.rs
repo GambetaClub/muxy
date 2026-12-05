@@ -41,7 +41,7 @@ pub(crate) fn listen(path: &Path) -> io::Result<(AppSocket, async_channel::Recei
     if LocalStream::connect(path).is_ok() {
         return Err(io::Error::new(
             io::ErrorKind::AddrInUse,
-            "another Muxy app answers muxy commands",
+            "another Gambeterm app answers muxy commands",
         ));
     }
     let _ = std::fs::remove_file(path);
@@ -91,11 +91,11 @@ fn answer(mut stream: LocalStream, requests: &async_channel::Sender<Incoming>) -
         Ok(request) => {
             let (reply, replied) = async_channel::bounded(1);
             if requests.send_blocking(Incoming { request, reply }).is_err() {
-                Err("Muxy is closing".to_owned())
+                Err("Gambeterm is closing".to_owned())
             } else {
                 replied
                     .recv_blocking()
-                    .unwrap_or_else(|_| Err("Muxy is closing".to_owned()))
+                    .unwrap_or_else(|_| Err("Gambeterm is closing".to_owned()))
             }
         }
         Err(error) => Err(format!("invalid request: {error}")),
@@ -146,7 +146,7 @@ impl AppModel {
                         model.extension_cli_call(&verb, &args, cx)
                     }
                 }) else {
-                    incoming.reply(Err("Muxy is closing".into()));
+                    incoming.reply(Err("Gambeterm is closing".into()));
                     break;
                 };
                 cx.foreground_executor()

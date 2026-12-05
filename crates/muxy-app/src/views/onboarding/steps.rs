@@ -162,7 +162,7 @@ fn action(
 fn welcome(model: &AppModel) -> Div {
     column(model)
         .child(intro(
-            tr!("Welcome to Muxy"),
+            tr!("Welcome to Gambeterm"),
             tr!(
                 "Terminals that keep running, organized around your projects. This short tour shows you around and sets up the essentials."
             ),
@@ -481,7 +481,7 @@ fn agents(model: &AppModel) -> Div {
         .child(intro(
             tr!("Made for AI coding agents"),
             tr!(
-                "Run Claude Code, Codex, Cursor, OpenCode, and more in any terminal. Muxy sees what each one is doing, with no setup."
+                "Run Claude Code, Codex, Cursor, OpenCode, and more in any terminal. Gambeterm sees what each one is doing, with no setup."
             ),
             model,
         ))
@@ -580,7 +580,7 @@ fn remote(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
                 point(
                     Icon::Sparkles,
                     tr!("Little to set up"),
-                    tr!("When a server lacks Muxy, the app offers to install it there."),
+                    tr!("When a server lacks Gambeterm, the app offers to install it there."),
                     model,
                 ),
                 point(

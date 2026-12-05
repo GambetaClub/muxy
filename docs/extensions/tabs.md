@@ -89,7 +89,7 @@ Variables: `--muxy-background`, `--muxy-foreground`, `--muxy-foreground-muted`,
 `colorScheme` set to `light` or `dark`. `muxy.onThemeChange(fn)` reports
 changes.
 
-Muxy draws `--muxy-background` behind every page, unless a panel is
+Gambeterm draws `--muxy-background` behind every page, unless a panel is
 `transparent`. It shows while the page loads and wherever the page leaves its
 background unset, so a page never flashes white as it opens.
 
@@ -112,7 +112,7 @@ terminal, in one of its tab types.
 | `singleton` | Reuse one tab. Default `true`. |
 
 Enabled extensions register these patterns automatically. One matching opener
-opens the file directly. If several match, Muxy shows a searchable chooser.
+opens the file directly. If several match, Gambeterm shows a searchable chooser.
 The user can open once or turn on **Always use for this type** before selecting
 an opener. With no matching extension, local files are revealed in Finder (or
 the system file manager on Linux). Directories and files outside the project

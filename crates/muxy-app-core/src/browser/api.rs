@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 pub const SOCKET: &str = "app.sock";
 pub const MAX_REQUEST_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_REPLY_BYTES: u64 = 128 * 1024 * 1024;
-pub const NOT_READY: &str = "Muxy hasn't loaded that terminal's project yet";
+pub const NOT_READY: &str = "Gambeterm hasn't loaded that terminal's project yet";
 
 pub fn socket_path(muxy_dir: &Path) -> PathBuf {
     muxy_dir.join(SOCKET)
@@ -54,13 +54,13 @@ pub fn encode_reply(result: &Result<Value, String>) -> Vec<u8> {
 
 pub fn decode_reply(bytes: &[u8]) -> Result<Value, String> {
     let mut reply: Value =
-        serde_json::from_slice(bytes).map_err(|_| "invalid reply from Muxy".to_owned())?;
+        serde_json::from_slice(bytes).map_err(|_| "invalid reply from Gambeterm".to_owned())?;
     if reply["ok"].as_bool() == Some(true) {
         Ok(reply["value"].take())
     } else {
         Err(reply["error"]
             .as_str()
-            .unwrap_or("Muxy did not handle the request")
+            .unwrap_or("Gambeterm did not handle the request")
             .to_owned())
     }
 }
@@ -75,11 +75,11 @@ pub enum CallError {
 impl std::fmt::Display for CallError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotRunning => formatter.write_str("the Muxy desktop app is not running"),
+            Self::NotRunning => formatter.write_str("the Gambeterm desktop app is not running"),
             Self::Io(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                formatter.write_str("no response from Muxy")
+                formatter.write_str("no response from Gambeterm")
             }
-            Self::Io(error) => write!(formatter, "could not reach Muxy: {error}"),
+            Self::Io(error) => write!(formatter, "could not reach Gambeterm: {error}"),
             Self::Failed(error) => formatter.write_str(error),
         }
     }
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn not_ready_keeps_its_text() {
-        assert_eq!(NOT_READY, "Muxy hasn't loaded that terminal's project yet");
+        assert_eq!(NOT_READY, "Gambeterm hasn't loaded that terminal's project yet");
     }
 
     #[test]

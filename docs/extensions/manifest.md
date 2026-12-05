@@ -1,7 +1,7 @@
 # Manifest
 
 The manifest is the `package.json` at the root of the extension. `name` and
-`version` sit at the top level; everything Muxy-specific sits under `muxy`.
+`version` sit at the top level; everything Gambeterm-specific sits under `muxy`.
 
 ```json
 {
@@ -20,12 +20,12 @@ The manifest is the `package.json` at the root of the extension. `name` and
 The [JSON schema](schema/manifest.schema.json) gives editor completion when
 `$schema` sits at the top level. In VS Code it replaces the built-in
 `package.json` schema for that file. The schema checks publishable packages, so
-it also requires `scripts.build`. Muxy ignores `$schema` and other keys it
+it also requires `scripts.build`. Gambeterm ignores `$schema` and other keys it
 doesn't know.
 
 ## Loading
 
-- Muxy reads `dist/package.json` when it exists, otherwise `package.json`.
+- Gambeterm reads `dist/package.json` when it exists, otherwise `package.json`.
 - Every path in the manifest (`entry`, `background`, `script`, icons) is
   relative to `dist/` when the folder has one, otherwise to the folder itself.
   Paths can't leave that folder.
@@ -85,7 +85,7 @@ Panels, the sidebar, and bar items take an `icon`:
   use `currentColor` or one solid color. It looks the same on macOS and Linux.
   Icons can't use patterns, filters, `url()` in a `<style>`, or repeated
   `id`s, and stay under 10,000 elements once every reference is expanded;
-  Muxy shows its own icon in place of one that doesn't.
+  Gambeterm shows its own icon in place of one that doesn't.
 
 ## Settings
 

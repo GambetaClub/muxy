@@ -925,7 +925,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) -> std::result::Result<(), String> {
         if self.quitting != Quitting::Idle {
-            return Err("Muxy is closing".to_owned());
+            return Err("Gambeterm is closing".to_owned());
         }
         if self.composer.preferences_dirty {
             self.settings

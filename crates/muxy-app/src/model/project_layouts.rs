@@ -479,7 +479,7 @@ impl AppModel {
                         json!({ "applied": true })
                     }
                 })
-                .map_err(|_| "Muxy is closing".to_owned())
+                .map_err(|_| "Gambeterm is closing".to_owned())
         })
     }
 }

@@ -154,7 +154,7 @@ pub(super) fn lock_profile(root: &Path) -> io::Result<File> {
     }
     file.try_lock().map_err(|error| {
         io::Error::other(format!(
-            "Composer drafts are in use by another Muxy instance: {error}"
+            "Composer drafts are in use by another Gambeterm instance: {error}"
         ))
     })?;
     Ok(file)

@@ -1,6 +1,6 @@
 # Terminal
 
-Muxy's terminals run in the [server](server.md), powered by
+Gambeterm's terminals run in the [server](server.md), powered by
 [Ghostty](https://github.com/ghostty-org/ghostty). They keep running after you
 quit the app, and every app shows the same screen and history.
 
@@ -47,14 +47,14 @@ list.
 ## Floating terminals
 
 A terminal can float over the workspace in a panel of its own, like a small
-window inside Muxy.
+window inside Gambeterm.
 
 - **Float Pane** in a terminal's pane header, its right-click menu, or the
   command palette floats it. A pane alone in its tab takes its tab along. Only terminals float.
 - Drag the empty part of the pane headers along the panel's top to move it,
   and its edges or corners to resize it. With pane headers turned off, the
   panel has a bar of its own to drag. Clicking a panel brings it to the front.
-  Muxy remembers where each one sits.
+  Gambeterm remembers where each one sits.
 - A floating terminal belongs to its project and starts out showing only while
   that project is selected. The scope button in its pane header (a folder, or
   a globe once it shows everywhere), **Show in All Projects** in its
@@ -82,7 +82,7 @@ window inside Muxy.
 
 - Closing a pane ends its terminal, unless another pane in any app still shows
   it.
-- Muxy asks first when a program other than the shell is running.
+- Gambeterm asks first when a program other than the shell is running.
 - **Detach Terminal** in the pane's right-click menu removes the pane but keeps
   the terminal running.
 - **Existing Terminals** (`Cmd+Opt+T`, or the project menu) lists the project's
@@ -130,7 +130,7 @@ path of the one you pick.
   files are. Where it can't be quoted safely, such as inside `ssh` or `tmux`,
   it isn't typed and the list says so.
 - Paths you chose recently, and the folders that hold them, are listed first
-  with a clock. Muxy remembers them for each server, for all its terminals.
+  with a clock. Gambeterm remembers them for each server, for all its terminals.
   Turn that off with **Settings → Terminal → Insert Path → Show recently used
   paths**.
 - `Esc`, the shortcut again, or a click elsewhere closes the list.
@@ -138,7 +138,7 @@ path of the one you pick.
 The list follows the terminal's folder, which needs
 [shell integration](server.md#shell-integration) to keep up with `cd`. On a
 [remote server](remote-servers.md) it lists that computer's files; a server
-running an older Muxy asks to be updated first.
+running an older Gambeterm asks to be updated first.
 
 ## Links and files
 
@@ -160,7 +160,7 @@ running an older Muxy asks to be updated first.
 
 ## Shell integration
 
-With [shell integration](server.md#shell-integration), Muxy tracks each
+With [shell integration](server.md#shell-integration), Gambeterm tracks each
 terminal's folder, and you can:
 
 - Jump between prompts with `Cmd+Up` and `Cmd+Down`.
@@ -183,7 +183,7 @@ global shortcut in **Settings → Quick Terminal** first; none is set by default
 
 It keeps one terminal in Home, hides when it loses focus, and has its own size
 and transparency settings. Click the pin button to keep it open and above other
-windows on every desktop; Muxy remembers the choice. `Cmd+W` closes it and ends
+windows on every desktop; Gambeterm remembers the choice. `Cmd+W` closes it and ends
 its terminal, whatever the close setting, unless another pane still shows it.
 
 ## Appearance and configuration
@@ -197,7 +197,7 @@ Themes are in **Settings → Appearance**. See
 - `Option` acts as `Alt` by default (configurable in Terminal settings).
 - Programs can show images with the Kitty graphics protocol, Sixel, or iTerm2
   inline images. Kitty images can also be passed as a file, a temporary file,
-  or shared memory, by programs on the computer that runs the terminal. Muxy
+  or shared memory, by programs on the computer that runs the terminal. Gambeterm
   reads only regular files. As in Kitty and Ghostty, it deletes a temporary
   file or shared memory once it has read the image. Kitty's PNG format also
   accepts JPEG, GIF, WebP, BMP, TIFF and ICO files. Pictures over about a

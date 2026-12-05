@@ -14,7 +14,7 @@ pub(crate) fn refuse_links_on_the_way(folder: &Path, relative: &str) -> io::Resu
         path.push(part);
         if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink()) {
             return Err(io::Error::other(format!(
-                "{} is a link; Muxy keeps its skill in real folders",
+                "{} is a link; Gambeterm keeps its skill in real folders",
                 path.display()
             )));
         }

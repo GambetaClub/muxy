@@ -154,7 +154,7 @@ fn still_time(step: Step) -> f32 {
 
 fn description(step: Step) -> gpui::SharedString {
     match step {
-        Step::Welcome => tr!("Muxy's logo above terminals running side by side."),
+        Step::Welcome => tr!("Gambeterm's logo above terminals running side by side."),
         Step::Server => {
             tr!(
                 "The desktop app, terminal UI, command line, and phone all connected to one server."

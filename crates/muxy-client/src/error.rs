@@ -98,13 +98,13 @@ impl fmt::Display for ClientError {
             } => remote(formatter, *reason, destination, detail),
             Self::ServerElsewhere(place) => formatter.write_str(match place {
                 ServerElsewhere::Session => {
-                    "Muxy's server runs in another Windows session, such as an SSH login. Run muxy server stop there, then try again."
+                    "Gambeterm's server runs in another Windows session, such as an SSH login. Run muxy server stop there, then try again."
                 }
                 ServerElsewhere::Elevated => {
-                    "Muxy's server runs as administrator. Run muxy server stop from an administrator terminal, then try again."
+                    "Gambeterm's server runs as administrator. Run muxy server stop from an administrator terminal, then try again."
                 }
                 ServerElsewhere::NotElevated => {
-                    "Muxy's server doesn't run as administrator, but this program does. Run muxy server stop from a normal terminal, or run this program without administrator rights."
+                    "Gambeterm's server doesn't run as administrator, but this program does. Run muxy server stop from a normal terminal, or run this program without administrator rights."
                 }
             }),
         }
@@ -128,29 +128,29 @@ fn remote(
         ),
         RemoteReason::AuthenticationFailed => write!(
             formatter,
-            "SSH refused the login to {destination}. Muxy connects without prompts, so use ssh-agent, a key in ~/.ssh/config, or a certificate."
+            "SSH refused the login to {destination}. Gambeterm connects without prompts, so use ssh-agent, a key in ~/.ssh/config, or a certificate."
         ),
         RemoteReason::Unreachable => write!(formatter, "Can't reach {destination}: {detail}"),
         RemoteReason::NotInstalled => write!(
             formatter,
-            "Muxy isn't installed on {destination} (looked on PATH and in ~/.local/bin)."
+            "Gambeterm isn't installed on {destination} (looked on PATH and in ~/.local/bin)."
         ),
         RemoteReason::NotRunning => {
-            write!(formatter, "Muxy's server isn't running on {destination}.")
+            write!(formatter, "Gambeterm's server isn't running on {destination}.")
         }
         RemoteReason::SshMissing => write!(
             formatter,
-            "Muxy needs {detail} to reach {destination}, but it isn't installed."
+            "Gambeterm needs {detail} to reach {destination}, but it isn't installed."
         ),
         RemoteReason::UnexpectedOutput if detail.is_empty() => write!(
             formatter,
-            "The shell on {destination} printed output before Muxy could start. Keep its startup files quiet when it isn't interactive."
+            "The shell on {destination} printed output before Gambeterm could start. Keep its startup files quiet when it isn't interactive."
         ),
         RemoteReason::UnexpectedOutput => write!(
             formatter,
-            "The shell on {destination} printed \"{detail}\" before Muxy could start. Keep its startup files quiet when it isn't interactive."
+            "The shell on {destination} printed \"{detail}\" before Gambeterm could start. Keep its startup files quiet when it isn't interactive."
         ),
-        RemoteReason::BridgeFailed => write!(formatter, "Muxy on {destination} failed: {detail}"),
+        RemoteReason::BridgeFailed => write!(formatter, "Gambeterm on {destination} failed: {detail}"),
         RemoteReason::Timeout if detail.is_empty() => {
             write!(formatter, "Timed out connecting to {destination}.")
         }
@@ -159,7 +159,7 @@ fn remote(
         }
         RemoteReason::Incompatible => write!(
             formatter,
-            "Muxy on {destination} can't accept connections from this version of Muxy ({detail}). Install the same version on both computers."
+            "Gambeterm on {destination} can't accept connections from this version of Gambeterm ({detail}). Install the same version on both computers."
         ),
         RemoteReason::Unpaired => write!(
             formatter,

@@ -120,7 +120,7 @@ fn calling(client: &Client, session: Option<SessionId>) -> Result<SessionId> {
     match session {
         Some(session) => Ok(session),
         None => crate::target::hosting_session(client.catalog_page(None, None)?.server)
-            .ok_or_else(|| "give a session ID; this isn't a Muxy terminal on that server".into()),
+            .ok_or_else(|| "give a session ID; this isn't a Gambeterm terminal on that server".into()),
     }
 }
 
@@ -233,7 +233,7 @@ fn screen(
 
 fn own_project(client: &Client) -> Result<ProjectDescriptor> {
     let session = crate::target::hosting_session(client.catalog_page(None, None)?.server)
-        .ok_or("give a project; this isn't a Muxy terminal on that server")?;
+        .ok_or("give a project; this isn't a Gambeterm terminal on that server")?;
     let project = client
         .list_sessions()?
         .into_iter()

@@ -51,7 +51,7 @@ If `muxy --version` shows 1.x, Muxy 1.x's CLI comes first on your `PATH`.
 - **Host key not trusted:** run `ssh <host>` once and accept the key.
 - **Login refused:** check that `ssh <host>` works with your key or agent. Only
   the desktop app supports passwords.
-- **Muxy isn't installed:** install it from the **Servers** section, or run the
+- **Gambeterm isn't installed:** install it from the **Servers** section, or run the
   installer there. See [Remote servers](../features/remote-servers.md).
 - **Incompatible version:** install the same version on both computers. If the
   version is right but the old server is still running, run
@@ -60,8 +60,8 @@ If `muxy --version` shows 1.x, Muxy 1.x's CLI comes first on your `PATH`.
 
 ## No agent notifications
 
-- Allow notifications in **System Settings → Notifications → Muxy**.
-- Muxy doesn't notify for the pane you're looking at, or for detached
+- Allow notifications in **System Settings → Notifications → Gambeterm**.
+- Gambeterm doesn't notify for the pane you're looking at, or for detached
   terminals.
 - Recognition is best effort. `muxy activity list` shows what the server sees.
 
@@ -86,7 +86,7 @@ If `muxy --version` shows 1.x, Muxy 1.x's CLI comes first on your `PATH`.
 ## Start fresh
 
 1. Stop the server, which ends every terminal: `muxy server stop --force`.
-2. Quit Muxy.
+2. Quit Gambeterm.
 3. Move the [profile folder](../features/server.md#files) somewhere else.
 
 Muxy 1.x data and `~/.config/ghostty` are not touched. The next launch imports

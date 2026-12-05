@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const REPLACEMENT_BUSY: &str = "A Muxy installation or update is already in progress";
+const REPLACEMENT_BUSY: &str = "A Gambeterm installation or update is already in progress";
 
 #[derive(Debug)]
 pub struct BundleLease {
@@ -74,7 +74,7 @@ pub fn acquire_runtime(
         let _replacement = wait_for_replacement(root)?;
         if crate::executable::build_metadata(executable)? != expected_metadata {
             return Err(io::Error::other(
-                "The installed Muxy changed during startup. Run the command again.",
+                "The installed Gambeterm changed during startup. Run the command again.",
             ));
         }
         let file = match File::open(directory.join(".lease")) {
@@ -98,7 +98,7 @@ pub fn acquire_runtime(
         || crate::executable::build_metadata(executable)? != expected_metadata
     {
         return Err(io::Error::other(
-            "The installed Muxy changed during startup. Run the command again.",
+            "The installed Gambeterm changed during startup. Run the command again.",
         ));
     }
     let file = lease_file(&lease_directory()?, &identity)?;

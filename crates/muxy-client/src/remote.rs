@@ -64,7 +64,7 @@ impl Client {
         if kind == DeviceKind::Computer && !self.supports(Feature::PAIRED_COMPUTERS) {
             return Err(ClientError::Server(ErrorReply {
                 code: ErrorCode::Unsupported,
-                message: "Muxy on that computer can't pair with other computers. Update it there."
+                message: "Gambeterm on that computer can't pair with other computers. Update it there."
                     .into(),
             }));
         }
@@ -108,7 +108,7 @@ impl Client {
                 Err(ClientError::Server(ErrorReply {
                     code: ErrorCode::Unsupported,
                     message:
-                        "This server can't add addresses to a pairing code. Update Muxy on it."
+                        "This server can't add addresses to a pairing code. Update Gambeterm on it."
                             .into(),
                 }))
             }

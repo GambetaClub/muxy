@@ -1,11 +1,11 @@
 ---
 name: muxy-extensions
-description: Build, change, debug, and publish Muxy extensions, and load them into the running Muxy app with the `muxy extension` commands. Use this for any work on a Muxy extension, including a package.json with a `muxy` block.
+description: Build, change, debug, and publish Gambeterm extensions, and load them into the running Gambeterm app with the `muxy extension` commands. Use this for any work on a Gambeterm extension, including a package.json with a `muxy` block.
 ---
 
-# Muxy extensions
+# Gambeterm extensions
 
-A Muxy extension is a folder with a `package.json` whose `muxy` block declares
+A Gambeterm extension is a folder with a `package.json` whose `muxy` block declares
 what it adds: tabs, panels, popovers, commands, bar items, settings, and a
 background script. Its pages are plain web pages with a `window.muxy` API.
 Panels can also float freely over the window, several at once, framed or
@@ -18,7 +18,7 @@ pets. `references/panels.md` covers them.
   must equal the package `name`.
 - Names use only `a-z`, `0-9`, `.`, and `-`. Pages don't load otherwise.
 - If you were pointed at a folder outside this workspace, work there instead,
-  and don't add this skill or other Muxy files to it.
+  and don't add this skill or other Gambeterm files to it.
 
 ## The loop
 
@@ -73,14 +73,14 @@ uncaught error, or what you checked in step 4 didn't happen.
 
 Running programs, writing files or Git, web requests, and a few other calls
 ask the user first, each time, until they choose to remember it. While a call
-waits, the log says `... is waiting for the user to allow it in Muxy`, and
+waits, the log says `... is waiting for the user to allow it in Gambeterm`, and
 `muxy extension status my-extension` counts the prompts still waiting. Tell the user what
 to answer and why; you can't answer for them. A prompt nobody answers is
 denied after 60 seconds, and the log says so.
 
 ## Commands
 
-These talk to the Muxy app on this computer, and start it if needed. Add
+These talk to the Gambeterm app on this computer, and start it if needed. Add
 `--json` to `list`, `status`, `pages`, `validate`, or `publish` for structured
 output.
 
@@ -119,7 +119,7 @@ muxy extension publish my-extension
   Extensions**.
 
 If `muxy` isn't found, tell the user to run **Install Command Line Tool…** from
-Muxy's command palette, and stop until it works.
+Gambeterm's command palette, and stop until it works.
 
 ## Changing a copy of a marketplace extension
 
@@ -129,7 +129,7 @@ suggest disabling the original with `muxy extension disable <original>`. Keep
 the original's license and credit its author in the README.
 
 Marketplace extensions may import `@muxy/ui` through a Vite alias that points at
-`../../shared/ui`. Muxy copies `shared/` beside `extensions/` when it clones one,
+`../../shared/ui`. Gambeterm copies `shared/` beside `extensions/` when it clones one,
 so those builds keep working.
 
 ## Publishing
@@ -139,7 +139,7 @@ user's GitHub account. Maintainers review it, and once merged it is listed for
 everyone. Published versions never change.
 
 **Before running any publish command, explain this to the user and wait for an
-explicit yes:** Muxy will fork `muxy-app/extensions` to their account if needed,
+explicit yes:** Gambeterm will fork `muxy-app/extensions` to their account if needed,
 create a branch named `<name>-<version>`, commit the extension's source, push it
 to their fork, and open a pull request titled `<name> <version>`.
 
@@ -151,7 +151,7 @@ to their fork, and open a pull request titled `<name> <version>`.
    screenshot --out`, as in [the loop](#the-loop); ask the user for any you
    can't make, such as one of the whole window.
 2. Bump `version` if this updates something already published.
-3. Run `muxy extension publish my-extension`. Muxy asks the user to approve in
+3. Run `muxy extension publish my-extension`. Gambeterm asks the user to approve in
    its own window, and prints the pull request's address when it is open. It sends
    the files as they were when it asked, so later edits need another publish.
    Publishing the same version again updates that pull request, replacing its
@@ -190,5 +190,5 @@ Read the one you need from `references/`, beside this file:
 | `tabs.md`, `panels.md`, `bar-items.md`, `commands.md`, `dialogs.md` | Each kind of surface |
 | `files.md`, `git.md`, `events.md`, `localizations.md` | Files, Git, events, and translations |
 | `agents.md` | Building extensions with an agent, from the user's side |
-| `contributing.md` | Publishing rules, by hand or with Muxy |
+| `contributing.md` | Publishing rules, by hand or with Gambeterm |
 | `marketplaces.md` | Adding marketplaces, and hosting one |

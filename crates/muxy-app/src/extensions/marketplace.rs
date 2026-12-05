@@ -385,7 +385,7 @@ fn parse_index(body: &[u8], source: &Marketplace) -> Result<Vec<Listing>> {
         Some(SCHEMA) => {}
         Some(_) => {
             return Err(tr!(
-                "This version of Muxy can't read the marketplace. Update Muxy and try again."
+                "This version of Gambeterm can't read the marketplace. Update Gambeterm and try again."
             )
             .into());
         }
@@ -948,7 +948,7 @@ mod tests {
         assert!(
             parse_index(br#"{"schema": 2, "extensions": []}"#, &official())
                 .unwrap_err()
-                .contains("Update Muxy")
+                .contains("Update Gambeterm")
         );
         assert!(index(&[]).unwrap().is_empty());
     }

@@ -1,6 +1,6 @@
 # App model
 
-How people use Muxy: the apps, navigation, settings, and updates.
+How people use Gambeterm: the apps, navigation, settings, and updates.
 
 ## The apps
 
@@ -33,11 +33,11 @@ in the clients still showing it, and the app doesn't open it here again.
 
 The **Servers** section at the bottom of the sidebar shows each remote server's
 state. Its popover adds servers (host, user, port,
-key file, or a password that Muxy asks for and keeps only in memory) and
+key file, or a password that Gambeterm asks for and keeps only in memory) and
 manages them. **Pair with Link…** adds another computer from the link its
 **Settings → Servers** shows instead, with no SSH setup. A paired computer
 can't be restarted from here, and pairing again from its **Edit…** form
-recovers one that was revoked or reset. When a server lacks Muxy, a released
+recovers one that was revoked or reset. When a server lacks Gambeterm, a released
 app offers to install the same version there; when its version can't talk to
 the app, the section explains how to update it. Removing a server only forgets
 its projects in this app.
@@ -220,7 +220,7 @@ A setup failure keeps the new worktree; a teardown failure stops removal.
 | A project's folder is gone | The project shows as failed, also on a remote server. |
 | A terminal ends | Its panes close in every app, including hidden tabs. |
 | The server stops, or the computer restarts | Tabs and splits stay, each showing its last screen. Once the server is back, every terminal pane starts a new shell in the folder it was last in, and [program resume](../features/server.md#program-resume) starts allowed programs again. |
-| You quit or detach | Terminals keep running. On macOS, only while Muxy is on under Background App Activity; otherwise macOS ends them and the next launch shows how to turn it on. |
+| You quit or detach | Terminals keep running. On macOS, only while Gambeterm is on under Background App Activity; otherwise macOS ends them and the next launch shows how to turn it on. |
 | **End All Sessions and Quit** | Every terminal on this computer ends and its panes close. Other panes stay. |
 
 The status bar shows the current project's server. Its popover connects,
@@ -230,7 +230,7 @@ restarts, or stops it.
 
 The status bar's **Proxy** popover sets up one HTTP or SOCKS5 proxy, with an
 optional login, kept privately and left out of backups. **Use for the whole app**
-sends new terminals on this computer, Muxy's own downloads, and SSH to remote
+sends new terminals on this computer, Gambeterm's own downloads, and SSH to remote
 servers through it. Otherwise, right-click a terminal and choose **Apply
 Proxy**: it restarts in the same folder with the proxy, and its tab shows a
 proxy icon. Terminals get the proxy as `http_proxy`, `https_proxy`,
@@ -257,7 +257,7 @@ proxy icon. Terminals get the proxy as `http_proxy`, `https_proxy`,
 - **Settings → Appearance → App language** picks the interface language. English
   is built in; other languages come from language-pack extensions, the same ones
   made for Muxy 1.x. Untranslated text stays English, and while the chosen pack is
-  unavailable Muxy shows English.
+  unavailable Gambeterm shows English.
 - Server settings, such as the shell and history size, apply to this
   computer's server. `muxy --host` changes another computer's. Stopping or
   restarting it asks first.
@@ -313,7 +313,7 @@ ends.
   file manager or an installed editor. Picking an app from its menu opens the project there
   and makes it the button's default.
 - **Tips.** A tip appears from time to time as a toast in the window's
-  bottom-right corner, and **Show Muxy Tip** in the command palette shows one on
+  bottom-right corner, and **Show Gambeterm Tip** in the command palette shows one on
   demand. Turn tips off from the toast or in Settings → Appearance.
 
 ## AI agents
@@ -329,6 +329,6 @@ one is working, waiting for you, or done.
 
 ## Accessibility
 
-Screen readers and automation tools can find and operate Muxy's controls:
+Screen readers and automation tools can find and operate Gambeterm's controls:
 projects, worktrees, tabs, panes, menus, forms and dialogs. Terminal contents
 aren't exposed yet.

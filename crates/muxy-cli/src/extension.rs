@@ -475,7 +475,7 @@ fn page_row(page: &Value) -> String {
 fn waiting_prompts(reply: &Value) -> Option<String> {
     let count = reply.get("waiting_prompts").and_then(Value::as_u64)?;
     (count > 0)
-        .then(|| format!("waiting for the user to answer {count} permission prompt(s) in Muxy"))
+        .then(|| format!("waiting for the user to answer {count} permission prompt(s) in Gambeterm"))
 }
 
 fn github_gap(reply: &Value) -> Option<&'static str> {

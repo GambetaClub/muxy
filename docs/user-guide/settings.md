@@ -30,7 +30,7 @@ To pair computers, see
 
 ## Files
 
-Settings are plain files in Muxy's
+Settings are plain files in Gambeterm's
 [profile folder](../features/server.md#files). **Edit in…** at the top of a
 section opens its file.
 
@@ -47,7 +47,7 @@ section opens its file.
   edits never save such a file.
 - **Welcome Tour** at the top of Settings replays the
   [welcome tour](../product/app-model.md#welcome-tour).
-- Hand edits to `terminal.toml` apply when Muxy or Settings becomes active. If
+- Hand edits to `terminal.toml` apply when Gambeterm or Settings becomes active. If
   the file has an error, Settings shows it and keeps the last good values.
 
 ## Terminal configuration
@@ -97,7 +97,7 @@ on it, including key bindings, to its default after you confirm.
 Themes remain in **Settings → Appearance**. Shell and history limits remain
 in **Settings → Servers**. Quick Terminal opacity combines with terminal opacity.
 
-On the first launch without `terminal.toml`, Muxy imports the supported values
+On the first launch without `terminal.toml`, Gambeterm imports the supported values
 from its old `ghostty.conf`, including included files and custom terminal key
 bindings. The original files stay intact. Later edits to those old files have
 no effect. Any unsupported legacy options appear under **Imported settings**
@@ -120,22 +120,22 @@ muxy config unset terminal.font_size     # back to the default
 
 A value that would stop the app from starting is refused, and the file stays
 as it was. Remote servers stay in **Settings → Devices**, and server settings use
-`muxy settings`. See [Muxy CLI](../features/muxy-cli.md#app-settings).
+`muxy settings`. See [Gambeterm CLI](../features/muxy-cli.md#app-settings).
 
 ## Ask an agent
 
 **Ask Agent…** at the top of Settings asks which coding agent to use, then opens
 a tab in Home with the agent running in the profile folder. It reads a
-`muxy-settings` skill that Muxy writes to `.claude/skills/` and `.agents/skills/`
+`muxy-settings` skill that Gambeterm writes to `.claude/skills/` and `.agents/skills/`
 there, and changes settings with `muxy config`, so each change applies at once.
 Tell it what you want, such as "use a larger font and a dark theme". As with
-[extension agents](../extensions/agents.md), Muxy asks to install the `muxy`
+[extension agents](../extensions/agents.md), Gambeterm asks to install the `muxy`
 command first if it's missing.
 
 ## Themes
 
-Muxy ships about 490 themes. Pick the app's light and dark themes in
-**Settings → Appearance**, or press `Cmd+Shift+K`. Muxy follows the macOS
+Gambeterm ships about 490 themes. Pick the app's light and dark themes in
+**Settings → Appearance**, or press `Cmd+Shift+K`. Gambeterm follows the macOS
 appearance.
 
 Custom themes in the profile's `themes/` folder show up too. The chosen theme
@@ -164,7 +164,7 @@ to Hidden never floats, and `Cmd+B` expands it into the floating panel.
 - **Export…** saves a `.muxy` file with your settings, `terminal.toml`, themes,
   server settings, extension preferences, remote server list, and local
   projects with their layouts.
-- **Choose file…** under **Restore backup** restores on the next launch. Muxy
+- **Choose file…** under **Restore backup** restores on the next launch. Gambeterm
   keeps a recovery copy in the profile's `Backups/` folder. Existing projects
   are kept and get the saved layouts.
 - Backups never include running terminals, paired phones, extension packages,

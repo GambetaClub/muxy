@@ -18,11 +18,11 @@ workspaces, and project order are kept by each app.
   on the Dock icon or using **Open With**.
 - Right-click a project to rename it, or change its icon, logo, or color.
 - Projects automatically use a favicon or logo from their folder when no custom
-  icon or logo is set. Muxy checks the root first, then common folders such as
+  icon or logo is set. Gambeterm checks the root first, then common folders such as
   `public`, `static`, `app`, `src/app`, `src/assets`, and `assets`. It supports
   SVG, ICO, PNG, JPEG, WebP, GIF, and ICNS up to 5 MiB each, including projects on
   remote servers.
-  Icons refresh when you return to Muxy, and a remote project's when its server
+  Icons refresh when you return to Gambeterm, and a remote project's when its server
   connects again; unreadable images fall back to the usual project tile. Home keeps its built-in icon.
 - **Remove Project…** removes it from every app and ends its terminals. Files
   stay on disk.
@@ -60,7 +60,7 @@ removes its projects.
 
 For Git projects, worktrees appear under their project and have their own
 tabs. Turn them on with **Worktrees → Show Worktrees** in the project menu.
-Worktrees created outside Muxy show up on their own.
+Worktrees created outside Gambeterm show up on their own.
 
 **Switch Worktree…** (`Cmd+Opt+W`) lists the current project and its
 worktrees: the current one first, then the most recently used, so `Down` and
@@ -79,11 +79,11 @@ for:
   Set the default in **Settings → General**; each project remembers its choice.
 
 **Remove Worktree and Files…** deletes the worktree folder and its project, and
-ends its terminals. Muxy warns about uncommitted changes.
+ends its terminals. Gambeterm warns about uncommitted changes.
 
 ### Setup and teardown commands
 
-Muxy can run commands when it creates or removes a worktree. List them in
+Gambeterm can run commands when it creates or removes a worktree. List them in
 `.muxy/worktree.json` in the project, or for every project in
 `~/.config/muxy/worktree.json` (`$XDG_CONFIG_HOME/muxy/worktree.json`):
 
@@ -94,7 +94,7 @@ Muxy can run commands when it creates or removes a worktree. List them in
 }
 ```
 
-- Muxy shows the commands and runs them only if you turn them on in the dialog.
+- Gambeterm shows the commands and runs them only if you turn them on in the dialog.
 - Setup runs your own commands first, then the project's. Teardown runs the
   project's first.
 - Commands run in the worktree with `MUXY_PROJECT_PATH`, `MUXY_WORKTREE_ID`,

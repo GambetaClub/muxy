@@ -1,6 +1,6 @@
 # API Reference
 
-Muxy injects a `muxy` object into extension code. On pages, most calls return
+Gambeterm injects a `muxy` object into extension code. On pages, most calls return
 a Promise. In scripts and background scripts, most calls are synchronous.
 Exceptions are noted where they apply, such as `execAsync`, which returns a
 handle whose `result` you await.

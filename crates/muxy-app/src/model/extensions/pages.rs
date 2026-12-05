@@ -100,7 +100,7 @@ impl AppModel {
                     Some(declared) => {
                         if matches!(declared.action, Action::OpenPopover { .. }) {
                             return Err(format!(
-                                "'{command}' opens a popover, which needs its bar item to open from; click the item in Muxy instead"
+                                "'{command}' opens a popover, which needs its bar item to open from; click the item in Gambeterm instead"
                             ));
                         }
                         if let Some(reason) = self.extension_action_reason(&declared.action) {
@@ -258,7 +258,7 @@ impl AppModel {
                                 )
                             })
                     })
-                    .map_err(|_| "Muxy is closing".to_owned())?;
+                    .map_err(|_| "Gambeterm is closing".to_owned())?;
                 match found {
                     Some((_, Some(error), _)) => return Err(error),
                     Some((true, None, entry)) => return Ok(entry),
@@ -327,7 +327,7 @@ fn within<T: 'static>(
         answer
             .recv()
             .await
-            .unwrap_or_else(|_| Err("Muxy is closing".into()))
+            .unwrap_or_else(|_| Err("Gambeterm is closing".into()))
     })
 }
 
@@ -362,7 +362,7 @@ fn wait_until(
                     view.upgrade()
                         .map(|view| run_script(&view, &condition, remaining.max(POLL_INTERVAL), cx))
                 })
-                .map_err(|_| "Muxy is closing".to_owned())?
+                .map_err(|_| "Gambeterm is closing".to_owned())?
                 .ok_or("the page closed")?;
             if check.await == Ok(Value::Bool(true)) {
                 return Ok(true.into());

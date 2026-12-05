@@ -3,7 +3,7 @@ mod discovery;
 
 pub(crate) use discovery::{alias, children, detail, flags, known, requested, takes_value};
 
-pub(crate) const ROOT: &str = "Muxy - persistent terminals from your shell
+pub(crate) const ROOT: &str = "Gambeterm - persistent terminals from your shell
 
 Usage: muxy [--host DESTINATION] <command> [options]
 
@@ -58,7 +58,7 @@ Output and targeting:
   Terminals get readable tables; pipes keep the original text formats.
   Use --json for structured output, or list --quiet for project/session IDs.
   Project selectors accept an ID, unique name or directory.
-  Inside a Muxy terminal, session commands default to that terminal.
+  Inside a Gambeterm terminal, session commands default to that terminal.
   Use -- before literal arguments starting with a dash.
 
 Without a command, muxy opens the terminal UI. muxy <folder> opens a project;
@@ -109,7 +109,7 @@ Developing and testing:
                                     click, type, fill, press, snapshot, wait,
                                     find, get-text and the rest
 
-Extension commands talk to the Muxy desktop app on this computer, not to the
+Extension commands talk to the Gambeterm desktop app on this computer, not to the
 server, so they don't take --host. They start the app if it isn't running.
 Publish asks for approval in the app and needs the GitHub CLI, signed in.
 Use -- before a name or folder that starts with a dash.
@@ -167,7 +167,7 @@ pub(crate) const STATUS: &str = "Usage: muxy status <state> [--app APP] [--id ID
   --msg TEXT        One line saying what it is doing or waiting for
 
 Tells the terminal what a script is doing (OSC 7501). It needs no server, so it
-also works over SSH. Muxy clears working and blocked when the program that
+also works over SSH. Gambeterm clears working and blocked when the program that
 reported them exits, and shows only reports without --id; clear removes a
 record and the parts beneath it.";
 pub(crate) const SERVER: &str = "Manage the background terminal server.
@@ -236,7 +236,7 @@ app to the front; it starts the app if needed and doesn't take --host.
 --background adds the tab without switching the window to it.
 Link prints a link that raises the desktop app and selects the tab showing the
 session, or opens one; --split right or down splits the selected pane instead.
-Inside a Muxy terminal, the ID defaults to that terminal and the project to its
+Inside a Gambeterm terminal, the ID defaults to that terminal and the project to its
 project. Wait prints the first visible line containing TEXT, or how the session
 ended; it fails after the timeout (default 30000ms, maximum 3600000ms).
 Use exec in COMMAND when --exit should wait for that program to finish.

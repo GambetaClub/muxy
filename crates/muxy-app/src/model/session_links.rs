@@ -33,7 +33,7 @@ impl AppModel {
             }
             self.session_links.waiting = None;
             self.fail(
-                tr!("This link is for a server Muxy isn't connected to.").to_string(),
+                tr!("This link is for a server Gambeterm isn't connected to.").to_string(),
                 cx,
             );
             return;
@@ -167,7 +167,7 @@ impl AppModel {
         }
         if self.state.project_server(project) != Some(server) {
             self.fail(
-                tr!("The terminal's project isn't in Muxy yet. Try again in a moment.").to_string(),
+                tr!("The terminal's project isn't in Gambeterm yet. Try again in a moment.").to_string(),
                 cx,
             );
             return;

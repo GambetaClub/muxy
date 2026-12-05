@@ -73,7 +73,7 @@ impl AgentTask {
             Self::Create => AgentStart {
                 directory: root.to_owned(),
                 prompt: format!(
-                    "Read {skill} and follow it to help me build a Muxy extension. \
+                    "Read {skill} and follow it to help me build a Gambeterm extension. \
                      Start by asking me what it should do."
                 ),
                 title: tr!("New Extension").to_string(),
@@ -81,7 +81,7 @@ impl AgentTask {
             Self::Edit { name, folder } => AgentStart {
                 directory: working_directory(folder),
                 prompt: format!(
-                    "Read {skill} and follow it to help me change the Muxy extension {name} in {}. \
+                    "Read {skill} and follow it to help me change the Gambeterm extension {name} in {}. \
                      Start by asking me what to change.",
                     folder.display()
                 ),
@@ -94,7 +94,7 @@ impl AgentTask {
                     directory: root.to_owned(),
                     prompt: format!(
                         "Read {skill} and follow it. {} is my own copy of the marketplace \
-                         extension {name}, renamed {copy}, and it isn't loaded in Muxy yet. \
+                         extension {name}, renamed {copy}, and it isn't loaded in Gambeterm yet. \
                          Start by asking me what to change, then load and enable it when it works.",
                         folder.display()
                     ),
@@ -104,7 +104,7 @@ impl AgentTask {
             Self::Publish { name, folder } => AgentStart {
                 directory: working_directory(folder),
                 prompt: format!(
-                    "Read {skill} and follow it to help me publish the Muxy extension {name} in {}. \
+                    "Read {skill} and follow it to help me publish the Gambeterm extension {name} in {}. \
                      Before running anything that forks or pushes, explain what publishing will \
                      do and wait for my yes.",
                     folder.display()
@@ -114,11 +114,11 @@ impl AgentTask {
             Self::Settings { profile } => AgentStart {
                 directory: profile.clone(),
                 prompt: format!(
-                    "Read {} and follow it to help me change Muxy's settings. \
+                    "Read {} and follow it to help me change Gambeterm's settings. \
                      Start by asking me what to change.",
                     muxy_app_core::settings::agent::skill_file(profile).display()
                 ),
-                title: tr!("Muxy Settings").to_string(),
+                title: tr!("Gambeterm Settings").to_string(),
             },
         }
     }

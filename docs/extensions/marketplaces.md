@@ -27,7 +27,7 @@ marketplace out of **Browse**.
   updates until you add it again.
 - If a marketplace can't be loaded, **Browse** says so and shows the others.
 
-Muxy keeps the list in `extension-sources.json` in its profile folder, along
+Gambeterm keeps the list in `extension-sources.json` in its profile folder, along
 with which marketplace each installed extension came from. Backups leave it
 out, so a restore never changes where an installed extension updates from;
 add your marketplaces again after restoring.
@@ -37,7 +37,7 @@ add your marketplaces again after restoring.
 The easiest start is to fork `muxy-app/extensions` and keep its `scripts/` and
 `.github/workflows/publish.yml`. On every merge to `main` they build each
 changed extension, publish a release, and update the index. The same workflow
-runs daily to refresh download counts. Edit `official.json` to `[]`: Muxy shows
+runs daily to refresh download counts. Edit `official.json` to `[]`: Gambeterm shows
 **Official** only for the official marketplace anyway.
 
 To build your own pipeline instead, publish this layout.
@@ -57,7 +57,7 @@ instead. The release carries these assets:
 
 ### Index
 
-The index is `index.json` at the root of a branch named `index`. Muxy reads it
+The index is `index.json` at the root of a branch named `index`. Gambeterm reads it
 from
 `https://raw.githubusercontent.com/<owner>/<repo>/index/index.json`, caches it
 for five minutes, and accepts up to 16 MB.
@@ -87,15 +87,15 @@ for five minutes, and accepts up to 16 MB.
 }
 ```
 
-- `schema` must be `1`. Muxy refuses any other value and asks the user to
-  update Muxy.
-- `name` is required. Muxy skips an entry without it, and keeps the first entry
+- `schema` must be `1`. Gambeterm refuses any other value and asks the user to
+  update Gambeterm.
+- `name` is required. Gambeterm skips an entry without it, and keeps the first entry
   when two share a name.
 - `version` is the current version. It must be newer than the installed one for
-  Muxy to offer an update.
+  Gambeterm to offer an update.
 - `permissions` must be exactly the permissions in the package's manifest. An
   entry without them can't be installed.
-- `sha256` and `size` describe the zip. Muxy refuses a download that doesn't
+- `sha256` and `size` describe the zip. Gambeterm refuses a download that doesn't
   match them, or a package whose name, version, or permissions differ from the
   entry.
 - `description`, `author` (a string or an object with `name`), `homepage`,
@@ -108,7 +108,7 @@ for five minutes, and accepts up to 16 MB.
 ### Where files may come from
 
 Every URL in an entry must be a release download of that same repository:
-`https://github.com/<owner>/<repo>/releases/download/<tag>/<file>`. Muxy drops
+`https://github.com/<owner>/<repo>/releases/download/<tag>/<file>`. Gambeterm drops
 icons and screenshots from anywhere else, and refuses to download a package
 from anywhere else. Downloads follow GitHub's redirects only to its release
 asset hosts.

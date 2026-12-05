@@ -93,7 +93,7 @@ mod tests {
             assert_eq!(
                 error.to_string(),
                 format!(
-                    "{} is a link; Muxy keeps its skill in real folders",
+                    "{} is a link; Gambeterm keeps its skill in real folders",
                     link.display()
                 )
             );

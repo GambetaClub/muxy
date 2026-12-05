@@ -305,7 +305,7 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
     (
         "install-skills",
         "[--dir DIR]...",
-        "Install the Muxy CLI skill into existing agent directories and any extra --dir folders.",
+        "Install the Gambeterm CLI skill into existing agent directories and any extra --dir folders.",
     ),
     (
         "stdio",

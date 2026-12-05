@@ -42,7 +42,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "backup-files",
         label: tr_key!("Configuration files"),
         description: tr_key!(
-            "Open configuration files in the system editor. After editing app settings, run muxy config reload or restart Muxy. Terminal settings reload when Muxy or Settings becomes active."
+            "Open configuration files in the system editor. After editing app settings, run muxy config reload or restart Gambeterm. Terminal settings reload when Gambeterm or Settings becomes active."
         ),
         category: Category::Backup,
         section: tr_key!("Configuration"),
@@ -60,7 +60,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "ai-commit-prompt",
         label: tr_key!("Commit prompt"),
         description: tr_key!(
-            "AI drafts only the commit message. Muxy commits, and pushes when you choose to. An empty prompt uses the default. Do not include secrets."
+            "AI drafts only the commit message. Gambeterm commits, and pushes when you choose to. An empty prompt uses the default. Do not include secrets."
         ),
         category: Category::Ai,
         section: tr_key!("Commit"),
@@ -78,7 +78,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "ai-create-pr-prompt",
         label: tr_key!("Pull request prompt"),
         description: tr_key!(
-            "AI drafts the title, summary, branch name, and target branch. You review them before Muxy commits, pushes, and opens the pull request. An empty prompt uses the default."
+            "AI drafts the title, summary, branch name, and target branch. You review them before Gambeterm commits, pushes, and opens the pull request. An empty prompt uses the default."
         ),
         category: Category::Ai,
         section: tr_key!("Create Pull Request"),
@@ -419,7 +419,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "tips",
         label: tr_key!("Show tips"),
         description: tr_key!(
-            "Show a Muxy tip from time to time in the bottom-right corner of the window."
+            "Show a Gambeterm tip from time to time in the bottom-right corner of the window."
         ),
         category: Category::Appearance,
         section: tr_key!("Interface"),
@@ -890,7 +890,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "keybind-clear-defaults",
         label: tr_key!("Disable built-in bindings"),
         description: tr_key!(
-            "Turn off Muxy's built-in terminal keys, such as Command-K to clear the screen, and keep only yours."
+            "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours."
         ),
         category: Category::Terminal,
         section: tr_key!("Key bindings"),
@@ -926,7 +926,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         id: "background-activity",
         label: tr_key!("Keep terminals running after quitting"),
         description: tr_key!(
-            "macOS ends terminals when Muxy quits unless Muxy may run in the background. Allow it in Login Items settings."
+            "macOS ends terminals when Gambeterm quits unless Gambeterm may run in the background. Allow it in Login Items settings."
         ),
         category: Category::Servers,
         section: tr_key!("Connection"),

@@ -69,7 +69,7 @@ impl RemoteFiles {
         match self.client.upload(session, name, bytes) {
             Ok(path) => Ok(path.into()),
             Err(ClientError::Server(error)) if error.code == ErrorCode::Unsupported => Err(tr!(
-                "Muxy on %@ can't receive files. Update Muxy there.",
+                "Gambeterm on %@ can't receive files. Update Gambeterm there.",
                 &self.name
             )
             .to_string()),
@@ -159,7 +159,7 @@ impl RemoteFiles {
     pub(crate) fn read(&self, path: &Path) -> Result<Vec<u8>, String> {
         let Some((project, relative)) = self.locate(path) else {
             return Err(tr!(
-                "Muxy can open copies only of files in %@'s projects and Home.",
+                "Gambeterm can open copies only of files in %@'s projects and Home.",
                 &self.name
             )
             .to_string());
@@ -180,7 +180,7 @@ impl RemoteFiles {
 
 fn too_large(name: &str, server: &str) -> String {
     tr!(
-        "%@ is larger than 100 MiB, the most Muxy sends to %@.",
+        "%@ is larger than 100 MiB, the most Gambeterm sends to %@.",
         name,
         server
     )

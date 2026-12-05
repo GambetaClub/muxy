@@ -326,7 +326,7 @@ impl RemoteAccess {
             Some(paired)
         } else {
             Some(Paired {
-                name: "Muxy".into(),
+                name: "Gambeterm".into(),
                 ..paired
             })
         }

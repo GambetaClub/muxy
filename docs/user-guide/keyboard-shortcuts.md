@@ -97,7 +97,7 @@ you can give them a shortcut.
 | Panes | Focus next / previous pane, move pane to new tab, move pane to new window, detach terminal |
 | Projects | Rename project, remove project, copy project path, reveal project in Finder, toggle project focus, toggle worktrees, switch workspace, new workspace, servers |
 | Terminal | Clear screen, select all, scroll to top, select command output |
-| App | Keyboard shortcuts, toggle status bar, create extension, manage extensions, show welcome tour, show Muxy tip |
+| App | Keyboard shortcuts, toggle status bar, create extension, manage extensions, show welcome tour, show Gambeterm tip |
 
 Clear screen, select all, and scroll to top already have
 terminal keys (see [Terminal](#terminal)). A shortcut you give them in
@@ -106,7 +106,7 @@ terminal keys (see [Terminal](#terminal)). A shortcut you give them in
 ## Changing shortcuts
 
 - In **Settings → Keyboard**, click a shortcut and press the new keys.
-  **Reset** restores the default. Muxy refuses keys that are already taken.
+  **Reset** restores the default. Gambeterm refuses keys that are already taken.
 - Changes are saved to `settings.toml` under `[keymap]`, for example
   `split_right = "cmd-alt-d"`.
 - Terminal keys such as clear screen, line editing, and scrolling have built-in

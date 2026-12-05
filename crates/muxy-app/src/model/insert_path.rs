@@ -88,7 +88,7 @@ fn lister(client: muxy_client::Client, name: String) -> Lister {
             Err(muxy_client::ClientError::Server(error))
                 if error.code == ErrorCode::Unsupported =>
             {
-                Err(tr!("Update Muxy on %@ to browse its files.", &name).to_string())
+                Err(tr!("Update Gambeterm on %@ to browse its files.", &name).to_string())
             }
             Err(muxy_client::ClientError::Server(error)) => Err(error.message),
             Err(error) => Err(error.to_string()),

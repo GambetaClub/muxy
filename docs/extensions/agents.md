@@ -1,6 +1,6 @@
 # Build with an agent
 
-Muxy can hand extension work to a coding agent installed on your computer. The
+Gambeterm can hand extension work to a coding agent installed on your computer. The
 agent writes the extension, loads it into the running app, and fixes what the
 logs report, so it is usable as soon as the agent finishes.
 
@@ -11,7 +11,7 @@ logs report, so it is usable as soon as the agent finishes.
 2. Pick an agent. The list shows the
    [supported agents](../features/ai-agents.md) installed on this computer, with
    the one you used last at the top.
-3. If the `muxy` command isn't installed, Muxy asks to install it. Agents need it
+3. If the `muxy` command isn't installed, Gambeterm asks to install it. Agents need it
    to load what they build, so declining stops here.
 4. A terminal tab opens with the agent running. Tell it what you want.
 
@@ -35,7 +35,7 @@ extension-workspace/
   AGENTS.md, CLAUDE.md   point other agents at the skill
 ```
 
-Muxy replaces its own skill and the `AGENTS.md` and `CLAUDE.md` pointers whenever
+Gambeterm replaces its own skill and the `AGENTS.md` and `CLAUDE.md` pointers whenever
 an update changes them. Your extensions and any other skills you add stay
 untouched. Extensions load from here as **Unpacked**, so **Unload folder** keeps
 your files.
@@ -44,20 +44,20 @@ your files.
 
 In **Settings → Extensions**, an unpacked extension has **Edit with Agent…**. A
 folder outside the workspace stays where it is, and the agent works there without
-adding Muxy's files to it.
+adding Gambeterm's files to it.
 
-An extension from the marketplace has **Clone and Modify…** instead. Muxy copies
+An extension from the marketplace has **Clone and Modify…** instead. Gambeterm copies
 its source to `extensions/<name>-custom/` under that new name, and your agent
 loads the copy when it works. The original stays installed until you remove it.
 Choosing **Clone and Modify…** again returns to the same copy. If the source
-can't be downloaded, Muxy copies the installed build output instead.
+can't be downloaded, Gambeterm copies the installed build output instead.
 
 ## The `muxy extension` commands
 
 Agents use these, and so can you. They need the desktop app on this computer, and
 start it if it isn't running. A relative folder is read from where you run the
 command, so these examples run from the workspace. See
-[Muxy CLI](../features/muxy-cli.md).
+[Gambeterm CLI](../features/muxy-cli.md).
 
 ```bash
 muxy extension load extensions/my-extension
