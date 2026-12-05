@@ -491,3 +491,34 @@ fn a_lone_panes_title_moves_its_window_and_a_split_panes_title_moves_the_pane(
         assert_eq!(model.tab(b).expect("tab").panes.len(), 2);
     });
 }
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn new_window_opens_a_tab_in_its_own_window_and_close_window_closes_it(cx: &mut TestAppContext) {
+    let mut state = AppState::bootstrap().expect("state");
+    let home = state.home().id;
+    let a = state.open_terminal_tab(home).expect("tab");
+    let (boot, _requests) = stub_boot(state);
+    cx.update(|cx| crate::views::workspace::bind_keys(&boot.settings.keymap, cx));
+    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-shift-n");
+    cx.run_until_parked();
+    assert_eq!(windows(cx), 2);
+    let (id, tab) = view.read_with(cx, |model, _| {
+        let (_, tab, window) = model.state.tab_windows().next().expect("tab window");
+        assert_ne!(tab.id, a);
+        assert_eq!(listed(model, home), [a]);
+        (window.id, tab.id)
+    });
+    let handle = view.read_with(cx, |model, _| model.tab_windows.handle(id).expect("handle"));
+    let mut window = VisualTestContext::from_window(handle.into(), cx);
+    window.run_until_parked();
+    window.simulate_keystrokes("cmd-ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(windows(cx), 1);
+    view.read_with(cx, |model, _| {
+        assert!(model.tab(tab).is_none());
+        assert_eq!(listed(model, home), [a]);
+    });
+}

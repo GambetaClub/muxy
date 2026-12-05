@@ -280,6 +280,8 @@ pub enum ShortcutId {
     ResetFontSize,
     BrowserOpenExternally,
     InsertPath,
+    NewWindow,
+    CloseWindow,
 }
 
 impl ShortcutId {
@@ -329,13 +331,13 @@ macro_rules! platform_keys {
 pub const ALL: &[Shortcut] = &[
     Shortcut {
         id: "new_tab",
-        keys: platform_keys!(&["cmd-t"], &["ctrl-shift-t"]),
+        keys: platform_keys!(&["cmd-t", "cmd->"], &["ctrl-shift-t"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "existing_terminals",
-        keys: platform_keys!(&["cmd-alt-t"], &["ctrl-shift-alt-t"]),
+        keys: platform_keys!(&["cmd-shift-o"], &["ctrl-shift-alt-t"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
@@ -347,9 +349,12 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "close_tab",
-        keys: platform_keys!(&["cmd-shift-w"], &["ctrl-alt-w"]),
+        keys: platform_keys!(&["cmd-w", "cmd-\""], &["ctrl-alt-w"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
-        key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
+        key_contexts: &[
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+        ],
     },
     Shortcut {
         id: "split_right",
@@ -395,26 +400,26 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "equalize_splits",
-        keys: platform_keys!(&["cmd-ctrl-="], &["ctrl-alt-="]),
+        keys: platform_keys!(&["cmd-ctrl-+"], &["ctrl-alt-="]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "close_pane",
-        keys: platform_keys!(&["cmd-w"], &["ctrl-shift-w"]),
+        keys: platform_keys!(&["cmd-shift-w"], &["ctrl-shift-w"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
         key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
     },
     Shortcut {
         id: "next_tab",
-        keys: platform_keys!(&["cmd-]", "ctrl-tab"], &["ctrl-pagedown", "ctrl-tab"]),
+        keys: platform_keys!(&["cmd-}", "ctrl-tab"], &["ctrl-pagedown", "ctrl-tab"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "previous_tab",
         keys: platform_keys!(
-            &["cmd-[", "ctrl-shift-tab"],
+            &["cmd-{", "ctrl-shift-tab"],
             &["ctrl-pageup", "ctrl-shift-tab"]
         ),
         contexts: &[Some("WorkspaceTabs")],
@@ -422,15 +427,29 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "previous_project",
-        keys: platform_keys!(&["ctrl-[", "cmd-alt-["], &["ctrl-[", "ctrl-alt-{"]),
+        keys: platform_keys!(
+            &["ctrl-[", "cmd-alt-[", "cmd-ctrl-["],
+            &["ctrl-[", "ctrl-alt-{"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
+        key_contexts: &[
+            &[Some("WorkspaceTabs")],
+            &[Some("WorkspaceTabs")],
+            &[Some("WorkspaceTabs")],
+        ],
     },
     Shortcut {
         id: "next_project",
-        keys: platform_keys!(&["ctrl-]", "cmd-alt-]"], &["ctrl-]", "ctrl-alt-}"]),
+        keys: platform_keys!(
+            &["ctrl-]", "cmd-alt-]", "cmd-ctrl-]"],
+            &["ctrl-]", "ctrl-alt-}"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
+        key_contexts: &[
+            &[Some("WorkspaceTabs")],
+            &[Some("WorkspaceTabs")],
+            &[Some("WorkspaceTabs")],
+        ],
     },
     Shortcut {
         id: "add_project",
@@ -440,123 +459,129 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "select_tab1",
-        keys: platform_keys!(&["cmd-1"], &["alt-1"]),
+        keys: platform_keys!(&["ctrl-1"], &["alt-1"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab2",
-        keys: platform_keys!(&["cmd-2"], &["alt-2"]),
+        keys: platform_keys!(&["ctrl-2"], &["alt-2"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab3",
-        keys: platform_keys!(&["cmd-3"], &["alt-3"]),
+        keys: platform_keys!(&["ctrl-3"], &["alt-3"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab4",
-        keys: platform_keys!(&["cmd-4"], &["alt-4"]),
+        keys: platform_keys!(&["ctrl-4"], &["alt-4"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab5",
-        keys: platform_keys!(&["cmd-5"], &["alt-5"]),
+        keys: platform_keys!(&["ctrl-5"], &["alt-5"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab6",
-        keys: platform_keys!(&["cmd-6"], &["alt-6"]),
+        keys: platform_keys!(&["ctrl-6"], &["alt-6"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab7",
-        keys: platform_keys!(&["cmd-7"], &["alt-7"]),
+        keys: platform_keys!(&["ctrl-7"], &["alt-7"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab8",
-        keys: platform_keys!(&["cmd-8"], &["alt-8"]),
+        keys: platform_keys!(&["ctrl-8"], &["alt-8"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_tab9",
-        keys: platform_keys!(&["cmd-9"], &["alt-9"]),
+        keys: platform_keys!(&["ctrl-9"], &["alt-9"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project1",
-        keys: &["ctrl-1"],
+        keys: platform_keys!(&["cmd-1"], &["ctrl-1"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project2",
-        keys: &["ctrl-2"],
+        keys: platform_keys!(&["cmd-2"], &["ctrl-2"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project3",
-        keys: &["ctrl-3"],
+        keys: platform_keys!(&["cmd-3"], &["ctrl-3"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project4",
-        keys: &["ctrl-4"],
+        keys: platform_keys!(&["cmd-4"], &["ctrl-4"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project5",
-        keys: &["ctrl-5"],
+        keys: platform_keys!(&["cmd-5"], &["ctrl-5"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project6",
-        keys: &["ctrl-6"],
+        keys: platform_keys!(&["cmd-6"], &["ctrl-6"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project7",
-        keys: &["ctrl-7"],
+        keys: platform_keys!(&["cmd-7"], &["ctrl-7"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project8",
-        keys: &["ctrl-8"],
+        keys: platform_keys!(&["cmd-8"], &["ctrl-8"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "select_project9",
-        keys: &["ctrl-9"],
+        keys: platform_keys!(&["cmd-9"], &["ctrl-9"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "copy",
-        keys: platform_keys!(&["cmd-c"], &["ctrl-shift-c"]),
+        keys: platform_keys!(&["cmd-c", "cmd-shift-r"], &["ctrl-shift-c"]),
         contexts: &[
             Some(WORKSPACE_CLIPBOARD_CONTEXT),
             Some("QuickTerminal && !TextInput && !TerminalSearchInput"),
         ],
-        key_contexts: &[&[
-            Some(WORKSPACE_CLIPBOARD_CONTEXT),
-            Some("QuickTerminal && !TextInput && !TerminalSearchInput"),
-        ]],
+        key_contexts: &[
+            &[
+                Some(WORKSPACE_CLIPBOARD_CONTEXT),
+                Some("QuickTerminal && !TextInput && !TerminalSearchInput"),
+            ],
+            &[
+                Some(WORKSPACE_CLIPBOARD_CONTEXT),
+                Some("QuickTerminal && !TextInput && !TerminalSearchInput"),
+            ],
+        ],
     },
     Shortcut {
         id: "paste",
@@ -584,9 +609,12 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "find_previous",
-        keys: platform_keys!(&["cmd-shift-g"], &["ctrl-alt-g"]),
+        keys: platform_keys!(&["cmd-shift-g", "cmd-alt-g"], &["ctrl-alt-g"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
-        key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
+        key_contexts: &[
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+        ],
     },
     Shortcut {
         id: "scroll_to_bottom",
@@ -596,9 +624,13 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "increase_font_size",
-        keys: platform_keys!(&["cmd-+", "cmd-=", "cmd-shift-="], &["ctrl-+", "ctrl-="]),
+        keys: platform_keys!(
+            &["cmd-+", "cmd-=", "cmd-shift-=", "cmd-ctrl-="],
+            &["ctrl-+", "ctrl-="]
+        ),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
         key_contexts: &[
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
             &[Some("WorkspaceTabs"), Some("QuickTerminal")],
             &[Some("WorkspaceTabs"), Some("QuickTerminal")],
             &[Some("WorkspaceTabs"), Some("QuickTerminal")],
@@ -606,9 +638,12 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "decrease_font_size",
-        keys: platform_keys!(&["cmd--"], &["ctrl--"]),
+        keys: platform_keys!(&["cmd--", "cmd-ctrl--"], &["ctrl--"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
-        key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
+        key_contexts: &[
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+            &[Some("WorkspaceTabs"), Some("QuickTerminal")],
+        ],
     },
     Shortcut {
         id: "new_home_tab",
@@ -618,7 +653,7 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "new_tab_in_project",
-        keys: platform_keys!(&["cmd-shift-n"], &["ctrl-alt-n"]),
+        keys: platform_keys!(&["cmd-ctrl-alt-n"], &["ctrl-alt-n"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
@@ -654,15 +689,15 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "toggle_floating_terminals",
-        keys: platform_keys!(&["cmd-alt-f"], &["ctrl-shift-alt-f"]),
+        keys: platform_keys!(&["cmd-ctrl-alt-f"], &["ctrl-shift-alt-f"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "toggle_full_screen",
-        keys: platform_keys!(&["cmd-ctrl-f"], &["f11"]),
+        keys: platform_keys!(&["cmd-ctrl-f", "cmd-alt-f"], &["f11"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "toggle_theme_picker",
@@ -672,15 +707,15 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "navigate_back",
-        keys: platform_keys!(&["cmd-ctrl-left"], &["ctrl-shift-left"]),
+        keys: platform_keys!(&["cmd-ctrl-left", "cmd-["], &["ctrl-shift-left"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "navigate_forward",
-        keys: platform_keys!(&["cmd-ctrl-right"], &["ctrl-shift-right"]),
+        keys: platform_keys!(&["cmd-ctrl-right", "cmd-]"], &["ctrl-shift-right"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "quit",
@@ -1178,15 +1213,15 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "popover.select_next",
-        keys: &["down"],
+        keys: &["down", "ctrl-n"],
         contexts: &[Some("Picker")],
-        key_contexts: &[&[Some("Picker")]],
+        key_contexts: &[&[Some("Picker")], &[Some("Picker")]],
     },
     Shortcut {
         id: "popover.select_previous",
-        keys: &["up", "shift-tab"],
+        keys: &["up", "shift-tab", "ctrl-p"],
         contexts: &[Some("Picker")],
-        key_contexts: &[&[Some("Picker")], &[Some("Picker")]],
+        key_contexts: &[&[Some("Picker")], &[Some("Picker")], &[Some("Picker")]],
     },
     Shortcut {
         id: "popover.confirm",
@@ -1568,7 +1603,7 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "switch_project",
-        keys: platform_keys!(&["cmd-alt-p"], &["ctrl-alt-p"]),
+        keys: platform_keys!(&["cmd-p"], &["ctrl-alt-p"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
@@ -1586,9 +1621,9 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "reload_configuration",
-        keys: &[],
+        keys: platform_keys!(&["cmd-<"], &[]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "toggle_status_bar",
@@ -1604,7 +1639,7 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "rename_tab",
-        keys: platform_keys!(&["cmd-shift-r"], &["ctrl-alt-r"]),
+        keys: platform_keys!(&["cmd-r"], &["ctrl-alt-r"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
@@ -1622,9 +1657,9 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "close_other_tabs",
-        keys: &[],
+        keys: platform_keys!(&["cmd-alt-t"], &[]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "close_tabs_to_the_left",
@@ -1652,15 +1687,18 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "move_tab_left",
-        keys: platform_keys!(&["cmd-alt-shift-left"], &["ctrl-shift-pageup"]),
+        keys: platform_keys!(&["cmd-alt-shift-left", "cmd-alt-{"], &["ctrl-shift-pageup"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "move_tab_right",
-        keys: platform_keys!(&["cmd-alt-shift-right"], &["ctrl-shift-pagedown"]),
+        keys: platform_keys!(
+            &["cmd-alt-shift-right", "cmd-alt-}"],
+            &["ctrl-shift-pagedown"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "move_tab_to_main_window",
@@ -1724,27 +1762,36 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "resize_pane_left",
-        keys: platform_keys!(&["cmd-ctrl-shift-left"], &["alt-shift-left"]),
+        keys: platform_keys!(
+            &["cmd-ctrl-shift-left", "ctrl-shift-h"],
+            &["alt-shift-left"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "resize_pane_right",
-        keys: platform_keys!(&["cmd-ctrl-shift-right"], &["alt-shift-right"]),
+        keys: platform_keys!(
+            &["cmd-ctrl-shift-right", "ctrl-shift-l"],
+            &["alt-shift-right"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "resize_pane_up",
-        keys: platform_keys!(&["cmd-ctrl-shift-up"], &["alt-shift-up"]),
+        keys: platform_keys!(&["cmd-ctrl-shift-up", "ctrl-shift-k"], &["alt-shift-up"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "resize_pane_down",
-        keys: platform_keys!(&["cmd-ctrl-shift-down"], &["alt-shift-down"]),
+        keys: platform_keys!(
+            &["cmd-ctrl-shift-down", "ctrl-shift-j"],
+            &["alt-shift-down"]
+        ),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "focus_next_pane",
@@ -1778,9 +1825,9 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "reset_font_size",
-        keys: &[],
+        keys: platform_keys!(&["cmd-ctrl-0"], &[]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "browser.open_externally",
@@ -1793,6 +1840,18 @@ pub const ALL: &[Shortcut] = &[
         keys: platform_keys!(&["cmd-ctrl-i"], &["ctrl-alt-i"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
         key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
+    },
+    Shortcut {
+        id: "new_window",
+        keys: platform_keys!(&["cmd-shift-n"], &[]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "close_window",
+        keys: platform_keys!(&["cmd-ctrl-w"], &[]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
     },
 ];
 

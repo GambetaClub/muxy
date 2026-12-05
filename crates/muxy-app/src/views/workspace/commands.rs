@@ -33,6 +33,7 @@ use super::{
 };
 use crate::model::AppModel;
 use crate::model::browsers::BrowserAction;
+use crate::model::tab_windows::Surface;
 use crate::views::command_palette::{Handler, chord_label};
 use crate::views::menu::application_handles;
 
@@ -483,6 +484,22 @@ static COMMANDS: &[CommandDef] = &[
             model.move_tab_to_window(tab, None, None, cx);
         }
     }),
+    row::<super::NewWindow>(ShortcutId::NewWindow, Label::Key(tr_key!("New Window")))
+        .available(project_present)
+        .run(|model, _, cx| {
+            model.enter_surface(Surface::Main);
+            let previous = model.active_tab();
+            model.new_tab(cx);
+            if let Some(tab) = model.active_tab().filter(|tab| Some(*tab) != previous) {
+                model.move_tab_to_window(tab, None, None, cx);
+            }
+        }),
+    row::<super::CloseWindow>(ShortcutId::CloseWindow, Label::Key(tr_key!("Close Window"))).run(
+        |model, window, cx| match model.surface_of(window) {
+            Surface::Tab(id) => model.close_tab_window(id, cx),
+            Surface::Main => model.quit(cx),
+        },
+    ),
     row::<MovePaneToNewTab>(
         ShortcutId::MovePaneToNewTab,
         Label::Key(tr_key!("Move Pane to New Tab")),

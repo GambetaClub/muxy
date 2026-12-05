@@ -1238,6 +1238,7 @@
 "New Tab to the Left" = "New Tab to the Left";
 "New Tab to the Right" = "New Tab to the Right";
 "New Terminal Tab" = "New Terminal Tab";
+"New Window" = "New Window";
 "New Workspace" = "New Workspace";
 "New Workspace…" = "New Workspace…";
 "New Worktree" = "New Worktree";
@@ -2252,6 +2253,7 @@
 "close tab" = "close tab";
 "close tabs to the left" = "close tabs to the left";
 "close tabs to the right" = "close tabs to the right";
+"close window" = "close window";
 "committed %@" = "committed %@";
 "composer close" = "composer close";
 "composer insert" = "composer insert";
@@ -2330,6 +2332,7 @@
 "new tab in project" = "new tab in project";
 "new tab to the left" = "new tab to the left";
 "new tab to the right" = "new tab to the right";
+"new window" = "new window";
 "new workspace" = "new workspace";
 "new worktree" = "new worktree";
 "next project" = "next project";
