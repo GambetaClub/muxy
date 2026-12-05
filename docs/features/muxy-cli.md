@@ -239,8 +239,6 @@ shows it, Muxy opens it in a new tab of its project. With `--split right` or
 - The link is `gambeterm://session/<id>`, with `server=<MUXY_SERVER_ID>` and
   `split=right|down` as options. Without `server`, it means this computer's
   server.
-- Gambeterm Beta links start with `gambeterm-beta://`, so each link opens the app whose
-  server owns the terminal.
 - A terminal on a [remote server](remote-servers.md) opens too, once the app has
   connected to that server before. `--host` prints links for that server.
 - A link to an ended terminal, or to a server the app doesn't know, shows an

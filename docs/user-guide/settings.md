@@ -5,7 +5,7 @@ tab. Use the search box to find a setting. Changes apply immediately, and
 Settings works while the server is offline. Close it with the tab’s close button
 or `Cmd+W`; pending edits are saved.
 
-On macOS, choose **About Gambeterm** (or **About Gambeterm Beta**) from the app menu to open
+On macOS, choose **About Gambeterm** from the app menu to open
 **Settings → About** in the same Settings tab.
 
 ## Sections
