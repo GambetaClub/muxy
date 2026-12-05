@@ -672,6 +672,7 @@ impl AppState {
             panes: vec![moved],
             diff_panel: false,
             diff_panel_ratio: None,
+            diff: crate::DiffSettings::default(),
             reader: false,
         };
         let id = new.id;

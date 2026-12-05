@@ -82,7 +82,6 @@
 "%lld connecting" = "%lld connecting";
 "%lld failing" = "%lld failing";
 "%lld files" = "%lld files";
-"%lld more lines in this file" = "%lld more lines in this file";
 "%lld more projects" = "%lld more projects";
 "%lld need input" = "%lld need input";
 "%lld of %lld" = "%lld of %lld";
@@ -961,6 +960,7 @@
 "Hidden" = "Hidden";
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
+"Hide Changes" = "Hide Changes";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
 "Hide projects without tabs" = "Hide projects without tabs";
@@ -1006,6 +1006,7 @@
 "Increase font size" = "Increase font size";
 "Indigo" = "Indigo";
 "Inline file path" = "Inline file path";
+"Inline view: the panel is too narrow for side by side" = "Inline view: the panel is too narrow for side by side";
 "Input" = "Input";
 "Insert Path" = "Insert Path";
 "Insert Path lists the paths you chose most recently first, shared by every terminal on a server." = "Insert Path lists the paths you chose most recently first, shared by every terminal on a server.";
@@ -1280,7 +1281,6 @@
 "No tabs in %@" = "No tabs in %@";
 "Normal" = "Normal";
 "Not Now" = "Not Now";
-"Not a Git repository" = "Not a Git repository";
 "Not assigned" = "Not assigned";
 "Not available in Gambeterm (%lld): %@" = "Not available in Gambeterm (%lld): %@";
 "Not connected" = "Not connected";
@@ -1395,6 +1395,7 @@
 "Pin Tab" = "Pin Tab";
 "Pink" = "Pink";
 "Pinned" = "Pinned";
+"Pinned worktree" = "Pinned worktree";
 "Pixels" = "Pixels";
 "Play" = "Play";
 "Play Fill" = "Play Fill";
@@ -1725,13 +1726,16 @@
 "Show" = "Show";
 "Show All" = "Show All";
 "Show All Projects" = "Show All Projects";
+"Show Changes" = "Show Changes";
 "Show Floating Terminal Only in Its Project" = "Show Floating Terminal Only in Its Project";
 "Show Floating Terminal in All Projects" = "Show Floating Terminal in All Projects";
 "Show Gambeterm Tip" = "Show Gambeterm Tip";
+"Show Inline" = "Show Inline";
 "Show Only in %@" = "Show Only in %@";
 "Show Open in App button" = "Show Open in App button";
 "Show Pairing Code" = "Show Pairing Code";
 "Show Project in File Manager" = "Show Project in File Manager";
+"Show Side by Side" = "Show Side by Side";
 "Show Welcome Tour" = "Show Welcome Tour";
 "Show Worktrees" = "Show Worktrees";
 "Show a Gambeterm tip from time to time in the bottom-right corner of the window." = "Show a Gambeterm tip from time to time in the bottom-right corner of the window.";
@@ -1882,7 +1886,6 @@
 "The desktop app, terminal UI, command line, and phone all connected to one server." = "The desktop app, terminal UI, command line, and phone all connected to one server.";
 "The desktop refused a notification: %@" = "The desktop refused a notification: %@";
 "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer." = "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer.";
-"The diff stops here: it is longer than %lld lines or 1 MiB" = "The diff stops here: it is longer than %lld lines or 1 MiB";
 "The draft changed while it was being rewritten, so it was left as you wrote it." = "The draft changed while it was being rewritten, so it was left as you wrote it.";
 "The extension changed. Check for updates and try again." = "The extension changed. Check for updates and try again.";
 "The extension could not be found." = "The extension could not be found.";
@@ -1961,7 +1964,10 @@
 "This desktop has no file chooser service. Install xdg-desktop-portal and its backend for your desktop." = "This desktop has no file chooser service. Install xdg-desktop-portal and its backend for your desktop.";
 "This extension is up to date." = "This extension is up to date.";
 "This extension isn't in the marketplace." = "This extension isn't in the marketplace.";
+"This folder is not in a Git repository" = "This folder is not in a Git repository";
 "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again." = "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again.";
+"This image changed. Images are not compared here yet." = "This image changed. Images are not compared here yet.";
+"This is a binary file, so its changes are not shown." = "This is a binary file, so its changes are not shown.";
 "This link has expired or was already used. Copy a new one from the other computer." = "This link has expired or was already used. Copy a new one from the other computer.";
 "This link is for %@, which is already listed. Pair it again from its own Edit… form." = "This link is for %@, which is already listed. Pair it again from its own Edit… form.";
 "This link is for a server Gambeterm isn't connected to." = "This link is for a server Gambeterm isn't connected to.";
@@ -1972,6 +1978,7 @@
 "This prompt overrides Settings → AI only for this project." = "This prompt overrides Settings → AI only for this project.";
 "This remote server is no longer listed" = "This remote server is no longer listed";
 "This server can’t move terminals between projects. Update it, then try again." = "This server can’t move terminals between projects. Update it, then try again.";
+"This server is older than the app. Restart the server to see the diff." = "This server is older than the app. Restart the server to see the diff.";
 "This session is no longer available. Refresh the session list." = "This session is no longer available. Refresh the session list.";
 "This terminal's folder isn't known yet." = "This terminal's folder isn't known yet.";
 "This terminal's shell can't be sent file paths safely." = "This terminal's shell can't be sent file paths safely.";

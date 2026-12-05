@@ -330,7 +330,8 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) {
         match request.action {
-            GitAction::TargetDiff { .. } => return self.receive_diff(request, result, cx),
+            GitAction::BranchChanges { .. } => return self.receive_diff(request, result, cx),
+            GitAction::FileVersions(_) => return self.receive_file_versions(request, result, cx),
             GitAction::WatchWorktrees(_) => return,
             _ => {}
         }

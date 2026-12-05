@@ -59,8 +59,26 @@ pub struct Tab {
     pub diff_panel: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff_panel_ratio: Option<f32>,
+    #[serde(default, skip_serializing_if = "DiffSettings::is_default")]
+    pub diff: DiffSettings,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reader: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DiffSettings {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inline: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sides_ratio: Option<f32>,
+}
+
+impl DiffSettings {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Deserialize)]
@@ -88,6 +106,8 @@ struct StoredTab {
     #[serde(default)]
     diff_panel_ratio: Option<f32>,
     #[serde(default)]
+    diff: DiffSettings,
+    #[serde(default)]
     reader: bool,
 }
 
@@ -114,6 +134,12 @@ impl TryFrom<StoredTab> for Tab {
             diff_panel_ratio: stored.diff_panel_ratio.filter(|ratio| {
                 (crate::layout::MIN_RATIO..=crate::layout::MAX_RATIO).contains(ratio)
             }),
+            diff: DiffSettings {
+                sides_ratio: stored.diff.sides_ratio.filter(|ratio| {
+                    (crate::layout::MIN_RATIO..=crate::layout::MAX_RATIO).contains(ratio)
+                }),
+                ..stored.diff
+            },
             reader: stored.reader,
         };
         tab.sanitize_titles();
@@ -228,6 +254,7 @@ impl Tab {
             panes: vec![pane],
             diff_panel: false,
             diff_panel_ratio: None,
+            diff: DiffSettings::default(),
             reader: false,
         }
     }

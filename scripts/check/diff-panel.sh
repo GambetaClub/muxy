@@ -76,17 +76,17 @@ for _ in $(seq 40); do
 done
 quit
 
-shoot side-by-side-rust feature '{"layout":"side_by_side","file":"src/lib.rs"}'
-shoot inline-rust feature '{"layout":"inline","file":"src/lib.rs"}'
-shoot collapsed-ts feature '{"layout":"side_by_side","file":"web/app.ts"}'
-shoot whitespace-python feature '{"layout":"side_by_side","file":"tools/format.py"}'
+shoot side-by-side-rust feature '{"file":"src/lib.rs"}'
+shoot inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
+shoot collapsed-ts feature '{"file":"web/app.ts"}'
+shoot whitespace-python feature '{"file":"tools/format.py"}'
 shoot added feature '{"file":"src/added.rs"}'
 shoot deleted feature '{"file":"src/old_module.rs"}'
 shoot renamed feature '{"file":"src/utils/strings.rs"}'
 shoot untracked feature '{"file":"notes/todo.txt"}'
 shoot binary feature '{"file":"assets/data.bin"}'
 shoot image feature '{"file":"assets/logo.png"}'
-shoot long-lines feature '{"layout":"side_by_side","file":"web/long.js"}'
+shoot long-lines feature '{"file":"web/long.js"}'
 shoot json feature '{"file":"config.json"}'
 shoot markdown feature '{"file":"README.md"}'
 shoot narrow feature '{"file":"src/lib.rs","ratio":0.72}'
@@ -94,5 +94,5 @@ shoot large feature '{"file":"gen/schema.ts"}' 6
 shoot empty clean '{}'
 shoot not-a-repo plain '{}'
 theme "Atom One Light"
-shoot light-side-by-side-rust feature '{"layout":"side_by_side","file":"src/lib.rs"}'
-shoot light-inline-rust feature '{"layout":"inline","file":"src/lib.rs"}'
+shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
+shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'

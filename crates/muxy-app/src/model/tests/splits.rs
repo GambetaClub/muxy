@@ -497,6 +497,28 @@ fn dragging_the_diff_panel_divider_resizes_the_panel_and_saves_it(cx: &mut TestA
 }
 
 #[gpui::test]
+fn the_pane_header_button_toggles_the_diff_panel_of_its_tab(cx: &mut TestAppContext) {
+    let (state, tab, panes) = split_state();
+    let (boot, _requests) = stub_boot(state);
+    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
+    cx.simulate_resize(size(px(1200.0), px(800.0)));
+    view.update(cx, |model, cx| attach_panes(model, &panes, cx));
+    let button = format!("pane-diff-{}", panes[0]);
+
+    click_selector(cx, &button);
+    assert!(cx.debug_bounds("diff-panel").is_some());
+    view.read_with(cx, |model, _| {
+        assert!(model.tab(tab).is_some_and(|tab| tab.diff_panel));
+    });
+
+    click_selector(cx, &button);
+    view.read_with(cx, |model, _| {
+        assert!(model.tab(tab).is_some_and(|tab| !tab.diff_panel));
+        assert!(!model.diff_panels.contains_key(&tab));
+    });
+}
+
+#[gpui::test]
 fn every_pane_has_a_header_whose_buttons_act_on_that_pane(cx: &mut TestAppContext) {
     let (state, _, panes) = split_state();
     let (boot, _requests) = stub_boot(state);
