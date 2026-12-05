@@ -235,7 +235,7 @@ fn project_rows_line_up_with_the_header_and_focus_from_their_menu(cx: &mut TestA
         assert_eq!(model.state.current_project().id, with_tab);
         assert_eq!(listed(model), [with_tab]);
     });
-    cx.simulate_resize(size(px(1201.0), px(800.0)));
+    cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     let header = row(cx, format!("tab-project-{with_tab}")).expect("project header");
     cx.simulate_mouse_down(header.center(), gpui::MouseButton::Right, Modifiers::none());

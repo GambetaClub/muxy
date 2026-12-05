@@ -101,13 +101,13 @@ impl Default for TerminalSettings {
         Self {
             font_families: vec![
                 if cfg!(target_os = "macos") {
-                    "Menlo"
+                    "JetBrainsMono Nerd Font"
                 } else {
                     "monospace"
                 }
                 .into(),
             ],
-            font_size: 13.0,
+            font_size: 14.0,
             cell_height: CellHeight::Natural,
             font: FontOptions::default(),
             macos_option_as_alt: OptionAsAlt::default(),
@@ -338,7 +338,7 @@ impl TerminalSettings {
                 "font-family" => families.push(value.into()),
                 "font-size" => {
                     let size = if value.is_empty() {
-                        13.0
+                        Self::default().font_size
                     } else {
                         value
                             .parse::<f32>()

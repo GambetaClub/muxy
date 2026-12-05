@@ -171,8 +171,8 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             layout: AppLayout::default(),
-            dark_theme: "Muxy".into(),
-            light_theme: "Muxy Light".into(),
+            dark_theme: "Brogrammer".into(),
+            light_theme: "Brogrammer".into(),
             interface_size: InterfaceSize::default(),
             sidebar_expanded: false,
             sidebar_vibrancy: true,
