@@ -67,24 +67,29 @@ panes:
 ```yaml
 layout: horizontal
 panes:
-  - tab:
+  - size: 70
+    tab:
       name: editor
       command: nvim .
-  - layout: vertical
+  - size: 30
+    layout: vertical
     panes:
-      - tab:
+      - size: 40
+        tab:
           name: server
           command:
             - npm install
             - npm run dev
-      - tab:
+      - size: 60
+        tab:
           name: shell
 ```
 
 ```
-┌──────────────────┬──────────────────┐
-│ editor           │ server           │
-│ nvim .           ├──────────────────┤
-│                  │ shell            │
-└──────────────────┴──────────────────┘
+┌─────────────────────────┬───────────┐
+│ editor                  │ server    │
+│ nvim .                  ├───────────┤
+│                         │ shell     │
+│                         │           │
+└─────────────────────────┴───────────┘
 ```

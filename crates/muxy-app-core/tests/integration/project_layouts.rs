@@ -1,6 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use muxy_app_core::{AppState, Axis, Layout, PaneContent, ServerId, project_layouts::Config};
+use muxy_app_core::{
+    AppState, Axis, Layout, PaneContent, ServerId,
+    project_layouts::{Config, save},
+};
 use muxy_protocol::SessionId;
 
 fn state() -> AppState {
@@ -36,6 +39,34 @@ fn yaml_and_json_build_the_same_nested_layout_and_commands() {
     let restored: AppState =
         serde_json::from_str(&serde_json::to_string(&state).expect("encode")).expect("decode");
     assert_eq!(restored, state);
+}
+
+#[test]
+fn split_sizes_apply_and_survive_a_save() {
+    fn ratios(layout: &Layout) -> Vec<(Axis, f32)> {
+        match layout {
+            Layout::Leaf(_) => Vec::new(),
+            Layout::Split {
+                axis,
+                ratio,
+                first,
+                second,
+            } => [vec![(*axis, *ratio)], ratios(first), ratios(second)].concat(),
+        }
+    }
+    let mut config = Config::parse("panes:\n  - {size: 70, tab: editor}\n  - size: 30\n    layout: vertical\n    panes:\n      - {size: 40, tab: top}\n      - {size: 60, tab: bottom}\n").expect("layout");
+    let mut state = state();
+    for _ in 0..2 {
+        state
+            .apply_project_layout(state.home().id, &config)
+            .expect("apply");
+        let tab = &state.home().tabs[0];
+        assert_eq!(
+            ratios(&tab.layout),
+            [(Axis::Horizontal, 0.7), (Axis::Vertical, 0.4)]
+        );
+        config = Config::parse(&save(tab)).expect("saved layout");
+    }
 }
 
 #[test]

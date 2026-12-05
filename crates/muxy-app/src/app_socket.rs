@@ -123,7 +123,8 @@ impl AppModel {
                 let shows_session = verb == "session.show";
                 let reloads_settings = verb == "settings.reload";
                 let manages_extension = verb.starts_with("extension.");
-                if !shows_session && !reloads_settings && !manages_extension {
+                let manages_layout = matches!(verb.as_str(), "layout.save" | "layout.apply");
+                if !shows_session && !reloads_settings && !manages_extension && !manages_layout {
                     incoming.reply(Err(format!("unknown command {verb}")));
                     continue;
                 }
@@ -137,6 +138,8 @@ impl AppModel {
                                 .reload_settings(cx)
                                 .map(|()| serde_json::json!({ "reloaded": true })),
                         )
+                    } else if manages_layout {
+                        model.layout_cli_call(&verb, &args, cx)
                     } else if crate::model::extensions::is_page_verb(&verb) {
                         model.extension_page_cli_call(&verb, &args, window, cx)
                     } else {

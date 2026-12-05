@@ -34,8 +34,8 @@ pub enum Branch {
     Second,
 }
 
-const MIN_RATIO: f32 = 0.15;
-const MAX_RATIO: f32 = 0.85;
+pub(crate) const MIN_RATIO: f32 = 0.15;
+pub(crate) const MAX_RATIO: f32 = 0.85;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Layout<L = PaneId> {

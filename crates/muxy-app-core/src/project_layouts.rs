@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use muxy_protocol::{FileEntry, ServerPath};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::layout::{MAX_RATIO, MIN_RATIO};
 use crate::{AppError, AppState, Axis, Layout, Pane, PaneContent, PaneId, ProjectId, Tab};
 
 pub const DIRECTORY: &str = ".muxy/layouts";
@@ -49,7 +50,7 @@ pub struct Config {
 #[derive(Clone, Debug, PartialEq)]
 enum Node {
     Leaf(Terminal),
-    Split(Axis, Vec<Self>),
+    Split(Axis, Vec<(f64, Self)>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,9 +128,31 @@ impl Node {
             } else {
                 Axis::Horizontal
             };
+            let sizes: Vec<_> = panes
+                .iter()
+                .map(|pane| {
+                    pane.get("size")
+                        .and_then(Value::as_f64)
+                        .filter(|size| size.is_finite() && *size > 0.0)
+                })
+                .collect();
+            let given: Vec<_> = sizes.iter().flatten().copied().collect();
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "Layouts contain at most 64 panes"
+            )]
+            let fallback = if given.is_empty() {
+                1.0
+            } else {
+                given.iter().sum::<f64>() / given.len() as f64
+            };
             let children = panes
                 .iter()
-                .map(|pane| Self::parse(pane, depth + 1, count, extra_tabs))
+                .zip(sizes)
+                .map(|(pane, size)| {
+                    Self::parse(pane, depth + 1, count, extra_tabs)
+                        .map(|node| (size.unwrap_or(fallback), node))
+                })
                 .collect::<Result<_, _>>()?;
             return Ok(Self::Split(axis, children));
         }
@@ -162,26 +185,61 @@ impl Node {
 }
 
 fn build_children(
-    children: &[Node],
+    children: &[(f64, Node)],
     axis: Axis,
     panes: &mut Vec<Pane>,
     commands: &mut BTreeMap<PaneId, String>,
 ) -> Layout {
     if children.len() == 1 {
-        return children[0].build(panes, commands);
+        return children[0].1.build(panes, commands);
     }
     let middle = children.len() / 2;
+    let weight = |children: &[(f64, Node)]| children.iter().map(|(size, _)| size).sum::<f64>();
     #[allow(
-        clippy::cast_precision_loss,
-        reason = "Layouts contain at most 64 panes"
+        clippy::cast_possible_truncation,
+        reason = "A share of a split fits in f32"
     )]
-    let ratio = middle as f32 / children.len() as f32;
+    let ratio = (weight(&children[..middle]) / weight(children)) as f32;
     Layout::Split {
         axis,
-        ratio,
+        ratio: ratio.clamp(MIN_RATIO, MAX_RATIO),
         first: Box::new(build_children(&children[..middle], axis, panes, commands)),
         second: Box::new(build_children(&children[middle..], axis, panes, commands)),
     }
+}
+
+pub fn save(tab: &Tab) -> String {
+    fn node(layout: &Layout, tab: &Tab) -> Value {
+        match layout {
+            Layout::Leaf(id) => {
+                let name = tab
+                    .panes
+                    .iter()
+                    .find(|pane| pane.id == *id)
+                    .map(|pane| pane.title.as_str());
+                json!({ "tab": { "name": name.unwrap_or("Terminal") } })
+            }
+            Layout::Split {
+                axis,
+                ratio,
+                first,
+                second,
+            } => {
+                let sized = |child: &Layout, share: f32| {
+                    let mut value = node(child, tab);
+                    value["size"] = json!((f64::from(share) * 10_000.0).round() / 100.0);
+                    value
+                };
+                json!({
+                    "layout": axis,
+                    "panes": [sized(first, *ratio), sized(second, 1.0 - ratio)],
+                })
+            }
+        }
+    }
+    let mut text = serde_json::to_string_pretty(&node(&tab.layout, tab)).unwrap_or_default();
+    text.push('\n');
+    text
 }
 
 impl Terminal {

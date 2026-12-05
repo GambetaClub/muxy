@@ -6,6 +6,7 @@ mod completion;
 mod config;
 mod extension;
 mod input;
+mod layout;
 mod manage;
 mod mobile;
 mod open;
@@ -58,6 +59,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Command::Extension(invocation) => extension::run(*invocation)?,
         Command::ExtensionDev(dev) => extension::dev::run(&dev)?,
         Command::Config(invocation) => config::run(invocation)?,
+        Command::Layout(verb, name) => layout::run(verb, &name)?,
         Command::InstallSkills(directories) => {
             let home = std::env::home_dir();
             let mut stdout = io::stdout().lock();

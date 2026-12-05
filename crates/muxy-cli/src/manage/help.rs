@@ -33,6 +33,7 @@ Server and automation:
 Desktop app:
   extension       Load, inspect, reload and publish extensions
   config          Read or change this computer's app settings
+  layout          Save or apply the current project's split layout
 
 Utilities:
   help [command]  Show help; add a subcommand for its specific usage
@@ -118,6 +119,17 @@ publish 15 minutes more.
 Piped list columns: name, version, state, source, folder (tab-separated).
 Pages columns: page-id, kind, id, instance, loaded, visible, title.
 Terminals show a table. Run muxy help extension <command> for specific usage.";
+pub(crate) const LAYOUT: &str = "Save or apply a layout of the desktop app's current project.
+
+Usage: muxy layout <command>
+
+Commands:
+  save <name>                       Write the selected tab's splits and sizes
+                                    to .muxy/layouts/<name>.json
+  apply <name>                      Replace the project's tabs with a layout
+
+Apply runs the layout's commands without asking. Both act on the project the
+desktop app shows, and never start the app.";
 pub(crate) const CONFIG: &str = "Read and change this computer's desktop app settings.
 
 Usage: muxy config <command>
@@ -319,6 +331,7 @@ pub(crate) fn topic(group: &str) -> Option<&'static str> {
         "worktree" => WORKTREE,
         "settings" => SETTINGS,
         "config" => CONFIG,
+        "layout" => LAYOUT,
         "activity" => ACTIVITY,
         "git" => GIT,
         "files" => FILES,
