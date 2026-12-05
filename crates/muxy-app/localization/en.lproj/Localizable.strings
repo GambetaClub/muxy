@@ -966,6 +966,7 @@
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
 "Hide Changes" = "Hide Changes";
+"Hide Leading/Trailing Whitespace Differences" = "Hide Leading/Trailing Whitespace Differences";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
 "Hide projects without tabs" = "Hide projects without tabs";
@@ -1742,6 +1743,7 @@
 "Show Floating Terminal in All Projects" = "Show Floating Terminal in All Projects";
 "Show Gambeterm Tip" = "Show Gambeterm Tip";
 "Show Inline" = "Show Inline";
+"Show Leading/Trailing Whitespace Differences" = "Show Leading/Trailing Whitespace Differences";
 "Show Only in %@" = "Show Only in %@";
 "Show Open in App button" = "Show Open in App button";
 "Show Pairing Code" = "Show Pairing Code";

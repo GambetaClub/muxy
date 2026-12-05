@@ -604,7 +604,9 @@ impl AppModel {
             return;
         };
         let request = versions_request(changes, file);
-        let shown = matches!(&panel.file, FileContent::Ready(view) if view.request == request);
+        let shown = matches!(&panel.file, FileContent::Ready(view)
+            if view.request == request
+                && view.comparison.ignore_whitespace != settings.whitespace);
         if shown || panel.requested.as_ref() == Some(&request) {
             return;
         }
@@ -641,6 +643,12 @@ impl AppModel {
             return;
         };
         let versions = versions.clone();
+        let ignore_whitespace = self
+            .diff_panels
+            .iter()
+            .find(|(_, panel)| panel.requested.as_ref() == Some(&versions))
+            .and_then(|(tab, _)| self.tab(*tab))
+            .is_none_or(|tab| !tab.diff.whitespace);
         let failed = match result {
             Ok(GitReply::FileVersions(contents)) => {
                 let path = versions
@@ -652,7 +660,7 @@ impl AppModel {
                 let compared = cx.background_spawn(async move {
                     let old = contents.old.unwrap_or_default();
                     let new = contents.new.unwrap_or_default();
-                    Comparison::new(&old, &new)
+                    Comparison::new(&old, &new, ignore_whitespace)
                 });
                 cx.spawn(async move |model, cx| {
                     let comparison = Rc::new(compared.await);

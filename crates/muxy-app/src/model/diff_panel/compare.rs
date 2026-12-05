@@ -116,11 +116,14 @@ pub(crate) struct Comparison {
     pub(crate) side_by_side: Vec<Row>,
     pub(crate) inline: Vec<Row>,
     pub(crate) changes: Vec<Change>,
+    pub(crate) ignore_whitespace: bool,
 }
 
 impl Comparison {
-    pub(crate) fn new(old: &str, new: &str) -> Self {
-        let input = InternedInput::new(old, new);
+    pub(crate) fn new(old: &str, new: &str, ignore_whitespace: bool) -> Self {
+        let mut input = InternedInput::default();
+        input.update_before(old.lines().map(|line| line_key(line, ignore_whitespace)));
+        input.update_after(new.lines().map(|line| line_key(line, ignore_whitespace)));
         let mut diff = Diff::compute(Algorithm::Myers, &input);
         diff.postprocess_lines(&input);
         let old: Vec<String> = old.lines().map(str::to_owned).collect();
@@ -130,6 +133,7 @@ impl Comparison {
             new_marks: vec![Vec::new(); new.len()],
             old,
             new,
+            ignore_whitespace,
             ..Self::default()
         };
         let (mut old_line, mut new_line) = (0, 0);
@@ -190,6 +194,7 @@ impl Comparison {
             let (old_marks, new_marks) = changed_ranges(
                 &self.old[paired_left as usize],
                 &self.new[paired_right as usize],
+                self.ignore_whitespace,
             );
             self.old_marks[paired_left as usize] = old_marks;
             self.new_marks[paired_right as usize] = new_marks;
@@ -251,6 +256,10 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
         start = end;
     }
     regions
+}
+
+fn line_key(line: &str, ignore_whitespace: bool) -> &str {
+    if ignore_whitespace { line.trim() } else { line }
 }
 
 fn bigrams(line: &str) -> Vec<(char, char)> {
@@ -350,7 +359,11 @@ fn words(line: &str) -> Vec<&str> {
     tokens
 }
 
-fn changed_ranges(old: &str, new: &str) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+fn changed_ranges(
+    old: &str,
+    new: &str,
+    ignore_whitespace: bool,
+) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
     let (old_words, new_words) = (words(old), words(new));
     let mut input = InternedInput::default();
     input.update_before(old_words.iter().copied());
@@ -387,6 +400,11 @@ fn changed_ranges(old: &str, new: &str) -> (Vec<Range<usize>>, Vec<Range<usize>>
         if !right.is_empty() {
             new_ranges.push(right);
         }
+    }
+    if ignore_whitespace {
+        let visible = |text: &str, range: &Range<usize>| !text[range.clone()].trim().is_empty();
+        old_ranges.retain(|range| visible(old, range));
+        new_ranges.retain(|range| visible(new, range));
     }
     (old_ranges, new_ranges)
 }

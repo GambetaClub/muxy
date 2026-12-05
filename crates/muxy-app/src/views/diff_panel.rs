@@ -771,6 +771,25 @@ fn file_body(
             },
         )
         .child(tool_button(
+            "diff-panel-whitespace",
+            Icon::Eye,
+            if tab.diff.whitespace {
+                tr!("Hide Leading/Trailing Whitespace Differences")
+            } else {
+                tr!("Show Leading/Trailing Whitespace Differences")
+            },
+            tab.diff.whitespace,
+            model,
+            move |model, _, cx| {
+                model.edit_diff_settings(
+                    id,
+                    |settings| settings.whitespace = !settings.whitespace,
+                    cx,
+                );
+            },
+            cx,
+        ))
+        .child(tool_button(
             "diff-panel-unchanged",
             Icon::ChevronsUpDown,
             if tab.diff.expanded {

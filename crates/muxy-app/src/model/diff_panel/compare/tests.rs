@@ -9,6 +9,7 @@ fn a_changed_block_pairs_lines_side_by_side_and_stacks_them_inline() {
     let comparison = Comparison::new(
         "keep\nlet a = 1;\nlet b = 2;\nkeep2\n",
         "keep\nlet a = 10;\nkeep2\n",
+        true,
     );
 
     assert_eq!(
@@ -63,7 +64,7 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
         ),
         ("same(a);", "same(a, b);", vec![], vec![6..9]),
     ] {
-        let comparison = Comparison::new(&format!("{old}\n"), &format!("{new}\n"));
+        let comparison = Comparison::new(&format!("{old}\n"), &format!("{new}\n"), true);
         assert_eq!(comparison.old_marks[0], old_marks, "{old} -> {new}");
         assert_eq!(comparison.new_marks[0], new_marks, "{old} -> {new}");
     }
@@ -83,6 +84,7 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
     let comparison = Comparison::new(
         &format!("{}value = 1\n{}", lines("a"), lines("b")),
         &format!("{}value = 2\n{}", lines("a"), lines("b")),
+        true,
     );
     assert_eq!(hidden_regions(&comparison.side_by_side), [0..7, 14..21]);
 
@@ -102,7 +104,7 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
     assert_eq!(shown[15], Line::Hidden(14..21));
     assert_eq!(shown.len(), comparison.inline.len() - 6);
 
-    let short = Comparison::new("x\na\nb\nc\nd\ny\n", "X\na\nb\nc\nd\nY\n");
+    let short = Comparison::new("x\na\nb\nc\nd\ny\n", "X\na\nb\nc\nd\nY\n", true);
     assert_eq!(hidden_regions(&short.side_by_side), []);
 }
 
@@ -111,6 +113,7 @@ fn change_navigation_starts_from_the_viewport_and_wraps_at_both_ends() {
     let comparison = Comparison::new(
         "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n",
         "A\nb\nc\nd\nE\nf\ng\nh\ni\nJ\n",
+        true,
     );
     let shown = lines(&comparison.side_by_side, &[]);
     let count = comparison.changes.len();
@@ -167,7 +170,7 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
             vec![(Some(1), None), (None, Some(1))],
         ),
     ] {
-        let comparison = Comparison::new(old, new);
+        let comparison = Comparison::new(old, new, true);
         let changed: Vec<_> = comparison
             .side_by_side
             .iter()
@@ -183,4 +186,19 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
             }
         }
     }
+}
+
+#[test]
+fn ignoring_whitespace_hides_indentation_and_trailing_space_changes() {
+    let old = "def area(width, height):\n    return width * height\n\n\ndef label(name):\n    return name.title()\n\n\ndef scale(value, factor):\n    return value * factor\n";
+    let new = "def area(width, height):\n\treturn width * height   \n\n\ndef label(name):\n        return name.title()\n\n\ndef scale(value, factor=2):\n    return value * factor\n";
+
+    let ignored = Comparison::new(old, new, true);
+    let shown = Comparison::new(old, new, false);
+
+    assert_eq!(ignored.changes.len(), 1);
+    assert_eq!(ignored.changes[0].old, 8..9);
+    assert_eq!(shown.changes.len(), 3);
+    let indented = Comparison::new("  value(a);\n", "    value(b);\n", true);
+    assert_eq!(indented.new_marks[0], vec![10..11_usize]);
 }
