@@ -195,6 +195,16 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
         "Have the running desktop app read its settings files again. Does not start the app.",
     ),
     (
+        "layout save",
+        "<name>",
+        "Write the desktop app's selected tab, with its splits and sizes, to .muxy/layouts/<name>.json in the current project.",
+    ),
+    (
+        "layout apply",
+        "<name>",
+        "Replace the current project's tabs with a saved layout, without asking. Does not start the app.",
+    ),
+    (
         "mobile enable",
         "[--port N]",
         "Enable phone access. --port changes the listening port (default 7419).",
