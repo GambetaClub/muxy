@@ -71,6 +71,10 @@ pub(crate) enum Project {
         project: String,
         icon: Option<String>,
     },
+    Group {
+        project: String,
+        group: Option<String>,
+    },
     Delete(String),
 }
 
@@ -341,6 +345,15 @@ fn project(verb: &str, o: &mut Options<'_>) -> io::Result<Project> {
                 .get(1)
                 .map(|s| text(s).map(str::to_owned))
                 .transpose()?,
+        }),
+        "set-group" if (1..=2).contains(&o.words.len()) => Ok(Project::Group {
+            project: o.word(0)?.into(),
+            group: o
+                .words
+                .get(1)
+                .map(|s| text(s).map(|group| group.trim().to_owned()))
+                .transpose()?
+                .filter(|group| !group.is_empty()),
         }),
         "delete" => {
             o.count(1)?;

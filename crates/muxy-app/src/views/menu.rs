@@ -74,6 +74,7 @@ pub(crate) enum Command {
     RevealPath(muxy_app_core::ProjectId),
     EditProject(muxy_app_core::ProjectId, super::project_editor::Field),
     ProjectColor(muxy_app_core::ProjectId, usize),
+    ProjectGroup(muxy_app_core::ProjectId, Option<usize>),
     ProjectLogo(muxy_app_core::ProjectId),
     RemoveProjectLogo(muxy_app_core::ProjectId),
     RemoveProject(muxy_app_core::ProjectId),
@@ -674,6 +675,17 @@ impl AppModel {
                 if let Some(color) = palette_color(index) {
                     self.edit_project(|state| state.set_project_color(id, color), cx);
                 }
+            }
+            Command::ProjectGroup(id, index) => {
+                let group = index
+                    .and_then(|index| {
+                        self.state
+                            .project_groups()
+                            .get(index)
+                            .map(|group| (*group).to_owned())
+                    })
+                    .unwrap_or_default();
+                self.edit_project(|state| state.set_project_group(id, &group), cx);
             }
             Command::ProjectLogo(id) => self.choose_project_logo(id, cx),
             Command::RemoveProjectLogo(id) => {

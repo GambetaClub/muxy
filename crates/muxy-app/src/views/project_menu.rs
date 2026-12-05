@@ -40,6 +40,7 @@ pub(crate) fn items(
         }),
     ));
     if !project.home {
+        items.push(Item::submenu(tr!("Group"), group_items(state, project)));
         items.push(Item::submenu(tr!("Workspaces"), workspace_items(state, id)));
         if let Some(visible) = worktrees {
             items.push(
@@ -104,6 +105,26 @@ fn worktree_toggle_items(id: ProjectId, visible: bool) -> Vec<Item> {
     if visible {
         items.push(Item::action(tr!("New Worktree…"), Command::NewWorktree(id)).separated());
     }
+    items
+}
+
+fn group_items(state: &AppState, project: &Project) -> Vec<Item> {
+    let id = project.id;
+    let mut items = vec![
+        Item::action(tr!("No Group"), Command::ProjectGroup(id, None))
+            .checked_if(project.group.is_none()),
+    ];
+    items.extend(
+        state
+            .project_groups()
+            .into_iter()
+            .enumerate()
+            .map(|(index, group)| {
+                Item::action(group.to_owned(), Command::ProjectGroup(id, Some(index)))
+                    .checked_if(project.group.as_deref() == Some(group))
+            }),
+    );
+    items.push(Item::action(tr!("New Group…"), Command::EditProject(id, Field::Group)).separated());
     items
 }
 

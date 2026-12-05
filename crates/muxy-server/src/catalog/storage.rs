@@ -138,6 +138,8 @@ struct StoredProject {
     color: String,
     kind: Option<StoredKind>,
     parent_id: Option<ProjectId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    group: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -199,6 +201,7 @@ enum StoredPatch {
     Icon(Option<String>),
     Color(String),
     Logo(Option<Arc<[u8]>>),
+    Group(Option<String>),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -384,6 +387,7 @@ impl From<&ProjectDescriptor> for StoredProject {
             color: project.color.clone(),
             kind: project.kind.map(StoredKind::from),
             parent_id: project.parent_id,
+            group: project.group.clone(),
         }
     }
 }
@@ -400,6 +404,7 @@ impl From<StoredProject> for ProjectDescriptor {
             color: project.color,
             kind: project.kind.map(ProjectKind::from),
             parent_id: project.parent_id,
+            group: project.group,
         }
     }
 }
@@ -521,6 +526,7 @@ impl From<&ProjectMutation> for StoredMutation {
                     ProjectPatch::Icon(icon) => StoredPatch::Icon(icon.clone()),
                     ProjectPatch::Color(color) => StoredPatch::Color(color.clone()),
                     ProjectPatch::Logo(logo) => StoredPatch::Logo(logo.clone()),
+                    ProjectPatch::Group(group) => StoredPatch::Group(group.clone()),
                 },
             },
             ProjectMutation::Delete(project) => Self::Delete(*project),
@@ -540,6 +546,7 @@ impl From<StoredMutation> for ProjectMutation {
                     StoredPatch::Icon(icon) => ProjectPatch::Icon(icon),
                     StoredPatch::Color(color) => ProjectPatch::Color(color),
                     StoredPatch::Logo(logo) => ProjectPatch::Logo(logo),
+                    StoredPatch::Group(group) => ProjectPatch::Group(group),
                 },
             },
             StoredMutation::Delete(project) => Self::Delete(project),

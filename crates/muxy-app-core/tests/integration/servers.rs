@@ -54,6 +54,7 @@ fn remote_catalog(identity: u128, home: ProjectId, projects: &[(ProjectId, &str)
         directory: ServerPath::from(directory),
         kind: None,
         parent_id: None,
+        group: None,
     };
     CatalogPage {
         server: ServerIdentity::from_u128(identity),

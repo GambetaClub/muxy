@@ -372,6 +372,28 @@ impl AppState {
         Ok(())
     }
 
+    pub fn set_project_group(&mut self, id: ProjectId, group: &str) -> Result<(), AppError> {
+        self.project_mut(id)?.require_available()?;
+        let group = Some(group.trim().to_owned()).filter(|group| !group.is_empty());
+        self.patch_project(id, muxy_protocol::ProjectPatch::Group(group.clone()))?;
+        self.project_mut(id)?.group = group;
+        Ok(())
+    }
+
+    pub fn project_groups(&self) -> Vec<&str> {
+        let mut groups = Vec::new();
+        for group in self
+            .projects
+            .iter()
+            .filter_map(|project| project.group.as_deref())
+        {
+            if !groups.contains(&group) {
+                groups.push(group);
+            }
+        }
+        groups
+    }
+
     pub fn set_project_logo(
         &mut self,
         id: ProjectId,

@@ -106,6 +106,9 @@ pub struct ProjectDescriptor {
     pub kind: Option<ProjectKind>,
     #[n(8)]
     pub parent_id: Option<ProjectId>,
+    #[serde(default)]
+    #[n(9)]
+    pub group: Option<String>,
 }
 
 pub const PROJECT_COLORS: [&str; 12] = [
@@ -149,12 +152,14 @@ impl ProjectDescriptor {
             color: color.into(),
             kind: None,
             parent_id: None,
+            group: None,
         }
     }
 
     pub fn validate(&self) -> Result<(), ErrorCode> {
         validate_name(&self.name)?;
         validate_icon(self.icon.as_deref())?;
+        validate_group(self.group.as_deref())?;
         validate_color(&self.color)?;
         validate_logo(self.logo.as_deref())?;
         validate_absolute_path(&self.directory).map_err(|_| ErrorCode::BadRequest)?;
@@ -212,6 +217,19 @@ pub fn is_project_symbol(value: &str) -> bool {
     })
 }
 
+fn validate_group(group: Option<&str>) -> Result<(), ErrorCode> {
+    if group.is_some_and(|value| {
+        value.len() > 128
+            || value.trim() != value
+            || value.is_empty()
+            || value.chars().any(char::is_control)
+    }) {
+        Err(ErrorCode::BadRequest)
+    } else {
+        Ok(())
+    }
+}
+
 pub const MAX_PROJECT_LOGO_BYTES: usize = 300 * 1024;
 
 fn validate_logo(logo: Option<&[u8]>) -> Result<(), ErrorCode> {
@@ -265,6 +283,8 @@ pub enum ProjectPatch {
         #[cbor(with = "crate::wire::cbor::bytes")]
         Option<std::sync::Arc<[u8]>>,
     ),
+    #[n(4)]
+    Group(#[n(0)] Option<String>),
 }
 
 impl ProjectPatch {
@@ -274,6 +294,7 @@ impl ProjectPatch {
             Self::Icon(icon) => validate_icon(icon.as_deref()),
             Self::Color(color) => validate_color(color),
             Self::Logo(logo) => validate_logo(logo.as_deref()),
+            Self::Group(group) => validate_group(group.as_deref()),
         }
     }
     pub fn apply(&self, project: &mut ProjectDescriptor) {
@@ -282,6 +303,7 @@ impl ProjectPatch {
             Self::Icon(icon) => project.icon.clone_from(icon),
             Self::Color(color) => project.color = color.to_ascii_lowercase(),
             Self::Logo(logo) => project.logo.clone_from(logo),
+            Self::Group(group) => project.group.clone_from(group),
         }
     }
 }

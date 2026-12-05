@@ -17,11 +17,13 @@ use crate::model::AppModel;
 pub(crate) enum Field {
     Name,
     Icon,
+    Group,
 }
 
 #[derive(Clone, Copy)]
 enum Target {
     Project(ProjectId),
+    ProjectGroup(ProjectId),
     Tab(TabId),
     Workspace(WorkspaceId),
     NewWorkspace(Option<ProjectId>),
@@ -64,6 +66,11 @@ impl AppModel {
             if muxy_ui::symbols::PROJECT_ICONS {
                 self.open_project_icons(id, position, window, cx);
             }
+            return;
+        }
+        if matches!(field, Field::Group) {
+            let text = project.group.clone().unwrap_or_default();
+            self.open_metadata_editor(Target::ProjectGroup(id), text, position, window, cx);
             return;
         }
         let text = project.name.clone();
@@ -180,6 +187,9 @@ impl AppModel {
         let saved = match target {
             Target::Tab(id) => self.edit_tab(|state| state.set_tab_title(id, Some(text)), cx),
             Target::Project(id) => self.edit_project(|state| state.rename_project(id, &text), cx),
+            Target::ProjectGroup(id) => {
+                self.edit_project(|state| state.set_project_group(id, &text), cx)
+            }
             Target::Workspace(id) => {
                 self.edit_workspaces(|state| state.rename_workspace(id, &text), cx)
             }
@@ -224,6 +234,7 @@ fn title(target: Target) -> gpui::SharedString {
     match target {
         Target::Tab(_) => tr!("Rename Tab"),
         Target::Project(_) => tr!("Rename Project"),
+        Target::ProjectGroup(_) => tr!("Group"),
         Target::Workspace(_) => tr!("Rename Workspace"),
         Target::NewWorkspace(_) => tr!("New Workspace"),
         Target::NewServerGroup(_) => tr!("New Group"),
