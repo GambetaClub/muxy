@@ -283,10 +283,14 @@ fn counts(added: u64, removed: u64, theme: &Theme) -> gpui::Div {
         .flex()
         .flex_none()
         .gap(px(6.0))
-        .child(div().text_color(theme.diff_add).child(format!("+{added}")))
         .child(
             div()
-                .text_color(theme.diff_remove)
+                .text_color(theme.diff.added)
+                .child(format!("+{added}")),
+        )
+        .child(
+            div()
+                .text_color(theme.diff.removed)
                 .child(format!("−{removed}")),
         )
 }
@@ -380,10 +384,10 @@ fn status_letter(status: GitChangeStatus) -> &'static str {
 
 fn status_color(status: GitChangeStatus, theme: &Theme) -> Hsla {
     match status {
-        GitChangeStatus::Added | GitChangeStatus::Untracked => theme.diff_add,
-        GitChangeStatus::Deleted => theme.diff_remove,
-        GitChangeStatus::Renamed => theme.diff_hunk,
-        _ => theme.warning,
+        GitChangeStatus::Added | GitChangeStatus::Untracked => theme.diff.added,
+        GitChangeStatus::Deleted => theme.diff.removed,
+        GitChangeStatus::Renamed => theme.diff.renamed,
+        _ => theme.diff.modified,
     }
 }
 
@@ -720,7 +724,7 @@ fn file_row(
             };
             let focus = panel.focus.clone();
             row(format!("diff-file-{path}"))
-                .when(chosen, |row| row.bg(theme.accent_soft))
+                .when(chosen, |row| row.bg(theme.list_selected))
                 .on_click(cx.listener(move |model, _, window, cx| {
                     if let Some(focus) = &focus {
                         window.focus(focus);
@@ -1322,6 +1326,7 @@ struct Style {
     digits: usize,
     widest: usize,
     flash: Option<u32>,
+    change: Option<u32>,
     wrap: bool,
     selection: Option<DiffSelection>,
     found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
@@ -1556,6 +1561,7 @@ fn compared(
             + 1,
         widest: view.widest,
         flash: panel.flash,
+        change: tab.diff.change,
         wrap: tab.diff.wrap,
         selection: tab
             .diff
@@ -2359,20 +2365,21 @@ fn moved_label(
             .id(SharedString::from(format!("diff-move-{index}-{name}")))
             .debug_selector(move || format!("diff-move-{index}-{name}"))
             .absolute()
+            .left(px(3.0))
             .top_0()
-            .right(style.metrics.spacing5())
-            .px(style.metrics.spacing5())
-            .rounded_sm()
-            .bg(theme.bg)
-            .border_1()
-            .border_color(theme.accent.opacity(0.5))
-            .text_color(theme.accent)
-            .text_size(style.size * 0.85)
-            .line_height(style.height - px(2.0))
+            .h(style.height)
+            .flex()
+            .items_center()
             .cursor_pointer()
             .role(AriaRole::Button)
             .aria_label(text.clone())
-            .child(text)
+            .tooltip(muxy_ui::components::tooltip(text, theme))
+            .child(
+                svg()
+                    .path(Icon::CornerDownRight.path())
+                    .size(style.metrics.icon_sm())
+                    .text_color(theme.accent),
+            )
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));
@@ -2384,16 +2391,16 @@ fn moved_label(
 fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str, Hsla) {
     match kind {
         Some(Side::Old) => (
-            Some(theme.diff_remove.opacity(0.13)),
-            theme.diff_remove.opacity(0.32),
+            Some(theme.diff.removed_line),
+            theme.diff.removed_word,
             "−",
-            theme.diff_remove,
+            theme.diff.removed,
         ),
         Some(Side::New) => (
-            Some(theme.diff_add.opacity(0.13)),
-            theme.diff_add.opacity(0.32),
+            Some(theme.diff.added_line),
+            theme.diff.added_word,
             "+",
-            theme.diff_add,
+            theme.diff.added,
         ),
         None => (None, theme.hover, "", theme.fg_dim),
     }
@@ -2431,17 +2438,8 @@ fn half(
             Some(Side::New) => comparison.moved(None, new).is_some(),
             None => false,
         };
-    let (background, strong, mark, mark_color) = if moved {
-        let (_, _, mark, _) = tone(kind, theme);
-        (
-            Some(theme.accent.opacity(0.13)),
-            theme.accent.opacity(0.32),
-            mark,
-            theme.accent,
-        )
-    } else {
-        tone(kind, theme)
-    };
+    let (background, strong, mark, mark_color) = tone(kind, theme);
+    let current = row.change.is_some() && row.change == style.change;
     let background = if row.change.is_some() && row.change == style.flash {
         Some(theme.accent.opacity(0.25))
     } else {
@@ -2456,7 +2454,7 @@ fn half(
             .pr(m.spacing5())
             .flex()
             .justify_end()
-            .text_color(theme.fg_dim)
+            .text_color(if current { theme.fg } else { theme.fg_dim })
             .when_some(line, |cell, line| {
                 let name = if column == Side::Old { "old" } else { "new" };
                 let layout = if side.is_some() { "side" } else { "inline" };
@@ -2515,6 +2513,7 @@ fn half(
         )
     });
     let base = div()
+        .relative()
         .flex()
         .min_w_0()
         .min_h(style.height)
@@ -2525,7 +2524,7 @@ fn half(
         .when(!style.wrap, Styled::whitespace_nowrap)
         .when_some(background, Styled::bg);
     if text.is_none() {
-        return base.bg(pattern_slash(theme.fg.opacity(0.2), 1.5, 5.0));
+        return base.bg(pattern_slash(theme.diff.hatch, 1.5, 5.0));
     }
     let columns = match side {
         Some(Side::Old) => vec![(Side::Old, old)],
@@ -2567,6 +2566,17 @@ fn half(
                     .children(code),
             ),
     )
+    .when(moved, |half| {
+        half.child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(px(2.0))
+                .bg(theme.accent),
+        )
+    })
 }
 
 fn role_color(role: Role, theme: &Theme) -> Hsla {
@@ -2657,6 +2667,7 @@ mod tests {
             digits: 1,
             widest: 10,
             flash: None,
+            change: None,
             wrap: false,
             selection: None,
             found: None,
