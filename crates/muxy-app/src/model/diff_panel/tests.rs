@@ -293,3 +293,66 @@ fn clicking_and_dragging_the_ruler_scrolls_through_the_whole_file(cx: &mut TestA
     assert!((950..1050).contains(&clicked), "{clicked}");
     assert!((1550..1650).contains(&dragged), "{dragged}");
 }
+
+fn selection_fixture(cx: &mut TestAppContext) -> (Entity<AppModel>, TabId, &mut VisualTestContext) {
+    let old = "alpha beta\ngamma delta\nepsilon zeta\neta theta\n";
+    let new = "alpha beta\ngamma delta\nepsilon zeta\neta iota\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    opened(cx, old, new, settings)
+}
+
+fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gpui::Point<Pixels> {
+    let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
+    let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
+    let char_width = number.size.width - muxy_ui::theme::Metrics::new(1.0).spacing5() * 2.0;
+    point(code.left() + char_width * column, code.center().y)
+}
+
+#[gpui::test]
+fn dragging_across_three_lines_copies_only_that_side(cx: &mut TestAppContext) {
+    let (_, _, cx) = selection_fixture(cx);
+    let start = column(cx, 1, "old", 0.0);
+    let end = column(cx, 3, "old", 3.0);
+
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-shift-c"
+    });
+
+    let copied = cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("gamma delta\nepsilon zeta\neta"));
+}
+
+#[gpui::test]
+fn double_clicking_selects_the_word_under_the_pointer(cx: &mut TestAppContext) {
+    let (view, tab, cx) = selection_fixture(cx);
+    let position = column(cx, 2, "new", 10.0);
+
+    for count in [1, 2] {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: count,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: count,
+        });
+    }
+    settle(cx);
+
+    let selected = view.read_with(cx, |model, _| model.diff_selection_text(tab));
+    assert_eq!(selected.as_deref(), Some("zeta"));
+}

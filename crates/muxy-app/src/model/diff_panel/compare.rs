@@ -9,7 +9,7 @@ const ALIGN_CELLS: usize = 250_000;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Line {
-    Row(Row),
+    Row(u32, Row),
     Hidden(Range<u32>),
 }
 
@@ -23,7 +23,7 @@ pub(crate) enum Reveal {
 pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
     let mut lines = Vec::with_capacity(rows.len());
     let mut regions = hidden.iter().peekable();
-    for row in rows {
+    for (index, row) in (0_u32..).zip(rows) {
         let old = row.old.filter(|_| row.change.is_none());
         while regions
             .next_if(|region| old.is_some_and(|old| old >= region.end))
@@ -35,7 +35,7 @@ pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
                     lines.push(Line::Hidden((*region).clone()));
                 }
             }
-            _ => lines.push(Line::Row(*row)),
+            _ => lines.push(Line::Row(index, *row)),
         }
     }
     lines
@@ -44,7 +44,7 @@ pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
 pub(crate) fn change_start(lines: &[Line], change: u32) -> Option<usize> {
     lines
         .iter()
-        .position(|line| matches!(line, Line::Row(row) if row.change == Some(change)))
+        .position(|line| matches!(line, Line::Row(_, row) if row.change == Some(change)))
 }
 
 pub(crate) fn step_change(
@@ -111,11 +111,11 @@ pub(crate) fn ruler_marks(changes: &[Change], total: u32) -> Vec<(Mark, Range<f3
 
 pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
     match lines.get(index) {
-        Some(Line::Row(Row { new: Some(new), .. })) => *new,
-        Some(Line::Row(_)) => lines[index..]
+        Some(Line::Row(_, Row { new: Some(new), .. })) => *new,
+        Some(Line::Row(..)) => lines[index..]
             .iter()
             .find_map(|line| match line {
-                Line::Row(Row { new: Some(new), .. }) => Some(*new),
+                Line::Row(_, Row { new: Some(new), .. }) => Some(*new),
                 _ => None,
             })
             .unwrap_or(u32::MAX),
@@ -123,11 +123,14 @@ pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
             .iter()
             .rev()
             .find_map(|line| match line {
-                Line::Row(Row {
-                    old: Some(old),
-                    new: Some(new),
-                    change: None,
-                }) => Some(new + (region.start - old)),
+                Line::Row(
+                    _,
+                    Row {
+                        old: Some(old),
+                        new: Some(new),
+                        change: None,
+                    },
+                ) => Some(new + (region.start - old)),
                 _ => None,
             })
             .unwrap_or(region.start),

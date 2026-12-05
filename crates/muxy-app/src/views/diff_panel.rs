@@ -17,11 +17,14 @@ use muxy_ui::tr;
 use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
-use crate::model::diff_panel::{CONTEXT_ABOVE, change_start, compare, lines as compare_lines};
+use crate::model::diff_panel::{
+    CONTEXT_ABOVE, change_start, compare, lines as compare_lines, selection,
+};
 use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
     display_path, selected,
 };
+use muxy_app_core::DiffSelection;
 
 const INLINE_BELOW: f32 = 640.0;
 const RULER: f32 = 14.0;
@@ -1125,6 +1128,7 @@ struct Style {
     widest: usize,
     flash: Option<u32>,
     wrap: bool,
+    selection: Option<DiffSelection>,
 }
 
 impl Style {
@@ -1174,7 +1178,7 @@ fn left_width(width: f32, ratio: f32, scale: f32) -> Pixels {
 
 fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
     match line {
-        Line::Row(row) => (row.old, row.new),
+        Line::Row(_, row) => (row.old, row.new),
         Line::Hidden(region) => (Some(region.start), None),
     }
 }
@@ -1352,6 +1356,10 @@ fn compared(
         widest: view.widest,
         flash: panel.flash,
         wrap: tab.diff.wrap,
+        selection: tab
+            .diff
+            .selection
+            .filter(|selection| selection.inline == inline),
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -1365,7 +1373,7 @@ fn compared(
     let item_style = style.clone();
     let lines = list(panel.list.clone(), move |index, window, _| {
         let row = match lines.get(index) {
-            Some(Line::Row(row)) => row.to_owned(),
+            Some(Line::Row(row_index, row)) => (*row_index, row.to_owned()),
             Some(Line::Hidden(region)) => {
                 let symbols = compare::enclosing(&item_view.comparison.old, region.start);
                 return hidden_bar(id, region.clone(), &symbols, &entity, &item_style)
@@ -1402,14 +1410,112 @@ fn compared(
     })
     .size_full();
     let wheel_width = Rc::clone(&panel.width);
+    let hit = Hit {
+        view: view.clone(),
+        lines: Rc::clone(&lines_for_ruler),
+        list: panel.list.clone(),
+        bounds: Rc::clone(&panel.lines_bounds),
+        width: Rc::clone(&panel.width),
+        style: style.clone(),
+        inline,
+        ratio,
+        scroll_x,
+    };
     let ruler_strip = ruler(id, panel, view, &lines_for_ruler, &style, cx);
+    let focus = panel.code_focus.clone();
+    let down_hit = hit.clone();
+    let dragging = Rc::clone(&panel.dragging);
+    let drag_entity = cx.entity().downgrade();
     let container = div()
         .id("diff-panel-lines")
         .debug_selector(|| "diff-panel-lines".into())
         .relative()
         .flex_1()
         .min_h_0()
+        .when_some(focus.clone(), |container, focus| {
+            container.track_focus(&focus)
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
+                if let Some(focus) = &focus {
+                    window.focus(focus);
+                }
+                if let Some(at) = down_hit.at(event.position, None, window) {
+                    if let Some(panel) = model.diff_panels.get(&id) {
+                        panel.dragging.set(true);
+                    }
+                    model.select_diff(id, at, event.click_count, event.modifiers.shift, cx);
+                }
+            }),
+        )
+        .on_action(
+            cx.listener(move |model, _: &muxy_ui::text_input::Copy, _, cx| {
+                match model.diff_selection_text(id) {
+                    Some(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+                    None => cx.propagate(),
+                }
+            }),
+        )
+        .on_action(
+            cx.listener(move |model, _: &muxy_ui::text_input::SelectAll, _, cx| {
+                model.select_all_diff(id, cx);
+            }),
+        )
         .child(lines)
+        .child(
+            canvas(
+                {
+                    let bounds = Rc::clone(&panel.lines_bounds);
+                    move |area, _, _| bounds.set(area)
+                },
+                move |_, (), window, _| {
+                    let hit = hit.clone();
+                    let entity = drag_entity.clone();
+                    let held = Rc::clone(&dragging);
+                    window.on_mouse_event(
+                        move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                            if phase != gpui::DispatchPhase::Bubble
+                                || !held.get()
+                                || event.pressed_button != Some(MouseButton::Left)
+                            {
+                                return;
+                            }
+                            let bounds = hit.bounds.get();
+                            let top = hit.list.logical_scroll_top().item_ix;
+                            if event.position.y < bounds.top() {
+                                hit.list.scroll_to(ListOffset {
+                                    item_ix: top.saturating_sub(1),
+                                    offset_in_item: px(0.0),
+                                });
+                            } else if event.position.y > bounds.bottom() {
+                                hit.list.scroll_by(hit.style.height);
+                            }
+                            let side = entity
+                                .upgrade()
+                                .and_then(|model| model.read(cx).tab(id)?.diff.selection)
+                                .map(|selection| selection.old);
+                            let position = gpui::point(
+                                event.position.x,
+                                event
+                                    .position
+                                    .y
+                                    .clamp(bounds.top(), bounds.bottom() - px(1.0)),
+                            );
+                            if let Some((_, row, column)) = hit.at(position, side, window) {
+                                let _ = entity.update(cx, |model, cx| {
+                                    model.drag_diff_selection(id, row, column, cx);
+                                });
+                            }
+                        },
+                    );
+                    let held = Rc::clone(&dragging);
+                    window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| held.set(false));
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
         .when(!inline, |container| {
             container.child(div().absolute().inset_0().child(super::splits::split(
                 SplitOwner::DiffSides(id),
@@ -1446,6 +1552,81 @@ fn compared(
         .child(container)
         .child(ruler_strip)
         .into_any_element()
+}
+
+#[derive(Clone)]
+struct Hit {
+    view: FileView,
+    lines: Rc<[Line]>,
+    list: gpui::ListState,
+    bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
+    width: Rc<std::cell::Cell<f32>>,
+    style: Style,
+    inline: bool,
+    ratio: f32,
+    scroll_x: Pixels,
+}
+
+impl Hit {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "A pointer position turned into a column of a line"
+    )]
+    fn at(
+        &self,
+        position: gpui::Point<Pixels>,
+        side: Option<bool>,
+        window: &Window,
+    ) -> Option<(bool, u32, u32)> {
+        let bounds = self.bounds.get();
+        let top = self.list.logical_scroll_top().item_ix;
+        let mut found = None;
+        for index in top..self.lines.len() {
+            let Some(item) = self.list.bounds_for_item(index) else {
+                break;
+            };
+            found = Some((index, item));
+            if position.y < item.bottom() {
+                break;
+            }
+        }
+        let (index, item) = found?;
+        let Line::Row(row_index, row) = self.lines[index] else {
+            return None;
+        };
+        let style = &self.style;
+        let char_width = style.char_width(window);
+        let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
+        let old = side.unwrap_or(!self.inline && position.x < bounds.left() + left);
+        let (origin, extent) = if self.inline {
+            (bounds.left(), bounds.size.width)
+        } else if old {
+            (bounds.left(), left)
+        } else {
+            (
+                bounds.left() + left + px(1.0),
+                bounds.size.width - left - px(1.0),
+            )
+        };
+        let numbers = style.number_width(char_width) * if self.inline { 2.0 } else { 1.0 };
+        let code = origin + numbers + style.gutter(char_width);
+        let along = if style.wrap {
+            let per_line = (f32::from(extent - numbers - style.gutter(char_width))
+                / f32::from(char_width))
+            .floor()
+            .max(1.0);
+            let visual = (f32::from(position.y - item.top()) / f32::from(style.height))
+                .floor()
+                .max(0.0);
+            visual * per_line + f32::from(position.x - code) / f32::from(char_width)
+        } else {
+            f32::from(position.x - code + self.scroll_x) / f32::from(char_width)
+        };
+        let length = selection::line_length(&self.view.comparison, row, old, self.inline);
+        let column = (along.round().max(0.0) as u32).min(length);
+        Some((old, row_index, column))
+    }
 }
 
 #[allow(
@@ -1597,7 +1778,7 @@ fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str,
 fn half(
     view: &FileView,
     index: usize,
-    row: Row,
+    (row_index, row): (u32, Row),
     side: Option<Side>,
     char_width: Pixels,
     scroll_x: Pixels,
@@ -1649,10 +1830,16 @@ fn half(
         let spans = view.spans.as_ref().map(|spans| &spans[source as usize]);
         let index = line as usize;
         let marks: &[Range<usize>] = if kind.is_some() { &marks[index] } else { &[] };
+        let selected = style
+            .selection
+            .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
+            .and_then(|selection| selection::columns(&selection, row_index))
+            .map(|columns| selection::bytes(&lines[index], columns));
         styled_line(
             &lines[index],
             marks,
             spans.and_then(|spans| spans.get(index)),
+            selected,
             strong,
             theme,
             style.wrap,
@@ -1722,10 +1909,15 @@ fn role_color(role: Role, theme: &Theme) -> Hsla {
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Each layer of one line's highlighting"
+)]
 fn styled_line(
     text: &str,
     marks: &[Range<usize>],
     spans: Option<&Spans>,
+    selected: Option<Range<usize>>,
     strong: Hsla,
     theme: &Theme,
     wrap: bool,
@@ -1752,7 +1944,17 @@ fn styled_line(
             },
         )
     });
-    let highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
+    let selected = selected.map(|range| {
+        (
+            shift(&range),
+            HighlightStyle {
+                background_color: Some(theme.accent.opacity(0.35)),
+                ..HighlightStyle::default()
+            },
+        )
+    });
+    let highlights: Vec<_> =
+        gpui::combine_highlights(gpui::combine_highlights(colors, backgrounds), selected).collect();
     div()
         .when(!wrap, Styled::flex_none)
         .text_color(theme.fg)
@@ -1779,6 +1981,7 @@ mod tests {
             widest: 10,
             flash: None,
             wrap: false,
+            selection: None,
         };
         let view = FileView {
             request: GitFileVersionsRequest {
@@ -1794,7 +1997,7 @@ mod tests {
         };
         for (index, row) in view.comparison.side_by_side.iter().enumerate() {
             for side in [Some(Side::Old), Some(Side::New), None] {
-                let mut cell = half(&view, index, *row, side, px(8.0), px(0.0), &style);
+                let mut cell = half(&view, index, (0, *row), side, px(8.0), px(0.0), &style);
                 let text = cell.style().text.clone().unwrap_or_default();
                 assert_eq!(text.font_family, Some("Terminal Mono".into()));
                 assert_eq!(text.font_size, Some(px(13.0).into()));

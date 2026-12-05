@@ -1,6 +1,6 @@
 use super::{AppModel, Work};
 use gpui::{AppContext as _, Context, ListAlignment, ListState, Pixels, px};
-use muxy_app_core::{DiffSettings, Tab, TabId};
+use muxy_app_core::{DiffSelection, DiffSettings, Tab, TabId};
 use muxy_protocol::{
     ErrorCode, GitAction, GitBranchChanges, GitChangedFile, GitFileVersionsRequest, GitReply,
     GitRequest, ProjectId, ServerPath,
@@ -15,6 +15,7 @@ pub(crate) use highlight::{Role, Spans};
 pub(crate) mod compare;
 mod files;
 mod highlight;
+pub(crate) mod selection;
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +37,9 @@ pub(crate) struct DiffPanel {
     pub(crate) focus: Option<gpui::FocusHandle>,
     pub(crate) files_scroll: gpui::UniformListScrollHandle,
     pub(crate) height: Rc<std::cell::Cell<f32>>,
+    pub(crate) code_focus: Option<gpui::FocusHandle>,
+    pub(crate) lines_bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
+    pub(crate) dragging: Rc<std::cell::Cell<bool>>,
     pub(crate) revealed: std::cell::RefCell<Option<String>>,
 }
 
@@ -78,6 +82,9 @@ impl Default for DiffPanel {
             focus: None,
             files_scroll: gpui::UniformListScrollHandle::new(),
             height: Rc::default(),
+            code_focus: None,
+            lines_bounds: Rc::default(),
+            dragging: Rc::default(),
             revealed: std::cell::RefCell::default(),
         }
     }
@@ -205,7 +212,11 @@ impl AppModel {
             return;
         };
         let expanded = settings.expanded;
+        let layout = (settings.inline, settings.whitespace, settings.file.clone());
         edit(&mut settings);
+        if layout != (settings.inline, settings.whitespace, settings.file.clone()) {
+            settings.selection = None;
+        }
         if expanded != settings.expanded
             && let Some(panel) = self.diff_panels.get_mut(&tab)
         {
@@ -237,6 +248,130 @@ impl AppModel {
             },
             cx,
         );
+    }
+
+    fn shown_diff(&self, tab: TabId) -> Option<(Rc<Comparison>, bool)> {
+        let panel = self.diff_panels.get(&tab)?;
+        let FileContent::Ready(view) = &panel.file else {
+            return None;
+        };
+        let inline = panel.shown.borrow().as_ref()?.inline;
+        Some((Rc::clone(&view.comparison), inline))
+    }
+
+    pub(crate) fn select_diff(
+        &mut self,
+        tab: TabId,
+        (old, row, column): (bool, u32, u32),
+        clicks: usize,
+        extend: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((comparison, inline)) = self.shown_diff(tab) else {
+            return;
+        };
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let Some(line) = rows.get(row as usize).copied() else {
+            return;
+        };
+        let current = self
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .filter(|selection| selection.inline == inline && selection.old == old);
+        let at = [row, column];
+        let selection = match (clicks, current) {
+            (1, Some(current)) if extend => DiffSelection {
+                head: at,
+                ..current
+            },
+            (2, _) => {
+                let text = selection::text(&comparison, line, old, inline).unwrap_or_default();
+                let word = selection::word(text, column as usize);
+                DiffSelection {
+                    old,
+                    inline,
+                    anchor: [row, word.start],
+                    head: [row, word.end],
+                }
+            }
+            (3.., _) => DiffSelection {
+                old,
+                inline,
+                anchor: [row, 0],
+                head: [row + 1, 0],
+            },
+            _ => DiffSelection {
+                old,
+                inline,
+                anchor: at,
+                head: at,
+            },
+        };
+        self.edit_diff_settings(tab, |settings| settings.selection = Some(selection), cx);
+    }
+
+    pub(crate) fn drag_diff_selection(
+        &mut self,
+        tab: TabId,
+        row: u32,
+        column: u32,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut selection) = self.tab(tab).and_then(|tab| tab.diff.selection) else {
+            return;
+        };
+        if selection.head != [row, column] {
+            selection.head = [row, column];
+            self.edit_diff_settings(tab, |settings| settings.selection = Some(selection), cx);
+        }
+    }
+
+    pub(crate) fn select_all_diff(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some((comparison, inline)) = self.shown_diff(tab) else {
+            return;
+        };
+        let old = self
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .is_some_and(|selection| selection.old);
+        let rows = if inline {
+            comparison.inline.len()
+        } else {
+            comparison.side_by_side.len()
+        };
+        let last = u32::try_from(rows.saturating_sub(1)).unwrap_or(u32::MAX);
+        let selection = DiffSelection {
+            old,
+            inline,
+            anchor: [0, 0],
+            head: [last, u32::MAX],
+        };
+        self.edit_diff_settings(tab, |settings| settings.selection = Some(selection), cx);
+    }
+
+    pub(crate) fn diff_selection_text(&self, tab: TabId) -> Option<String> {
+        let (comparison, inline) = self.shown_diff(tab)?;
+        let selection =
+            self.tab(tab)?.diff.selection.filter(|selection| {
+                selection.inline == inline && selection.anchor != selection.head
+            })?;
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let hidden = &self.diff_panels.get(&tab)?.hidden;
+        Some(selection::copied(
+            &comparison,
+            rows,
+            hidden,
+            &selection,
+            inline,
+        ))
     }
 
     pub(crate) fn step_diff_file(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
@@ -457,6 +592,7 @@ impl AppModel {
             let panel = self.diff_panels.entry(tab).or_default();
             if panel.focus.is_none() {
                 panel.focus = Some(cx.focus_handle());
+                panel.code_focus = Some(cx.focus_handle());
             }
             let source = (project, panel.pinned.clone().unwrap_or(directory));
             if panel.source.as_ref() != Some(&source) {

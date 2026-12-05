@@ -91,6 +91,18 @@ pub struct DiffSettings {
     pub files_closed: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files_ratio: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<DiffSelection>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffSelection {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub old: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inline: bool,
+    pub anchor: [u32; 2],
+    pub head: [u32; 2],
 }
 
 impl DiffSettings {
