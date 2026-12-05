@@ -245,3 +245,50 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(click("diff-panel-previous-change"), Some(2));
     assert_eq!(click("diff-panel-next-change"), Some(0));
 }
+
+#[gpui::test]
+fn clicking_and_dragging_the_ruler_scrolls_through_the_whole_file(cx: &mut TestAppContext) {
+    let old = (0..2000)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 5\n", "line five\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let ruler = shown(cx, "diff-panel-ruler").expect("ruler");
+    let at = |share: f32| point(ruler.center().x, ruler.top() + ruler.size.height * share);
+    let centre = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let shown = panel.shown.borrow();
+            let lines = &shown.as_ref().expect("shown").lines;
+            let top = panel.list.logical_scroll_top().item_ix;
+            let bottom = panel.list.viewport_bounds().bottom();
+            let last = (top..lines.len())
+                .take_while(|index| {
+                    panel
+                        .list
+                        .bounds_for_item(*index)
+                        .is_some_and(|bounds| bounds.top() < bottom)
+                })
+                .last()
+                .unwrap_or(top);
+            compare::file_line(lines, usize::midpoint(top, last))
+        })
+    };
+
+    cx.simulate_click(at(0.5), Modifiers::none());
+    settle(cx);
+    let clicked = centre(cx);
+    cx.simulate_mouse_down(at(0.5), gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(0.8), gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at(0.8), gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+    let dragged = centre(cx);
+
+    assert!((950..1050).contains(&clicked), "{clicked}");
+    assert!((1550..1650).contains(&dragged), "{dragged}");
+}
