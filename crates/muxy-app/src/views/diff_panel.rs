@@ -1786,6 +1786,7 @@ struct Style {
     selection: Option<DiffSelection>,
     found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
     moves: bool,
+    indent: usize,
 }
 
 impl Style {
@@ -2035,6 +2036,11 @@ fn compared(
             .diff_matches(tab.id)
             .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
         moves: !tab.diff.hide_moves,
+        indent: indent_unit(if comparison.new.is_empty() {
+            &comparison.old
+        } else {
+            &comparison.new
+        }),
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -2983,8 +2989,8 @@ fn half(
             spans.and_then(|spans| spans.get(index)),
             overlays,
             strong,
-            theme,
-            style.wrap,
+            style,
+            char_width,
         )
     });
     let base = div()
@@ -3074,15 +3080,35 @@ fn role_color(role: Role, theme: &Theme) -> Hsla {
     clippy::too_many_arguments,
     reason = "Each layer of one line's highlighting"
 )]
+fn indent_unit(lines: &[String]) -> usize {
+    lines
+        .iter()
+        .map(|line| line.len() - line.trim_start_matches(' ').len())
+        .filter(|spaces| *spaces > 0)
+        .min()
+        .map_or(4, |spaces| spaces.clamp(2, 8))
+}
+
 fn styled_line(
     text: &str,
     marks: &[Range<usize>],
     spans: Option<&Spans>,
     overlays: Vec<(Range<usize>, HighlightStyle)>,
     strong: Hsla,
-    theme: &Theme,
-    wrap: bool,
+    style: &Style,
+    char_width: Pixels,
 ) -> AnyElement {
+    let theme = &style.theme;
+    let leading: usize = text
+        .chars()
+        .take_while(|c| c.is_whitespace())
+        .map(|c| if c == '\t' { 4 } else { 1 })
+        .sum();
+    let levels = if text.trim().is_empty() {
+        0
+    } else {
+        leading / style.indent
+    };
     let shift = |range: &Range<usize>| {
         let tabs = |offset: usize| text[..offset.min(text.len())].matches('\t').count() * 3;
         range.start + tabs(range.start)..range.end + tabs(range.end)
@@ -3127,8 +3153,18 @@ fn styled_line(
         })
         .collect();
     div()
-        .when(!wrap, Styled::flex_none)
+        .relative()
+        .when(!style.wrap, Styled::flex_none)
         .text_color(theme.fg)
+        .children((0..levels).map(|level| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(char_width * u16::try_from(level * style.indent).map_or(f32::MAX, f32::from))
+                .w(px(1.0))
+                .bg(theme.fg.opacity(0.14))
+        }))
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
         .into_any_element()
 }
@@ -3156,6 +3192,7 @@ mod tests {
             selection: None,
             found: None,
             moves: true,
+            indent: 4,
         };
         let view = FileView {
             request: GitFileVersionsRequest {
