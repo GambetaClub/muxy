@@ -5,8 +5,8 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
     ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
-    SharedString, StatefulInteractiveElement, Styled, StyledImage, StyledText, Window, canvas, div,
-    font, list, pattern_slash, px, svg,
+    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, font, list,
+    pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
 use muxy_protocol::{GitBranchChanges, GitChangeStatus, GitChangedFile};
@@ -848,6 +848,13 @@ fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElem
         }
         _ => None,
     };
+    let badge = if file.new_path.is_none() {
+        Some(tr!("Deleted"))
+    } else if renamed.is_some() && file.added == 0 && file.removed == 0 && !file.binary {
+        Some(tr!("Renamed without changes"))
+    } else {
+        None
+    };
     div()
         .flex()
         .min_w_0()
@@ -893,6 +900,17 @@ fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElem
                     .child(format!("← {old}")),
             )
         })
+        .children(badge.map(|text| {
+            div()
+                .flex_none()
+                .px(m.spacing2())
+                .rounded(m.radius_sm())
+                .border_1()
+                .border_color(status_color(file.status, theme).opacity(0.6))
+                .text_size(m.font_caption())
+                .text_color(status_color(file.status, theme))
+                .child(text)
+        }))
         .into_any_element()
 }
 
@@ -910,7 +928,8 @@ fn file_body(
     let id = tab.id;
     let measured = panel.width.get();
     let narrow = measured > 0.0 && measured < INLINE_BELOW;
-    let inline = tab.diff.inline || narrow;
+    let one_sided = file.old_path.is_none() || file.new_path.is_none();
+    let inline = tab.diff.inline || narrow || one_sided;
     let shown = match &panel.file {
         FileContent::Ready(view)
             if view.request.new_path == file.new_path && view.request.old_path == file.old_path =>
@@ -920,6 +939,8 @@ fn file_body(
         _ => None,
     };
     let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
+    let image = file.binary
+        && matches!(&panel.file, FileContent::Binary(view) if view.old.iter().chain(&view.new).any(|side| side.image.is_some()));
     let compact = measured > 0.0 && measured < MORE_BELOW;
     let toolbar = bar(model)
         .child(file_title(file, compact, model))
@@ -1043,9 +1064,11 @@ fn file_body(
                     false,
                 ),
             ];
+            let toggles = &toggles[..toggles.len() - usize::from(one_sided)];
             if compact {
                 let items = toggles
-                    .into_iter()
+                    .iter()
+                    .cloned()
                     .map(|(toggle, _, _, label, active)| {
                         Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active)
                     })
@@ -1055,7 +1078,8 @@ fn file_body(
                     .child(more_button(items, model, cx));
             }
             let mut buttons = toggles
-                .into_iter()
+                .iter()
+                .cloned()
                 .map(|(toggle, name, icon, label, active)| {
                     tool_button(
                         name,
@@ -1068,17 +1092,28 @@ fn file_body(
                     )
                 })
                 .collect::<Vec<_>>();
-            let layout = buttons.pop();
+            let layout = if one_sided { None } else { buttons.pop() };
             toolbar
                 .child(separator(model))
                 .children(buttons)
                 .child(separator(model))
                 .children(layout)
         })
+        .when(image, |toolbar| {
+            toolbar.child(separator(model)).child(tool_button(
+                "diff-panel-image-size",
+                Icon::Maximize,
+                tr!("Actual Size"),
+                tab.diff.image_actual,
+                model,
+                move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::ImageSize, cx),
+                cx,
+            ))
+        })
         .child(separator(model))
         .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
-        binary_body(id, panel, file, model, cx)
+        binary_body(tab, panel, file, model, cx)
     } else if measured == 0.0 {
         div().flex_1().into_any_element()
     } else {
@@ -1204,12 +1239,13 @@ fn byte_size(bytes: u64) -> String {
     reason = "The image and the plain binary layouts of one file"
 )]
 fn binary_body(
-    id: TabId,
+    tab: &Tab,
     panel: &DiffPanel,
     file: &GitChangedFile,
     model: &AppModel,
     cx: &mut Context<AppModel>,
 ) -> AnyElement {
+    let id = tab.id;
     let m = model.metrics;
     let theme = &model.theme;
     let view = match &panel.file {
@@ -1237,76 +1273,38 @@ fn binary_body(
         .chain(&view.new)
         .any(|side| side.image.is_some())
     {
-        let pane = |label: SharedString, side: &crate::model::diff_panel::Version| {
-            let caption = match (&side.image, side.size) {
-                (Some((_, (width, height))), Some(size)) => {
-                    format!("{width} × {height} · {}", byte_size(size))
-                }
-                (None, Some(size)) => byte_size(size),
-                _ => String::new(),
-            };
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .gap(m.spacing3())
-                .child(
-                    div()
-                        .text_size(m.font_caption())
-                        .text_color(theme.fg_muted)
-                        .child(label),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_1()
-                        .min_h_0()
-                        .items_center()
-                        .justify_center()
-                        .p(m.spacing5())
-                        .rounded(m.radius_sm())
-                        .border_1()
-                        .border_color(theme.border)
-                        .bg(pattern_slash(theme.fg.opacity(0.06), 6.0, 6.0))
-                        .child(match &side.image {
-                            Some((image, _)) => gpui::img(image.clone())
-                                .max_w_full()
-                                .max_h_full()
-                                .object_fit(gpui::ObjectFit::Contain)
-                                .into_any_element(),
-                            None => div()
-                                .text_color(theme.fg_muted)
-                                .child(tr!("Larger than 4 MiB, not shown"))
-                                .into_any_element(),
-                        }),
-                )
-                .child(
-                    div()
-                        .font_family(muxy_ui::font::monospace())
-                        .text_size(m.font_caption())
-                        .text_color(theme.fg_muted)
-                        .child(caption),
-                )
-        };
         return div()
             .flex()
             .flex_1()
             .min_h_0()
             .gap(m.spacing5())
             .p(m.spacing5())
-            .children(
-                sides
-                    .into_iter()
-                    .filter_map(|(label, side)| Some(pane(label, side.as_ref()?))),
-            )
+            .children(sides.into_iter().zip([None, view.old.as_ref()]).filter_map(
+                |((label, side), before)| {
+                    Some(image_pane(
+                        &label,
+                        side.as_ref()?,
+                        before,
+                        tab,
+                        panel,
+                        model,
+                    ))
+                },
+            ))
             .into_any_element();
     }
-    let summary = match (
-        view.old.as_ref().and_then(|side| side.size),
-        view.new.as_ref().and_then(|side| side.size),
-    ) {
-        (Some(old), Some(new)) => Some(format!("{} → {}", byte_size(old), byte_size(new))),
+    let old = view.old.as_ref().and_then(|side| side.size);
+    let new = view.new.as_ref().and_then(|side| side.size);
+    let summary = match (old, new) {
+        (Some(old), Some(new)) if old == new => {
+            Some(tr!("Content changed, still %@", byte_size(new)).to_string())
+        }
+        (Some(old), Some(new)) => Some(format!(
+            "{} → {} ({})",
+            byte_size(old),
+            byte_size(new),
+            size_delta(old, new)
+        )),
         (None, Some(new)) => Some(tr!("Added, %@", byte_size(new)).to_string()),
         (Some(old), None) => Some(tr!("Deleted, %@", byte_size(old)).to_string()),
         (None, None) => None,
@@ -1317,7 +1315,13 @@ fn binary_body(
         .flex_1()
         .items_center()
         .justify_center()
-        .gap(m.spacing2())
+        .gap(m.spacing3())
+        .child(
+            svg()
+                .path(Icon::File.path())
+                .size(m.icon_xl())
+                .text_color(theme.fg_muted),
+        )
         .child(
             div()
                 .text_size(m.font_body())
@@ -1331,7 +1335,183 @@ fn binary_body(
                 .text_color(theme.fg_muted)
                 .child(summary)
         }))
+        .when(
+            file.new_path.is_some() && model.diff_file_location(id).is_some(),
+            |body| {
+                let entity = cx.entity().downgrade();
+                body.child(muxy_ui::controls::button(
+                    muxy_ui::controls::Style {
+                        theme,
+                        metrics: &model.metrics,
+                    },
+                    "diff-panel-binary-open",
+                    muxy_ui::controls::Button::secondary(&tr!("Open File")),
+                    move |_, _, cx| {
+                        let _ = entity.update(cx, |model, cx| model.open_diff_file(id, None, cx));
+                    },
+                ))
+            },
+        )
         .into_any_element()
+}
+
+fn size_delta(old: u64, new: u64) -> String {
+    if new >= old {
+        format!("+{}", byte_size(new - old))
+    } else {
+        format!("−{}", byte_size(old - new))
+    }
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Image sides are far below f32's exact integer range"
+)]
+fn image_pane(
+    label: &SharedString,
+    version: &crate::model::diff_panel::Version,
+    before: Option<&crate::model::diff_panel::Version>,
+    tab: &Tab,
+    panel: &DiffPanel,
+    model: &AppModel,
+) -> gpui::Div {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let mut caption = match (&version.image, version.size) {
+        (Some((_, (width, height))), Some(size)) => {
+            format!("{width} × {height} · {}", byte_size(size))
+        }
+        (None, Some(size)) => byte_size(size),
+        _ => String::new(),
+    };
+    if let Some(before) = before {
+        let mut changes = Vec::new();
+        if let (Some((_, (old_width, old_height))), Some((_, (width, height)))) =
+            (&before.image, &version.image)
+            && (old_width, old_height) != (width, height)
+        {
+            changes.push(format!(
+                "{:+} × {:+}",
+                i64::from(*width) - i64::from(*old_width),
+                i64::from(*height) - i64::from(*old_height)
+            ));
+        }
+        if let (Some(old), Some(new)) = (before.size, version.size)
+            && old != new
+        {
+            changes.push(size_delta(old, new));
+        }
+        if !changes.is_empty() {
+            caption = format!("{caption} ({})", changes.join(", "));
+        }
+    }
+    let area = panel.image_area.get();
+    let actual = tab.diff.image_actual;
+    let inset = m.spacing5() * 2.0;
+    let room = gpui::size(
+        (area.width - inset).max(px(1.0)),
+        (area.height - inset).max(px(1.0)),
+    );
+    let picture = version.image.as_ref().map(|(image, (width, height))| {
+        let (width, height) = (*width as f32, *height as f32);
+        let scale = if actual {
+            1.0
+        } else {
+            (f32::from(room.width) / width)
+                .min(f32::from(room.height) / height)
+                .min(8.0)
+        };
+        let size = gpui::size(px(width * scale), px(height * scale));
+        let fits = size.width <= room.width && size.height <= room.height;
+        (image.clone(), size, fits)
+    });
+    let fits = picture.as_ref().is_none_or(|(_, _, fits)| *fits);
+    let measured = Rc::clone(&panel.image_area);
+    let (light, dark) = (theme.bg, theme.fg.opacity(0.1));
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .gap(m.spacing3())
+        .child(
+            div()
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(label.clone()),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("diff-image-{label}")))
+                .relative()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .when(fits, |frame| frame.items_center().justify_center())
+                .p(m.spacing5())
+                .rounded(m.radius_sm())
+                .border_1()
+                .border_color(theme.border)
+                .overflow_scroll()
+                .child(checkerboard(measured, light, dark))
+                .child(match picture {
+                    Some((image, size, _)) => div()
+                        .flex_none()
+                        .border_1()
+                        .border_color(theme.fg.opacity(0.45))
+                        .child(gpui::img(image).w(size.width).h(size.height))
+                        .into_any_element(),
+                    None => div()
+                        .text_color(theme.fg_muted)
+                        .child(tr!("Larger than 4 MiB, not shown"))
+                        .into_any_element(),
+                }),
+        )
+        .child(
+            div()
+                .font_family(muxy_ui::font::monospace())
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(caption),
+        )
+}
+
+fn checkerboard(
+    measured: Rc<std::cell::Cell<gpui::Size<Pixels>>>,
+    light: Hsla,
+    dark: Hsla,
+) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            if measured.get() != bounds.size {
+                measured.set(bounds.size);
+                window.refresh();
+            }
+        },
+        move |bounds, (), window, _| {
+            let cell = px(8.0);
+            window.paint_quad(gpui::fill(bounds, light));
+            let mut y = bounds.top();
+            let mut odd = false;
+            while y < bounds.bottom() {
+                let mut x = bounds.left() + if odd { cell } else { px(0.0) };
+                while x < bounds.right() {
+                    window.paint_quad(gpui::fill(
+                        gpui::Bounds::new(
+                            gpui::point(x, y),
+                            gpui::size(cell.min(bounds.right() - x), cell.min(bounds.bottom() - y)),
+                        ),
+                        dark,
+                    ));
+                    x += cell * 2.0;
+                }
+                y += cell;
+                odd = !odd;
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 fn stopped_early(id: TabId, model: &AppModel, cx: &mut Context<AppModel>) -> gpui::Div {

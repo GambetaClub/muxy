@@ -29,7 +29,7 @@ import json, sys
 path, project, settings = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 with open(path) as file:
     data = json.load(file)
-target = next(p for p in data["projects"] if p["name"] == project)
+target = next(p for p in data["projects"] if p["name"] == project and p["tabs"])
 data["window"]["current_project"] = target["id"]
 data["window"]["bounds"] = {"x": 80.0, "y": 60.0, "width": settings.pop("width", 1500.0), "height": 900.0}
 tab = target["tabs"][0]
@@ -66,8 +66,9 @@ rm -rf "$out" && mkdir -p "$out"
 theme "Dark Modern"
 launch
 for project in feature clean plain many orphan locked; do
-  "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
-  session=$("$bin/muxy" session create "$project") || die "session create $project failed"
+  id=$("$bin/muxy" project add "$fixture/r/$project" --name "$project" | awk 'NR == 1 {print $1}')
+  [ -n "$id" ] || die "project add $project failed"
+  session=$("$bin/muxy" session create "$id") || die "session create $project failed"
   "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
 done
 for _ in $(seq 40); do
@@ -99,6 +100,8 @@ shoot untracked feature '{"file":"notes/todo.txt"}'
 shoot binary-sizes feature '{"file":"assets/data.bin"}'
 shoot image-changed feature '{"file":"assets/logo.png"}'
 shoot image-added feature '{"file":"assets/icon.png"}'
+shoot image-actual-size feature '{"file":"assets/logo.png","image_actual":true}'
+shoot renamed-unchanged feature '{"file":"docs/handbook.md"}'
 shoot long-lines feature '{"file":"web/long.js"}'
 shoot wrap-long-lines feature '{"file":"web/long.js","wrap":true}'
 shoot json feature '{"file":"config.json"}'

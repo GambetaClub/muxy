@@ -147,6 +147,7 @@
 "Active pane" = "Active pane";
 "Active sidebar" = "Active sidebar";
 "Active system-wide" = "Active system-wide";
+"Actual Size" = "Actual Size";
 "Add %@?" = "Add %@?";
 "Add Binding" = "Add Binding";
 "Add Command" = "Add Command";
@@ -576,6 +577,7 @@
 "Connection" = "Connection";
 "Connection lost. Its terminals keep running." = "Connection lost. Its terminals keep running.";
 "Connection succeeded · Gambeterm %@" = "Connection succeeded · Gambeterm %@";
+"Content changed, still %@" = "Content changed, still %@";
 "Continue" = "Continue";
 "Continue with Agent…" = "Continue with Agent…";
 "Controls the scale of the app interface." = "Controls the scale of the app interface.";
@@ -724,6 +726,7 @@
 "Delete Workspace…" = "Delete Workspace…";
 "Delete “%@”? Its projects will not be removed." = "Delete “%@”? Its projects will not be removed.";
 "Delete “%@”? Its servers will not be removed." = "Delete “%@”? Its servers will not be removed.";
+"Deleted" = "Deleted";
 "Deleted, %@" = "Deleted, %@";
 "Deny & Remember" = "Deny & Remember";
 "Desktop" = "Desktop";
@@ -1573,6 +1576,7 @@
 "Rename Workspace" = "Rename Workspace";
 "Rename Workspace…" = "Rename Workspace…";
 "Rename Worktree…" = "Rename Worktree…";
+"Renamed without changes" = "Renamed without changes";
 "Rename…" = "Rename…";
 "Replace" = "Replace";
 "Replaces the 16 ANSI colors. Leave a color empty to use the theme." = "Replaces the 16 ANSI colors. Leave a color empty to use the theme.";

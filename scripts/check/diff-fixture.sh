@@ -125,6 +125,7 @@ if stage == "base":
     put("README.md", "# Fixture\n\nA repository for the diff panel check.\n\n- one\n- two\n")
     put("gen/schema.ts", gen_old)
     put("gen/routes.ts", routes_old)
+    put("docs/guide.md", "# Guide\n\nRead the README first.\n")
     for n in range(200):
         put(f"many/part{n // 20:02}/module_{n:03}.rs", f"pub fn value_{n}() -> u32 {{\n    {n}\n}}\n")
 else:
@@ -156,6 +157,7 @@ write many "$dir/many"
 git -C "$dir/many" commit -qam "many"
 write feature "$dir/feature"
 git -C "$dir/feature" rm -q src/old_module.rs src/utils/helpers.rs
+git -C "$dir/feature" mv docs/guide.md docs/handbook.md
 git -C "$dir/feature" add -A
 git -C "$dir/feature" commit -qm "feature"
 mkdir -p "$dir/feature/notes" "$dir/plain"
