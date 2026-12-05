@@ -34,7 +34,7 @@ func parseOptions() -> Options {
 
 func listWindows() {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    for w in list where (w[kCGWindowLayer as String] as? Int) == 0 && ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0 {
+    for w in list where (w[kCGWindowLayer as String] as? Int) == 0 && ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0 && !isCaptureIndicator(w) {
         print("\(w[kCGWindowNumber as String]!)\t\(w[kCGWindowOwnerPID as String]!)\t\(w[kCGWindowOwnerName as String] ?? "")\t\(w[kCGWindowName as String] ?? "")")
     }
 }
@@ -44,9 +44,18 @@ func die(_ s: String) -> Never {
     exit(1)
 }
 
+func isCaptureIndicator(_ w: [String: Any]) -> Bool {
+    let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
+    return (b["Width"] ?? 999) < 100 && (b["Height"] ?? 999) < 40
+}
+
 func frontWindow() -> (id: CGWindowID, pid: pid_t)? {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    for w in list where (w[kCGWindowLayer as String] as? Int) == 0 && ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0 {
+    var app: CFTypeRef?
+    var focused: pid_t = 0
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedApplicationAttribute as CFString, &app) == .success else { return nil }
+    AXUIElementGetPid(app as! AXUIElement, &focused)
+    for w in list where (w[kCGWindowOwnerPID as String] as? pid_t) == focused && (w[kCGWindowLayer as String] as? Int) == 0 && ((w[kCGWindowAlpha as String] as? Double) ?? 1) > 0 && !isCaptureIndicator(w) {
         return (w[kCGWindowNumber as String] as! CGWindowID, w[kCGWindowOwnerPID as String] as! pid_t)
     }
     return nil
