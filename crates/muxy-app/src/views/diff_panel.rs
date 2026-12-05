@@ -18,11 +18,11 @@ use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
 use crate::model::diff_panel::{
-    CONTEXT_ABOVE, DiffToggle, change_start, compare, lines as compare_lines, selection,
-};
-use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
     display_path, selected,
+};
+use crate::model::diff_panel::{
+    DiffToggle, change_start, compare, lines as compare_lines, selection,
 };
 use muxy_app_core::DiffSelection;
 
@@ -1407,7 +1407,7 @@ fn sync_list(
                 change
                     .filter(|_| shown.is_none())
                     .and_then(|change| change_start(lines, change))
-                    .map(|start| start.saturating_sub(CONTEXT_ABOVE))
+                    .map(|start| start.saturating_sub(compare::CONTEXT))
             })
             .unwrap_or(0);
         panel.list.reset(lines.len());

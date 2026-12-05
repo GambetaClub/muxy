@@ -1,7 +1,7 @@
 use imara_diff::{Algorithm, Diff, InternedInput};
 use std::ops::Range;
 
-const CONTEXT: u32 = 3;
+pub(crate) const CONTEXT: usize = 3;
 const REVEAL: u32 = 20;
 const MIN_HIDDEN: u32 = 3;
 const SIMILAR: usize = 300;
@@ -557,7 +557,7 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
             .iter()
             .position(|row| row.change.is_some())
             .map_or(total, |length| start + length);
-        let context = CONTEXT as usize;
+        let context = CONTEXT;
         let from = if start == 0 { 0 } else { start + context };
         let to = if end == total {
             total

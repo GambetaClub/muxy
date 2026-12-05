@@ -49,8 +49,6 @@ pub(crate) struct DiffPanel {
 
 type FoundKey = (*const Comparison, bool, String, bool);
 
-pub(crate) const CONTEXT_ABOVE: usize = 5;
-
 pub(crate) struct Shown {
     pub(crate) inline: bool,
     pub(crate) comparison: std::rc::Weak<Comparison>,
@@ -760,7 +758,7 @@ impl AppModel {
             };
             if let Some(start) = change_start(&shown.lines, next) {
                 panel.list.scroll_to(gpui::ListOffset {
-                    item_ix: start.saturating_sub(CONTEXT_ABOVE),
+                    item_ix: start.saturating_sub(compare::CONTEXT),
                     offset_in_item: px(0.0),
                 });
             }
