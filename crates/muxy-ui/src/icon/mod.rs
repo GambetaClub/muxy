@@ -14,6 +14,14 @@ use gpui::SharedString;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
     AppWindow,
+    ArrowRightLeft,
+    CaseSensitive,
+    CornerDownRight,
+    FoldVertical,
+    Pilcrow,
+    Regex,
+    WholeWord,
+    WrapText,
     Archive,
     ArrowUp,
     ArrowUpDown,
@@ -109,6 +117,14 @@ impl Icon {
     pub fn path(self) -> SharedString {
         let name = match self {
             Self::AppWindow => "app-window",
+            Self::ArrowRightLeft => "arrow-right-left",
+            Self::CaseSensitive => "case-sensitive",
+            Self::CornerDownRight => "corner-down-right",
+            Self::FoldVertical => "fold-vertical",
+            Self::Pilcrow => "pilcrow",
+            Self::Regex => "regex",
+            Self::WholeWord => "whole-word",
+            Self::WrapText => "wrap-text",
             Self::Archive => "archive",
             Self::ArrowUp => "arrow-up",
             Self::ArrowUpDown => "arrow-up-down",
@@ -295,7 +311,15 @@ impl Icon {
 impl Icon {
     pub fn sf_symbol(self) -> Option<&'static str> {
         Some(match self {
-            Self::FolderOpen => return None,
+            Self::FolderOpen
+            | Self::ArrowRightLeft
+            | Self::CaseSensitive
+            | Self::CornerDownRight
+            | Self::FoldVertical
+            | Self::Pilcrow
+            | Self::Regex
+            | Self::WholeWord
+            | Self::WrapText => return None,
             Self::AppWindow => "macwindow.badge.plus",
             Self::Archive => "archivebox",
             Self::ArrowUp => "arrow.up",
