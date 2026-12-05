@@ -1,8 +1,7 @@
 use gpui::{ClipboardItem, Context, Window};
 use muxy_app_core::extensions::SettingKind;
-use muxy_app_core::project_layouts::{Config, DIRECTORY, discover};
+use muxy_app_core::project_layouts::Config;
 use muxy_app_core::settings::{AppLayout, InterfaceSize};
-use muxy_protocol::ServerPath;
 use serde_json::{Map, Value, json};
 
 use super::{AppModel, Call};
@@ -431,25 +430,7 @@ impl AppModel {
         let name = (call.verb == "layouts.apply")
             .then(|| call.args["name"].as_str().unwrap_or("").to_owned());
         let task = cx.background_executor().spawn(async move {
-            let layouts = client
-                .list_directory_async(project, ServerPath::from(DIRECTORY))
-                .await
-                .map(discover)
-                .map_err(|error| error.to_string())?;
-            let Some(name) = name else {
-                return Ok((layouts, None));
-            };
-            let layout = layouts
-                .iter()
-                .find(|layout| layout.name == name)
-                .cloned()
-                .ok_or_else(|| format!("layout not found {name}"))?;
-            let file = client
-                .read_file_async(project, layout.path.clone())
-                .await
-                .map_err(|error| error.to_string())?;
-            let config = Config::parse(&file.content)?;
-            Ok((layouts, Some((layout.name, config))))
+            crate::model::project_layouts::read_layouts(&client, project, name.as_deref()).await
         });
         cx.spawn(async move |model, cx| {
             let result: Result<_, String> = task.await;

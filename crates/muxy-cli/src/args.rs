@@ -25,6 +25,7 @@ pub(crate) enum Command {
     Extension(Box<crate::extension::Invocation>),
     ExtensionDev(crate::extension::dev::Dev),
     Config(crate::config::Invocation),
+    Layout(&'static str, String),
     InstallSkills(Vec<PathBuf>),
     Status(String),
 }
@@ -144,6 +145,7 @@ fn command(arguments: &[OsString]) -> io::Result<Command> {
         }
         [command, rest @ ..] if command == "extension" => crate::extension::parse(rest),
         [command, rest @ ..] if command == "config" => crate::config::parse(rest),
+        [command, rest @ ..] if command == "layout" => crate::layout::parse(rest),
         [command, rest @ ..] if command == "status" && asks_help(rest) => {
             Ok(Command::Usage(help::STATUS))
         }

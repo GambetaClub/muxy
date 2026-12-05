@@ -31,6 +31,10 @@ flowchart LR
 - Applying asks first, then replaces all of the project's tabs in this app,
   pinned tabs included, and runs the layout's commands. Terminals that no app
   shows anymore end.
+- `muxy layout save NAME` writes the selected tab of the app's current
+  project, with its split sizes, to `.muxy/layouts/NAME.json`. It keeps pane
+  names, not commands. `muxy layout apply NAME` applies a layout without the
+  confirmation.
 - Layouts are a desktop app feature. The `muxy` terminal UI does not read them.
 
 Only apply layouts you trust: their commands run as you.

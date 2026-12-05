@@ -1,15 +1,18 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use gpui::{AnyElement, AppContext, Context, Entity, Focusable, IntoElement, Window};
-use muxy_app_core::project_layouts::{Config, Descriptor};
+use gpui::{AnyElement, AppContext, Context, Entity, Focusable, IntoElement, Task, Window};
+use muxy_app_core::project_layouts::{Config, DIRECTORY, Descriptor, discover, save};
 use muxy_app_core::{PaneId, ProjectId, ProjectStatus, ServerId, TabId};
+use muxy_client::Client;
+use muxy_protocol::ServerPath;
 use muxy_ui::icon::Icon;
 use muxy_ui::l10n::tr_key;
 use muxy_ui::picker::{
     Picker, PickerConfig, PickerEvent, PickerItem, PickerLeading, PickerRow, PickerStatus,
 };
 use muxy_ui::tr;
+use serde_json::{Map, Value, json};
 
 use super::{AppModel, ConnectionState, Quitting};
 use crate::boot::Work;
@@ -409,4 +412,139 @@ impl AppModel {
             self.dismiss_overlay(cx);
         }
     }
+
+    pub(crate) fn layout_cli_call(
+        &mut self,
+        verb: &str,
+        args: &Map<String, Value>,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<Value, String>> {
+        let name = args
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', '\0']) {
+            return Task::ready(Err("give a layout name without slashes".into()));
+        }
+        let target = self.state.current_project();
+        if target.status() != ProjectStatus::Available {
+            return Task::ready(Err("the current project is not available".into()));
+        }
+        let (project, server, directory) = (target.id, target.server_id, target.directory.clone());
+        let text = if verb == "layout.save" {
+            let selected = self.state.window().selected_tab.get(&project);
+            match target.tabs.iter().find(|tab| Some(&tab.id) == selected) {
+                Some(tab) => Some(save(tab)),
+                None => return Task::ready(Err("the current project has no tab".into())),
+            }
+        } else {
+            None
+        };
+        let (sender, receiver) = async_channel::bounded(1);
+        if !self.send(server, Work::ExtensionClient(sender), cx) {
+            return Task::ready(Err("server is disconnected".into()));
+        }
+        let task = cx.background_executor().spawn(async move {
+            let Ok(Some(client)) = receiver.recv().await else {
+                return Err("server is disconnected".to_owned());
+            };
+            if let Some(text) = text {
+                return save_layout(&client, project, &name, text)
+                    .await
+                    .map(CliLayout::Saved);
+            }
+            let (_, chosen) = read_layouts(&client, project, Some(&name)).await?;
+            chosen
+                .map(|(_, config)| CliLayout::Loaded(config))
+                .ok_or_else(|| format!("layout not found {name}"))
+        });
+        cx.spawn(async move |model, cx| {
+            let outcome = task.await?;
+            model
+                .update(cx, |model, cx| match outcome {
+                    CliLayout::Saved(path) => {
+                        model.request_project_layouts(project, cx);
+                        json!({ "path": path })
+                    }
+                    CliLayout::Loaded(config) => {
+                        let panes: Vec<_> = model
+                            .state
+                            .project(project)
+                            .into_iter()
+                            .flat_map(|target| &target.tabs)
+                            .flat_map(|tab| tab.panes.iter().map(|pane| (tab.id, pane.id)))
+                            .collect();
+                        model.apply_project_layout(project, &directory, &panes, &config, cx);
+                        json!({ "applied": true })
+                    }
+                })
+                .map_err(|_| "Muxy is closing".to_owned())
+        })
+    }
+}
+
+enum CliLayout {
+    Saved(String),
+    Loaded(Config),
+}
+
+pub(crate) async fn read_layouts(
+    client: &Client,
+    project: ProjectId,
+    name: Option<&str>,
+) -> Result<(Vec<Descriptor>, Option<(String, Config)>), String> {
+    let layouts = client
+        .list_directory_async(project, ServerPath::from(DIRECTORY))
+        .await
+        .map(discover)
+        .map_err(|error| error.to_string())?;
+    let Some(name) = name else {
+        return Ok((layouts, None));
+    };
+    let layout = layouts
+        .iter()
+        .find(|layout| layout.name == name)
+        .cloned()
+        .ok_or_else(|| format!("layout not found {name}"))?;
+    let file = client
+        .read_file_async(project, layout.path.clone())
+        .await
+        .map_err(|error| error.to_string())?;
+    let config = Config::parse(&file.content)?;
+    Ok((layouts, Some((layout.name, config))))
+}
+
+async fn save_layout(
+    client: &Client,
+    project: ProjectId,
+    name: &str,
+    text: String,
+) -> Result<String, String> {
+    let existing = if let Ok((layouts, _)) = read_layouts(client, project, None).await {
+        layouts.into_iter().find(|layout| layout.name == name)
+    } else {
+        for folder in [".muxy", DIRECTORY] {
+            if client
+                .file_info_async(project, ServerPath::from(folder))
+                .await
+                .is_err()
+            {
+                client
+                    .create_directory_async(project, ServerPath::from(folder))
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
+        }
+        None
+    };
+    let path = existing.map_or_else(
+        || ServerPath::from(format!("{DIRECTORY}/{name}.json").as_str()),
+        |layout| layout.path,
+    );
+    client
+        .write_file_async(project, path, text)
+        .await
+        .map(|path| String::from_utf8_lossy(&path.0).into_owned())
+        .map_err(|error| error.to_string())
 }
