@@ -1174,6 +1174,9 @@ impl AppModel {
                 return;
             }
             Ok(GitReply::FileVersions(contents)) => {
+                if self.keep_unchanged_file(&versions, &contents, ignore_whitespace, cx) {
+                    return;
+                }
                 let path = versions
                     .new_path
                     .as_ref()
@@ -1191,14 +1194,12 @@ impl AppModel {
                     let _ = model.update(cx, |model, cx| {
                         model.show_diff_file(&versions, &comparison, cx);
                     });
-                    let spans = cx
-                        .background_spawn(async move {
-                            Some([
-                                highlight::highlight(&path, &old)?,
-                                highlight::highlight(&path, &new)?,
-                            ])
-                        })
-                        .await;
+                    let old_path = path.clone();
+                    let old =
+                        cx.background_spawn(async move { highlight::highlight(&old_path, &old) });
+                    let new = cx.background_spawn(async move { highlight::highlight(&path, &new) });
+                    let (old, new) = (old.await, new.await);
+                    let spans = old.zip(new).map(|(old, new)| [old, new]);
                     let _ = model.update(cx, |model, cx| {
                         model.highlight_diff_file(&versions, spans.map(Rc::new).as_ref(), cx);
                     });
@@ -1220,6 +1221,48 @@ impl AppModel {
             }
         }
         cx.notify();
+    }
+
+    fn keep_unchanged_file(
+        &mut self,
+        versions: &GitFileVersionsRequest,
+        contents: &muxy_protocol::GitFileVersions,
+        ignore_whitespace: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let same = |lines: &[String], text: Option<&String>| {
+            let text = text.map_or("", String::as_str);
+            lines.len() == text.lines().count() && lines.iter().map(String::as_str).eq(text.lines())
+        };
+        let Some(view) = self
+            .diff_panels
+            .values()
+            .find_map(|panel| match &panel.file {
+                FileContent::Ready(view)
+                    if view.request.old_path == versions.old_path
+                        && view.request.new_path == versions.new_path
+                        && view.comparison.ignore_whitespace == ignore_whitespace
+                        && same(&view.comparison.old, contents.old.as_ref())
+                        && same(&view.comparison.new, contents.new.as_ref()) =>
+                {
+                    Some(view.clone())
+                }
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        for panel in self.diff_panels.values_mut() {
+            if panel.requested.as_ref() == Some(versions) {
+                panel.requested = None;
+                panel.file = FileContent::Ready(FileView {
+                    request: versions.clone(),
+                    ..view.clone()
+                });
+            }
+        }
+        cx.notify();
+        true
     }
 
     fn show_diff_file(

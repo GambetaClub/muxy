@@ -462,3 +462,64 @@ fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
     );
     assert_eq!((second.1.path, second.1.line), (file, Some(3)));
 }
+
+#[gpui::test]
+fn a_refresh_that_leaves_the_shown_file_unchanged_keeps_its_comparison(cx: &mut TestAppContext) {
+    let (view, tab, cx) = opened(cx, "one\ntwo\n", "one\nTWO\n", DiffSettings::default());
+    let comparison = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| match &model.diff_panels[&tab].file {
+            FileContent::Ready(view) => (Rc::clone(&view.comparison), view.request.tree.clone()),
+            _ => panic!("ready"),
+        })
+    };
+    let refresh = |cx: &mut VisualTestContext, tree: &str, new: &str| {
+        let (tree, new) = (tree.to_owned(), new.to_owned());
+        view.update(cx, |model, cx| {
+            let (project, directory) = model.diff_panels[&tab].source.clone().expect("source");
+            let DiffContent::Ready(changes) = &model.diff_panels[&tab].content else {
+                panic!("changes");
+            };
+            let changes = GitBranchChanges {
+                tree,
+                ..(**changes).clone()
+            };
+            model.receive_diff(
+                &GitRequest {
+                    project,
+                    action: GitAction::BranchChanges {
+                        directory: Some(directory),
+                    },
+                },
+                Ok(GitReply::BranchChanges(Some(Box::new(changes)))),
+                cx,
+            );
+            let request = model.diff_panels[&tab]
+                .requested
+                .clone()
+                .expect("requested");
+            model.receive_file_versions(
+                &GitRequest {
+                    project,
+                    action: GitAction::FileVersions(request),
+                },
+                Ok(GitReply::FileVersions(Box::new(GitFileVersions {
+                    old: Some("one\ntwo\n".into()),
+                    new: Some(new),
+                    ..GitFileVersions::default()
+                }))),
+                cx,
+            );
+        });
+        settle(cx);
+    };
+    let (first, _) = comparison(cx);
+
+    refresh(cx, "tree2", "one\nTWO\n");
+    let (kept, tree) = comparison(cx);
+    refresh(cx, "tree3", "one\nTHREE\n");
+    let (changed, _) = comparison(cx);
+
+    assert!(Rc::ptr_eq(&first, &kept));
+    assert_eq!(tree, "tree2");
+    assert_eq!(changed.new, ["one", "THREE"]);
+}
