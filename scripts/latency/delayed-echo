@@ -1,0 +1,6 @@
+#!/bin/bash
+stty -echo -icanon 2>/dev/null
+while IFS= read -r -n1 c; do
+  sleep "${1:-0.05}"
+  if [ "$c" = $'\x7f' ]; then printf '\b \b'; else printf '%s' "$c"; fi
+done
