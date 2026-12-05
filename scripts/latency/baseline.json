@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-05",
+  "rounds": 5,
+  "keys_per_round": 100,
+  "commit": "edcdd792",
+  "fail_above_p50_ms": 40.3,
+  "targets": {
+    "gambeterm": {
+      "version": "?",
+      "p50_median_ms": 32.0,
+      "p50_min_ms": 31.7,
+      "p50_max_ms": 37.5,
+      "p90_median_ms": 42.7,
+      "p99_median_ms": 48.7
+    },
+    "zed": {
+      "version": "1.31.0",
+      "p50_median_ms": 36.4,
+      "p50_min_ms": 35.1,
+      "p50_max_ms": 36.8,
+      "p90_median_ms": 39.5,
+      "p99_median_ms": 43.2
+    },
+    "ghostty": {
+      "version": "1.4.0",
+      "p50_median_ms": 15.8,
+      "p50_min_ms": 15.2,
+      "p50_max_ms": 16.3,
+      "p90_median_ms": 21.3,
+      "p99_median_ms": 23.1
+    }
+  }
+}
