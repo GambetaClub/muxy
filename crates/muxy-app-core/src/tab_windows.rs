@@ -671,6 +671,7 @@ impl AppState {
             window,
             panes: vec![moved],
             diff_panel: false,
+            reader: false,
         };
         let id = new.id;
         if new.window.is_some() {

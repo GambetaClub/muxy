@@ -54,6 +54,7 @@ you can give any of them one.
 | Agents panel | `Cmd+Opt+A` |
 | Agent sessions | `Cmd+Opt+S` |
 | Diff panel for the tab | `Cmd+Opt+P` |
+| Read the focused terminal as formatted markdown | `Cmd+Ctrl+R` |
 | Command palette | `Cmd+Shift+P` |
 | Theme picker | `Cmd+Shift+K` |
 | Settings | `Cmd+,` |

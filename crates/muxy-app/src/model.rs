@@ -33,6 +33,7 @@ mod project_icons;
 pub(crate) mod project_layouts;
 pub(crate) mod proxy;
 mod quick_terminal;
+pub(crate) mod reader;
 mod reconnect;
 pub(crate) mod remote_files;
 mod remote_servers;
@@ -200,6 +201,7 @@ pub(crate) struct AppModel {
     pub(crate) agent_sessions: agent_sessions::AgentSessions,
     pub(crate) agents_panel: agents_panel::AgentsPanel,
     pub(crate) diff_panels: HashMap<TabId, diff_panel::DiffPanel>,
+    pub(crate) readers: HashMap<TabId, reader::Reader>,
     diff_watches: HashMap<ProjectId, Vec<muxy_protocol::ServerPath>>,
     pub(crate) tab_drag: crate::views::tab_strip::TabDragState,
     pub(crate) tab_windows: tab_windows::TabWindows,
@@ -688,6 +690,7 @@ impl AppModel {
             agent_sessions: agent_sessions::AgentSessions::new(cx),
             agents_panel: agents_panel::AgentsPanel::new(cx),
             diff_panels: HashMap::new(),
+            readers: HashMap::new(),
             diff_watches: HashMap::new(),
             tab_drag: crate::views::tab_strip::TabDragState::default(),
             tab_windows: tab_windows::TabWindows::default(),
@@ -2070,7 +2073,7 @@ impl AppModel {
                     model.focus_pane(id, cx);
                 }
             }
-            PaneEvent::History(request) => model.fetch_history(id, *request, cx),
+            PaneEvent::History(request) => _ = model.fetch_history(id, *request, cx),
             PaneEvent::ImageFrames { image, keys } => {
                 model.fetch_image_frames(id, *image, keys.clone(), cx);
             }
@@ -2379,19 +2382,19 @@ impl AppModel {
         pane: PaneId,
         request: crate::views::terminal::scroll::HistoryRequest,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         let Some((server, session)) = self.state.pane_session(pane) else {
-            return;
+            return false;
         };
         if self.quitting != Quitting::Idle || !self.ready(server) {
-            return;
+            return false;
         }
         let channel = self
             .attachment(pane, cx)
             .filter(|(owner, _)| *owner == server)
             .map(|(_, channel)| channel);
         if channel.is_none() && !self.pane_retained(pane) {
-            return;
+            return false;
         }
         self.send(
             server,
@@ -2402,7 +2405,7 @@ impl AppModel {
                 request,
             },
             cx,
-        );
+        )
     }
 
     fn search(
@@ -2620,7 +2623,9 @@ impl AppModel {
                 request,
                 result,
             } => {
-                if let Some(pane) = self.terminal(&pane) {
+                if self.reader_awaits(request) {
+                    self.receive_reader_page(request, result, cx);
+                } else if let Some(pane) = self.terminal(&pane) {
                     pane.view
                         .update(cx, |pane, cx| pane.receive_history(request, result, cx));
                 }
@@ -3079,6 +3084,9 @@ impl AppModel {
                 };
                 if let Some(seq) = seq {
                     self.send(server, Work::Ack(channel, seq), cx);
+                }
+                if !self.readers.is_empty() {
+                    self.reader_output(server, channel, cx);
                 }
             }
             ClientEvent::SessionEnded { session, reason } => {

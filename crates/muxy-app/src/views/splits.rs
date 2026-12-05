@@ -209,6 +209,7 @@ fn tab_content(tab: &Tab, model: &AppModel, cx: &mut Context<AppModel>) -> AnyEl
             .inset_0(),
         )
         .into_any_element();
+    let content = super::reader::wrap(tab, content, model, cx);
     super::diff_panel::wrap(tab, content, model, cx)
 }
 

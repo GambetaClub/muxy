@@ -63,6 +63,7 @@ mod views {
     pub(crate) mod proxy;
     pub(crate) mod quick_terminal;
     pub(crate) mod rail;
+    pub(crate) mod reader;
     pub(crate) mod remote_servers;
     pub(crate) mod server_menu;
     pub(crate) mod server_status;
@@ -403,6 +404,7 @@ fn menus() -> Vec<Menu> {
         menu_item(ToggleAgentsPanel),
         menu_item(ToggleAgentSessions),
         menu_item(views::workspace::ToggleDiffPanel),
+        menu_item(views::workspace::ToggleReader),
         menu_item(ToggleFloatingTerminals),
         menu_item(views::workspace::ToggleStatusBar),
         menu_item(ToggleFullScreen),

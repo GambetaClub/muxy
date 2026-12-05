@@ -59,6 +59,7 @@ actions!(
         ToggleAgentsPanel,
         ToggleAgentSessions,
         ToggleDiffPanel,
+        ToggleReader,
         ToggleFullScreen,
         ToggleThemePicker,
         ToggleCommandPalette,
@@ -247,6 +248,13 @@ impl AppModel {
     pub(crate) fn focus_active(&self, window: &mut Window, cx: &App) {
         self.blur_webviews(cx);
         if self
+            .active_tab()
+            .is_some_and(|tab| self.readers.contains_key(&tab))
+        {
+            self.focus.focus(window);
+            return;
+        }
+        if self
             .active_pane()
             .is_some_and(|pane| self.state.is_settings_pane(pane))
             && let Some(settings) = &self.settings_tab
@@ -404,6 +412,7 @@ impl AppModel {
         self.settle_move(cx);
         self.sync_tab_sidebar(cx);
         self.sync_diff_panels(cx);
+        self.sync_readers(cx);
         let here = window.window_handle().window_id();
         self.layout_drag.geometry.clear(here);
         self.move_drag.zones.note_window(window);

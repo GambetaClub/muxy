@@ -179,7 +179,7 @@ impl AppModel {
         }
     }
 
-    fn diff_directory(&self, tab: &Tab, project: &std::path::Path, cx: &gpui::App) -> ServerPath {
+    pub(super) fn shown_pane<'a>(&self, tab: &'a Tab) -> Option<&'a muxy_app_core::Pane> {
         let active = self
             .active_pane()
             .filter(|pane| tab.panes.iter().any(|candidate| candidate.id == *pane))
@@ -189,6 +189,10 @@ impl AppModel {
                     .and_then(muxy_app_core::TabWindow::active_pane)
             });
         tab.displayed_pane(active)
+    }
+
+    fn diff_directory(&self, tab: &Tab, project: &std::path::Path, cx: &gpui::App) -> ServerPath {
+        self.shown_pane(tab)
             .and_then(|pane| self.terminal(&pane.id))
             .and_then(|pane| pane.view.read(cx).directory())
             .and_then(|directory| ServerPath::from_path(&directory).ok())
