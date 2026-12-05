@@ -1731,7 +1731,7 @@ fn compared(
                 },
             )
             .absolute()
-            .size_full(),
+            .inset_0(),
         )
         .when(!inline, |container| {
             container.child(div().absolute().inset_0().child(super::splits::split(
@@ -1877,7 +1877,7 @@ fn scrollbars(hit: &Hit, panel: &DiffPanel, cx: &mut Context<AppModel>) -> AnyEl
         },
     )
     .absolute()
-    .size_full()
+    .inset_0()
     .into_any_element()
 }
 
@@ -2281,6 +2281,9 @@ fn ruler(hit: &Hit, change: Option<u32>, cx: &mut Context<AppModel>) -> AnyEleme
                             ),
                             color,
                         ));
+                    }
+                    if compare::ruler_offset(&offsets, offsets.len()) <= viewport {
+                        return;
                     }
                     let rows = compare::ruler_offset(&offsets, top.item_ix)
                         + f32::from(top.offset_in_item) / f32::from(paint_hit.style.height);

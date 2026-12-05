@@ -562,3 +562,28 @@ fn a_refresh_that_leaves_the_shown_file_unchanged_keeps_its_comparison(cx: &mut 
     assert_eq!(tree, "tree2");
     assert_eq!(changed.new, ["one", "THREE"]);
 }
+
+#[gpui::test]
+fn clicking_the_end_of_a_horizontal_scrollbar_scrolls_long_lines_into_view(
+    cx: &mut TestAppContext,
+) {
+    let long = "x".repeat(400);
+    let old = (0..20)
+        .map(|line| format!("line {line} {long}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10 ", "line 10 changed ");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+
+    let left_end = point(lines.center().x - px(30.0), lines.bottom() - px(5.0));
+    cx.simulate_click(left_end, Modifiers::none());
+    settle(cx);
+
+    let scrolled = view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get());
+    assert!(scrolled > px(1000.0), "{scrolled:?}");
+}
