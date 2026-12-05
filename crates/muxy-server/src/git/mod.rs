@@ -58,6 +58,7 @@ pub(crate) struct Git {
     hook_config: Option<PathBuf>,
     pub(crate) operations: operations::Operations,
     pub(crate) watches: crate::watch::Shared,
+    pub(crate) worktree_watches: crate::watch::Shared<(ProjectId, PathBuf)>,
 }
 impl Git {
     fn lock_for(&self, path: &Path) -> Result<Arc<RwLock<()>>> {
@@ -88,6 +89,7 @@ pub(crate) fn is_read(action: &GitAction) -> bool {
             | GitAction::BranchDiff { .. }
             | GitAction::ChangesPreview { .. }
             | GitAction::StagedPreview { .. }
+            | GitAction::TargetDiff { .. }
             | GitAction::PullRequest(Pr::Info | Pr::Number | Pr::Diff { .. } | Pr::List { .. })
     )
 }
@@ -104,6 +106,16 @@ impl Registry {
         let directory = &path(&project.directory)?;
         if !directory.is_dir() {
             return Err(error("Project directory is missing"));
+        }
+        if let GitAction::TargetDiff {
+            directory: requested,
+            line_limit,
+        } = &request.action
+        {
+            return self.target_diff(
+                &requested.as_ref().map_or(Ok(directory.clone()), path)?,
+                *line_limit,
+            );
         }
         if request.action == GitAction::Init {
             if project.kind == Some(ProjectKind::Worktree) {
@@ -155,6 +167,19 @@ impl Registry {
             self.git.github.forget_pull_requests(directory);
         }
         reply
+    }
+
+    fn target_diff(&self, directory: &Path, line_limit: Option<u32>) -> Result<GitReply> {
+        if !directory.is_dir() {
+            return Err(error("Folder is missing"));
+        }
+        if !is_repository(directory)? {
+            return Ok(GitReply::TargetDiff(None));
+        }
+        let root = git_path(&run(directory, &["rev-parse", "--show-toplevel"])?)?;
+        let lock = self.git.lock_for(&root)?;
+        let _read = lock.read().unwrap_or_else(PoisonError::into_inner);
+        snapshot::target(&root, line_limit).map(|diff| GitReply::TargetDiff(Some(Box::new(diff))))
     }
 
     fn read_remote(
@@ -299,8 +324,11 @@ impl Registry {
             GitAction::Worktree(_)
             | GitAction::Init
             | GitAction::Status { .. }
+            | GitAction::TargetDiff { .. }
             | GitAction::RemoteBranches => unreachable!(),
-            GitAction::Watch => Err(error("Git watches require a client connection")),
+            GitAction::Watch | GitAction::WatchWorktrees(_) => {
+                Err(error("Git watches require a client connection"))
+            }
         }
     }
 }

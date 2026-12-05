@@ -189,7 +189,7 @@ fn tab_content(tab: &Tab, model: &AppModel, cx: &mut Context<AppModel>) -> AnyEl
         None => node(&tab.layout, tab, Vec::new(), model, cx),
     };
     let geometry = model.layout_drag.geometry.clone();
-    div()
+    let content = div()
         .relative()
         .size_full()
         .child(content)
@@ -208,7 +208,8 @@ fn tab_content(tab: &Tab, model: &AppModel, cx: &mut Context<AppModel>) -> AnyEl
             .absolute()
             .inset_0(),
         )
-        .into_any_element()
+        .into_any_element();
+    super::diff_panel::wrap(tab, content, model, cx)
 }
 
 fn group_node(

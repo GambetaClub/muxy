@@ -2,7 +2,8 @@ use super::{
     Result, command, diff, error, parse, read, run, same_canonical, text, validate_branch,
 };
 use muxy_protocol::{
-    GitBaseSwitch, GitChangesPreview, GitPreviewFile, GitPushDestination, ServerPath,
+    GitBaseSwitch, GitChangesPreview, GitPreviewFile, GitPushDestination, GitRawDiff,
+    GitTargetDiff, ServerPath,
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,106 @@ pub(super) fn preview(
     if summary.conflicted > 0 {
         return Err(error("Resolve merge conflicts before committing"));
     }
+    let base = match &summary.head {
+        Some(head) => head.clone(),
+        None => empty_tree(repository)?,
+    };
+    let (tree, diff, files) = changes(repository, &base, staged, line_limit)?;
+    let destination = match &summary.branch {
+        Some(branch) => destination(repository, branch)?,
+        None => None,
+    };
+    Ok(GitChangesPreview {
+        branch: summary.branch,
+        head: summary.head,
+        tree,
+        diff,
+        files,
+        destination,
+    })
+}
+
+pub(super) fn target(repository: &Path, line_limit: Option<u32>) -> Result<GitTargetDiff> {
+    let summary = read::summary(repository)?;
+    let target = target_branch(repository)?;
+    let (diff, files) = match &target {
+        Some(reference) => {
+            let base = match &summary.head {
+                Some(_) => text(&run(repository, &["merge-base", reference, "HEAD"])?)?,
+                None => empty_tree(repository)?,
+            };
+            let (_, diff, files) = changes(repository, &base, false, line_limit)?;
+            (diff, files)
+        }
+        None => (
+            GitRawDiff {
+                diff: String::new(),
+                truncated: false,
+            },
+            Vec::new(),
+        ),
+    };
+    Ok(GitTargetDiff {
+        worktree: super::server_path(repository)?,
+        branch: summary.branch,
+        target: target.map(|reference| {
+            reference
+                .strip_prefix("refs/heads/")
+                .or_else(|| reference.strip_prefix("refs/remotes/"))
+                .unwrap_or(&reference)
+                .to_owned()
+        }),
+        diff,
+        files,
+        worktrees: read::worktrees(repository)?,
+    })
+}
+
+fn target_branch(repository: &Path) -> Result<Option<String>> {
+    let default = run(
+        repository,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .ok()
+    .and_then(|bytes| text(&bytes).ok())
+    .and_then(|name| name.strip_prefix("origin/").map(str::to_owned));
+    let candidates: Vec<String> = std::iter::once("develop".to_owned())
+        .chain(default)
+        .chain(["main".to_owned(), "master".to_owned()])
+        .flat_map(|name| {
+            [
+                format!("refs/heads/{name}"),
+                format!("refs/remotes/origin/{name}"),
+            ]
+        })
+        .collect();
+    let mut args = vec!["for-each-ref", "--format=%(refname)"];
+    args.extend(candidates.iter().map(String::as_str));
+    let found = run(repository, &args)?;
+    let found: HashSet<&[u8]> = found.split(|byte| *byte == b'\n').collect();
+    Ok(candidates
+        .into_iter()
+        .find(|candidate| found.contains(candidate.as_bytes())))
+}
+
+fn empty_tree(repository: &Path) -> Result<String> {
+    text(&run(
+        repository,
+        &["hash-object", "-t", "tree", "/dev/null"],
+    )?)
+}
+
+fn changes(
+    repository: &Path,
+    base: &str,
+    staged: bool,
+    line_limit: Option<u32>,
+) -> Result<(String, GitRawDiff, Vec<GitPreviewFile>)> {
     let untracked: HashSet<Vec<u8>> = parse::files(&read::status(repository)?)?
         .into_iter()
         .filter(muxy_protocol::GitFile::untracked)
@@ -28,13 +129,6 @@ pub(super) fn preview(
         staged_snapshot(repository)?
     } else {
         snapshot(repository)?
-    };
-    let base = match &summary.head {
-        Some(head) => head.clone(),
-        None => text(&run(
-            repository,
-            &["hash-object", "-t", "tree", "/dev/null"],
-        )?)?,
     };
     let (bytes, truncated) = command::diff(
         repository,
@@ -46,25 +140,14 @@ pub(super) fn preview(
             "--no-renames",
             "--src-prefix=a/",
             "--dst-prefix=b/",
-            &base,
+            base,
             &tree,
             "--",
         ],
         false,
     )?;
-    let files = numstat(repository, &base, &tree, &untracked)?;
-    let destination = match &summary.branch {
-        Some(branch) => destination(repository, branch)?,
-        None => None,
-    };
-    Ok(GitChangesPreview {
-        branch: summary.branch,
-        head: summary.head,
-        tree,
-        diff: diff::bounded(&bytes, truncated, line_limit),
-        files,
-        destination,
-    })
+    let files = numstat(repository, base, &tree, &untracked)?;
+    Ok((tree, diff::bounded(&bytes, truncated, line_limit), files))
 }
 
 pub(super) fn commit_all(

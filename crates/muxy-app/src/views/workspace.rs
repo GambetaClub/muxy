@@ -58,6 +58,7 @@ actions!(
         ToggleSidebar,
         ToggleAgentsPanel,
         ToggleAgentSessions,
+        ToggleDiffPanel,
         ToggleFullScreen,
         ToggleThemePicker,
         ToggleCommandPalette,
@@ -402,6 +403,7 @@ impl AppModel {
         self.validate_layout_drag(cx);
         self.settle_move(cx);
         self.sync_tab_sidebar(cx);
+        self.sync_diff_panels(cx);
         let here = window.window_handle().window_id();
         self.layout_drag.geometry.clear(here);
         self.move_drag.zones.note_window(window);

@@ -14,6 +14,7 @@ mod composer;
 mod coverage;
 mod diagnostics;
 pub(crate) mod dialogs;
+pub(crate) mod diff_panel;
 pub(crate) mod extensions;
 pub(crate) mod floating;
 pub(crate) mod focus;
@@ -196,6 +197,8 @@ pub(crate) struct AppModel {
     pub(crate) sidebar_available_width: gpui::Pixels,
     pub(crate) agent_sessions: agent_sessions::AgentSessions,
     pub(crate) agents_panel: agents_panel::AgentsPanel,
+    pub(crate) diff_panels: HashMap<TabId, diff_panel::DiffPanel>,
+    diff_watches: HashMap<ProjectId, Vec<muxy_protocol::ServerPath>>,
     pub(crate) tab_drag: crate::views::tab_strip::TabDragState,
     pub(crate) tab_windows: tab_windows::TabWindows,
     pub(crate) move_drag: crate::views::move_drag::MoveDragState,
@@ -681,6 +684,8 @@ impl AppModel {
             sidebar_available_width: gpui::px(f32::MAX),
             agent_sessions: agent_sessions::AgentSessions::new(cx),
             agents_panel: agents_panel::AgentsPanel::new(cx),
+            diff_panels: HashMap::new(),
+            diff_watches: HashMap::new(),
             tab_drag: crate::views::tab_strip::TabDragState::default(),
             tab_windows: tab_windows::TabWindows::default(),
             move_drag: crate::views::move_drag::MoveDragState::default(),
@@ -3040,6 +3045,7 @@ impl AppModel {
             ClientEvent::GitChanged { project } => {
                 self.extension_git_changed(project, cx);
                 self.git_invalidated(project, cx);
+                self.refresh_diff_panels(project, cx);
             }
             ClientEvent::SessionsChanged { revision } => {
                 if let Some(runtime) = self.servers.get_mut(server) {

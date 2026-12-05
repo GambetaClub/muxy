@@ -128,7 +128,7 @@ fn execute(invocation: Invocation, client: &Client, paths: Paths) -> Result {
         }
         Action::Git { project, action } => {
             let action: GitAction = serde_json::from_str(&action)?;
-            if matches!(action, GitAction::Watch) {
+            if matches!(action, GitAction::Watch | GitAction::WatchWorktrees(_)) {
                 return Err("watch requires a persistent client".into());
             }
             let project = projects::resolve(client, &project, paths)?.id;

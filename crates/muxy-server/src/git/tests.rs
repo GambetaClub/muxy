@@ -256,3 +256,106 @@ fn a_failing_hook_reports_the_hook_not_git() {
         "Worktree hook failed (Setup): its output exceeds 4 MiB"
     );
 }
+
+fn commit(directory: &Path, file: &str, text: &str) {
+    std::fs::write(directory.join(file), text).unwrap();
+    run(directory, &["add", "--", file]).unwrap();
+    run(
+        directory,
+        &[
+            "-c",
+            "user.name=Muxy",
+            "-c",
+            "user.email=muxy@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            file,
+        ],
+    )
+    .unwrap();
+}
+
+fn target_diff(repository: &Repository, directory: &Path) -> muxy_protocol::GitTargetDiff {
+    let GitReply::TargetDiff(Some(diff)) = repository
+        .registry
+        .git(&GitRequest {
+            project: repository.project,
+            action: GitAction::TargetDiff {
+                directory: Some(server_path(directory).unwrap()),
+                line_limit: None,
+            },
+        })
+        .unwrap()
+    else {
+        panic!("expected a target diff");
+    };
+    *diff
+}
+
+fn changed_paths(diff: &muxy_protocol::GitTargetDiff) -> Vec<&[u8]> {
+    diff.files
+        .iter()
+        .map(|file| file.path.0.as_slice())
+        .collect()
+}
+
+#[test]
+fn target_diff_of_a_worktree_compares_its_uncommitted_work_with_develop_from_the_merge_base() {
+    let repository = Repository::new();
+    let worktree = repository.path.with_extension("feature");
+    run(&repository.path, &["switch", "--quiet", "-c", "develop"]).unwrap();
+    commit(&repository.path, "base.txt", "base\n");
+    run(
+        &repository.path,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "feature",
+            worktree.to_str().unwrap(),
+            "develop",
+        ],
+    )
+    .unwrap();
+    commit(
+        &repository.path,
+        "later.txt",
+        "on develop after branching\n",
+    );
+    commit(&worktree, "committed.txt", "committed\n");
+    std::fs::create_dir(worktree.join("src")).unwrap();
+    std::fs::write(worktree.join("src/notes.txt"), "agent line\n").unwrap();
+
+    let diff = target_diff(&repository, &worktree.join("src"));
+    let _ = std::fs::remove_dir_all(&worktree);
+
+    assert_eq!(diff.target.as_deref(), Some("develop"));
+    assert_eq!(diff.branch.as_deref(), Some("feature"));
+    assert_eq!(diff.worktree, server_path(&worktree).unwrap());
+    assert_eq!(
+        changed_paths(&diff),
+        [&b"committed.txt"[..], &b"src/notes.txt"[..]]
+    );
+    assert!(diff.diff.diff.contains("\n+agent line\n"));
+    assert!(!diff.diff.diff.contains("later.txt"));
+    assert_eq!(diff.worktrees.len(), 2);
+}
+
+#[test]
+fn target_diff_without_develop_compares_with_the_default_branch() {
+    let repository = Repository::new();
+    commit(&repository.path, ".gitignore", "target/\n");
+    commit(&repository.path, "base.txt", "base\n");
+    run(&repository.path, &["switch", "--quiet", "-c", "feature"]).unwrap();
+    std::fs::write(repository.path.join("base.txt"), "changed\n").unwrap();
+
+    let diff = target_diff(&repository, &repository.path);
+
+    assert_eq!(diff.target.as_deref(), Some("main"));
+    assert_eq!(changed_paths(&diff), [&b"base.txt"[..]]);
+    assert!(diff.diff.diff.contains("\n-base\n+changed\n"));
+}

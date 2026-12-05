@@ -38,6 +38,7 @@ mod views {
     pub(crate) mod command_palette;
     pub(crate) mod composer;
     pub(crate) mod confirm;
+    pub(crate) mod diff_panel;
     pub(crate) mod disconnected;
     pub(crate) mod extension_agent;
     pub(crate) mod file_opener;
@@ -398,6 +399,7 @@ fn menus() -> Vec<Menu> {
         menu_item(ToggleSidebar),
         menu_item(ToggleAgentsPanel),
         menu_item(ToggleAgentSessions),
+        menu_item(views::workspace::ToggleDiffPanel),
         menu_item(ToggleFloatingTerminals),
         menu_item(views::workspace::ToggleStatusBar),
         menu_item(ToggleFullScreen),

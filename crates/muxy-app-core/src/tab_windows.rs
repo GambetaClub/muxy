@@ -669,6 +669,7 @@ impl AppState {
             zoomed: None,
             window,
             panes: vec![moved],
+            diff_panel: false,
         };
         let id = new.id;
         if new.window.is_some() {

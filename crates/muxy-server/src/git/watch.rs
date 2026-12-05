@@ -178,6 +178,31 @@ impl Registry {
     }
 }
 
+impl Registry {
+    pub(crate) fn watch_worktrees(
+        &self,
+        project: ProjectId,
+        directories: &[muxy_protocol::ServerPath],
+        connection: &Arc<Connection>,
+    ) -> Result<Vec<Subscription<(ProjectId, PathBuf)>>> {
+        self.catalog.project(project)?;
+        let mut subscriptions = Vec::new();
+        for directory in directories {
+            let directory = path(directory)?;
+            if !directory.is_dir() || !is_repository(&directory)? {
+                continue;
+            }
+            let roots = Roots::resolve(&directory)?;
+            subscriptions.extend(self.git.worktree_watches.subscribe(
+                (project, roots.worktree.clone()),
+                connection,
+                |subscribers| watch(roots, project, subscribers).map(Some),
+            )?);
+        }
+        Ok(subscriptions)
+    }
+}
+
 fn watch(roots: Roots, project: ProjectId, subscribers: Subscribers) -> Result<DebouncedWatch> {
     let folders = roots.folders();
     let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();

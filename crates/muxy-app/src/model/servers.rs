@@ -464,6 +464,7 @@ impl AppModel {
             self.stop_extension_tasks(cx);
         }
         self.disconnect_extensions(server);
+        self.forget_diff_panels(server);
         let current = self.state.current_project().server_id == server;
         if current {
             self.git.reset_context();
