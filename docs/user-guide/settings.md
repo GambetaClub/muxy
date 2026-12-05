@@ -24,7 +24,7 @@ On macOS, choose **About Gambeterm** (or **About Gambeterm Beta**) from the app 
 | Extensions | Installed extensions and the marketplace |
 | AI | Tools and prompts for [Git](../features/git.md) actions, and for rewriting the Rich Input |
 | Backup & Restore | Export, restore, and import from 1.x |
-| About | App name, version, channel, Check for Updates |
+| About | App name, version, channel |
 
 To pair phones and computers, see [Mobile](../features/mobile.md) and
 [Remote servers](../features/remote-servers.md#pair-with-another-computer).

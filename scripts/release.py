@@ -13,7 +13,6 @@ BETA_PATTERN = re.compile(r"([0-9]+\.[0-9]+\.[0-9]+)-beta\.([1-9][0-9]*)")
 STABLE_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 APPS = {"beta": ("Gambeterm Beta", "club.gambeta.gambeterm-beta"), "stable": ("Gambeterm", "club.gambeta.gambeterm")}
 URL_SCHEMES = {"beta": "gambeterm-beta", "stable": "gambeterm"}
-SPARKLE_PUBLIC_KEY = "X5YPWvD11Qthw+41DPZQRK8aOYBlPjjfeWW2k3510cY="
 
 
 def build_metadata(root=ROOT):
@@ -129,7 +128,6 @@ def bundle_info(version, build):
         raise ValueError("build number must be a positive commit count")
     if channel(version) == "beta" and build != build_number(version):
         raise ValueError("a beta's build number is its commit count")
-    sparkle = {"SUPublicEDKey": SPARKLE_PUBLIC_KEY} if channel(version) == "stable" else {}
     return {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleDisplayName": name,
@@ -161,7 +159,6 @@ def bundle_info(version, build):
             "CFBundleURLName": identifier,
             "CFBundleURLSchemes": [URL_SCHEMES[channel(version)]],
         }],
-        **sparkle,
     }
 
 

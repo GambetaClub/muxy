@@ -60,7 +60,7 @@ pub(super) fn install_command(version: &str) -> String {
 pub(crate) fn update_command(version: &str) -> String {
     format!(
         "curl -fsSL {}/v{version}/install-muxy.sh | sh -s -- --version {version} --replace",
-        crate::updater::RELEASES
+        crate::remote_install::RELEASES
     )
 }
 

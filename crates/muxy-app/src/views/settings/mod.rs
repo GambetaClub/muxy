@@ -118,7 +118,6 @@ pub(crate) enum SettingsEvent {
     OpenLoginItems,
     ReadServer,
     CheckExtensionUpdates,
-    CheckForUpdates,
     Connect,
     OpenConfiguration(&'static str),
     DismissProblem,

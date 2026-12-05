@@ -113,7 +113,6 @@ enum Quitting {
     Idle,
     Preserve,
     EndAll,
-    Update,
 }
 
 struct CloseRequest {
@@ -755,7 +754,6 @@ impl AppModel {
                 .record((model.state.current_project().id, tab));
         }
         Self::start_diagnostics(cx);
-        model.start_update_checks(cx);
         model.start_tips(window, cx);
         model.sync_ssh_proxy(cx);
         model.start_servers();
@@ -2545,15 +2543,11 @@ impl AppModel {
                     self.receive_server_info(info, cx);
                 }
             }
-            Update::ServerChecked(result) if local => self.receive_server_update(result, cx),
             Update::ServerSettings(result) if local => self.receive_server_settings(result, cx),
             Update::RemoteAccess(result) if local => self.receive_remote_access(result, cx),
             Update::Pairing(result) if local => self.receive_pairing(result, cx),
             Update::ServerStopped { restart, result } => {
                 self.receive_server_stopped(server, restart, result, cx);
-            }
-            Update::PreparedForInstall(result) if local => {
-                self.receive_update_prepared(result, cx);
             }
             Update::Search {
                 pane,
@@ -2565,9 +2559,6 @@ impl AppModel {
                     self.updates.sessions = sessions.len();
                 }
                 self.receive_connected(server, &sessions, cx);
-                if local {
-                    self.reconcile_server_update(cx);
-                }
             }
             Update::ConnectFailed(error, reason) => {
                 if local {
@@ -2678,16 +2669,11 @@ impl AppModel {
                     }
                 }
             }
-            Update::Flushed if self.quitting == Quitting::Update => {
-                self.flush_before_update(server, cx);
-            }
             Update::ReferencesSynced(Ok(()))
             | Update::Flushed
-            | Update::ServerChecked(_)
             | Update::ServerSettings(_)
             | Update::RemoteAccess(_)
             | Update::Pairing(_)
-            | Update::PreparedForInstall(_)
             | Update::EndedAll(_) => {}
             Update::CloseSessionPanes(session) => self.close_ended_session(server, session, cx),
             Update::Event(event) => self.receive_event(server, event, cx),
@@ -3099,9 +3085,6 @@ impl AppModel {
                     self.close_ended_session(server, session, cx);
                 }
                 self.refresh_session_picker(cx);
-                if local {
-                    self.reconcile_server_update(cx);
-                }
             }
             ClientEvent::ServerRestarting if local => self.expect_server_restart(),
             ClientEvent::RemoteAccessChanged { .. }

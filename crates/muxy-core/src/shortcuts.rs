@@ -51,9 +51,8 @@ impl Shortcut {
     }
 }
 
-const FEATURES: [(ShortcutId, Feature); 5] = [
+const FEATURES: [(ShortcutId, Feature); 4] = [
     (ShortcutId::InstallCommandLineTool, Feature::CommandLineTool),
-    (ShortcutId::CheckForUpdates, Feature::Updates),
     (ShortcutId::HideApp, Feature::AppHiding),
     (ShortcutId::HideOthers, Feature::AppHiding),
     (ShortcutId::ShowAll, Feature::AppHiding),
@@ -239,7 +238,6 @@ pub enum ShortcutId {
     DockFloatingTerminal,
     ShowFloatingTerminalInAllProjects,
     ShowFloatingTerminalInItsProject,
-    CheckForUpdates,
     ShowWelcomeTour,
     CreateExtension,
     ManageExtensions,
@@ -1543,12 +1541,6 @@ pub const ALL: &[Shortcut] = &[
         keys: platform_keys!(&["cmd-alt-shift-o"], &["ctrl-alt-o"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
-    },
-    Shortcut {
-        id: "check_for_updates",
-        keys: &[],
-        contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[],
     },
     Shortcut {
         id: "show_welcome_tour",

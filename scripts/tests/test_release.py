@@ -66,7 +66,7 @@ class BetaVersionTests(unittest.TestCase):
         self.assertEqual([info[key] for key in keys], ["Gambeterm", "club.gambeta.gambeterm", "2.1.0", "1234"])
         [links] = info["CFBundleURLTypes"]
         self.assertEqual(links["CFBundleURLSchemes"], ["gambeterm"])
-        self.assertEqual(info["SUPublicEDKey"], "X5YPWvD11Qthw+41DPZQRK8aOYBlPjjfeWW2k3510cY=")
+        self.assertNotIn("SUPublicEDKey", info)
         for version, build in (("2.1.0-beta.1234", "1235"), ("2.1.0", "0"), ("2.1.0", "x")):
             with self.subTest(version=version, build=build), self.assertRaises(ValueError):
                 release.bundle_info(version, build)

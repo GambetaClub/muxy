@@ -10,21 +10,19 @@ pub enum Feature {
     Notifications,
     ClipboardImages,
     CommandLineTool,
-    Updates,
     AppHiding,
     BrowserPanes,
     SshRemotes,
 }
 
 impl Feature {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 9] = [
         Self::ExtensionScripts,
         Self::ExtensionWebviews,
         Self::QuickTerminal,
         Self::Notifications,
         Self::ClipboardImages,
         Self::CommandLineTool,
-        Self::Updates,
         Self::AppHiding,
         Self::BrowserPanes,
         Self::SshRemotes,
@@ -50,7 +48,6 @@ impl Feature {
             Self::CommandLineTool => {
                 tr!("Installing the command line tool is not available on this platform yet.")
             }
-            Self::Updates => tr!("Automatic updates are not available on this platform yet."),
             Self::AppHiding => tr!("Hiding apps is not available on this platform."),
             Self::BrowserPanes => tr!("Browser tabs are not available on this platform yet."),
             Self::SshRemotes => tr!("Remote servers are not available on this platform yet."),
