@@ -293,7 +293,7 @@ impl TerminalSettings {
                 && key != "keybind"
             {
                 self.diagnostics
-                    .push(format!("{note}: {key} is not supported by Muxy"));
+                    .push(format!("{note}: {key} is not supported by Gambeterm"));
                 continue;
             }
             let context = format!("{context} {key}");

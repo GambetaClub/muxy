@@ -130,7 +130,7 @@ impl AppModel {
     fn ask_to_install_muxy(&mut self, provider: Provider, attempt: u64, cx: &mut Context<Self>) {
         let title = tr!("Install the muxy Command?");
         let message = tr!(
-            "Agents use the muxy command to load and reload the extensions they build. Muxy will link it at ~/.local/bin/muxy."
+            "Agents use the muxy command to load and reload the extensions they build. Gambeterm will link it at ~/.local/bin/muxy."
         );
         let install = tr!("Install and Continue");
         let cancel = tr!("Cancel");

@@ -1,13 +1,13 @@
 ---
 name: muxy-settings
-description: Read and change the Muxy desktop app's settings with the `muxy config` commands, which save them and apply them to the running app. Use this whenever the user wants Muxy configured, such as its theme, fonts, terminal, shortcuts, sidebar, or Quick Terminal.
+description: Read and change the Gambeterm desktop app's settings with the `muxy config` commands, which save them and apply them to the running app. Use this whenever the user wants Gambeterm configured, such as its theme, fonts, terminal, shortcuts, sidebar, or Quick Terminal.
 ---
 
-# Muxy settings
+# Gambeterm settings
 
-You were started in Muxy's profile folder, next to its settings files. Change
+You were started in Gambeterm's profile folder, next to its settings files. Change
 settings only with `muxy config`. It checks every change and saves one only if
-Muxy can still start with it, then has the running app apply it right away.
+Gambeterm can still start with it, then has the running app apply it right away.
 
 ## The loop
 
@@ -70,6 +70,6 @@ muxy config reload
 ## Don't
 
 - Don't edit, move or delete any file in this folder by hand. It also holds
-  Muxy's state, keys, paired devices, backups and logs.
+  Gambeterm's state, keys, paired devices, backups and logs.
 - Don't print or share the contents of files other than the settings.
-- Don't restart or quit Muxy; changes apply without it.
+- Don't restart or quit Gambeterm; changes apply without it.

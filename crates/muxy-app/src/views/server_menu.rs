@@ -137,7 +137,7 @@ fn single_server_items(server: &RemoteServer, groups: &[&str], controls: bool) -
         items.push(item(tr!("Stop Server…"), servers, Action::Stop).separated());
     }
     if server.missing && crate::model::released_version().is_some() {
-        items.push(item(tr!("Install Muxy…"), servers, Action::Install));
+        items.push(item(tr!("Install Gambeterm…"), servers, Action::Install));
     }
     if server.incompatible && crate::model::released_version().is_some() {
         items.push(item(

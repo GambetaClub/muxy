@@ -106,7 +106,7 @@ impl PublishFailure {
         match self {
             Self::NotReady(problems) => not_ready_message(problems),
             Self::NeedsGitHub(reason) | Self::Failed(reason) => reason.clone(),
-            Self::Declined => tr!("The user declined publishing in Muxy.").to_string(),
+            Self::Declined => tr!("The user declined publishing in Gambeterm.").to_string(),
         }
     }
 }
@@ -638,7 +638,7 @@ fn pull_request_body(readiness: &Readiness, update: bool) -> String {
          - [ ] Only permissions actually used are declared.\n\
          - [ ] Source is readable (not minified/obfuscated).\n\
          - [{}] Bumped `version` if this updates an existing extension.\n\n\
-         Opened from Muxy's Publish action.\n",
+         Opened from Gambeterm's Publish action.\n",
         readiness.name,
         readiness.version,
         if update { "update" } else { "new" },

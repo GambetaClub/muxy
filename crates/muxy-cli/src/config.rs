@@ -136,7 +136,7 @@ pub(crate) fn run(invocation: Invocation) -> Result<(), Box<dyn Error>> {
             } else if applied {
                 writeln!(stdout, "reloaded")?;
             } else {
-                writeln!(stdout, "the Muxy desktop app is not running")?;
+                writeln!(stdout, "the Gambeterm desktop app is not running")?;
             }
         }
     }

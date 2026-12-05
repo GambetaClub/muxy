@@ -274,7 +274,7 @@ impl AppModel {
                 self.extension_log(
                     &call.owner,
                     format!(
-                        "[muxy] {} is waiting for the user to allow it in Muxy",
+                        "[muxy] {} is waiting for the user to allow it in Gambeterm",
                         request.gate.name()
                     ),
                 );

@@ -346,7 +346,7 @@ fn active_sidebar(pane: &SettingsView, cx: &mut Context<SettingsView>) -> AnyEle
         None
     } else if unavailable {
         Some(tr!(
-            "The selected sidebar's extension is unavailable, so Muxy is showing the built-in sidebar."
+            "The selected sidebar's extension is unavailable, so Gambeterm is showing the built-in sidebar."
         ))
     } else if pane.snapshot.sidebars.is_empty() {
         Some(tr!(
@@ -393,7 +393,7 @@ fn app_language(pane: &SettingsView, cx: &mut Context<SettingsView>) -> AnyEleme
     let unavailable =
         !selected.is_empty() && !pane.snapshot.languages.iter().any(|(id, _)| id == selected);
     let note = unavailable.then(|| {
-        tr!("The selected language extension is unavailable, so Muxy is temporarily using English.")
+        tr!("The selected language extension is unavailable, so Gambeterm is temporarily using English.")
     });
     pane.row_with_description(
         "app-language",

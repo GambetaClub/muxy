@@ -282,7 +282,7 @@ fn notes(form: &ProxyForm, model: &AppModel) -> Vec<AnyElement> {
                 "proxy-scope",
                 if form.global {
                     tr!(
-                        "New terminals on this computer, Muxy's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings."
+                        "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings."
                     )
                 } else {
                     tr!(
@@ -294,7 +294,7 @@ fn notes(form: &ProxyForm, model: &AppModel) -> Vec<AnyElement> {
     ];
     if model.proxy_needs_newer_server() {
         let warning = tr!(
-            "This computer's server is from an older Muxy and starts terminals without the proxy. Restart the server to update it."
+            "This computer's server is from an older Gambeterm and starts terminals without the proxy. Restart the server to update it."
         );
         notes.push(
             accessibility::announced(

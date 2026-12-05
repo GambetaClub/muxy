@@ -1,11 +1,11 @@
 ---
 name: muxy-cli
-description: How to drive Muxy 2 from a shell with the `muxy` command — start terminals that keep running, type into them, read and wait on their output, and manage projects and Git worktrees. Use this when you are an agent running inside a Muxy terminal (or any script on the same computer) and want work to run in its own terminal instead of blocking yours.
+description: How to drive Gambeterm from a shell with the `muxy` command — start terminals that keep running, type into them, read and wait on their output, and manage projects and Git worktrees. Use this when you are an agent running inside a Gambeterm terminal (or any script on the same computer) and want work to run in its own terminal instead of blocking yours.
 ---
 
-# Muxy CLI
+# Gambeterm CLI
 
-Muxy keeps terminals in a background server. The `muxy` command talks to that
+Gambeterm keeps terminals in a background server. The `muxy` command talks to that
 server directly; the desktop app doesn't need to be open. Terminals you start
 keep running after your command returns, and the user can open them in the
 desktop app or the terminal UI from **Existing Terminals**, or you can show
@@ -30,9 +30,9 @@ Short aliases: `ls` = `session list`, `new` = `session create`, `send` =
 
 Don't use it for work a plain command can do in your own terminal.
 
-## Inside a Muxy terminal
+## Inside a Gambeterm terminal
 
-Muxy sets `MUXY_SESSION_ID` and `MUXY_SERVER_ID` in every terminal. Session
+Gambeterm sets `MUXY_SESSION_ID` and `MUXY_SERVER_ID` in every terminal. Session
 commands then default to your own terminal, and `session create` to your
 project, so most commands need no IDs.
 
@@ -49,7 +49,7 @@ WEB=$(muxy session create -- npm run dev)
 TESTS=$(muxy session create MyProject --directory ./packages/api -- exec npm test)
 ```
 
-Outside a Muxy terminal, name the project: an ID, a unique name, or its folder.
+Outside a Gambeterm terminal, name the project: an ID, a unique name, or its folder.
 
 The words after `--` are joined with spaces, so quote the whole command to keep
 its own quotes, pipes, or `;`:

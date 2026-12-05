@@ -215,7 +215,7 @@ fn status(state: &RemoteAccessState, model: &AppModel) -> AnyElement {
         (ListenerStatus::Failed(message), _) => (tr!("Not listening: %@", message), true),
         (ListenerStatus::Disabled, true) => (tr!("Starting"), false),
         (ListenerStatus::Disabled, false) => (tr!("Off"), false),
-        (ListenerStatus::Unrecognized(_), _) => (tr!("Update Muxy to see this status"), false),
+        (ListenerStatus::Unrecognized(_), _) => (tr!("Update Gambeterm to see this status"), false),
     };
     accessibility::announced(
         div()

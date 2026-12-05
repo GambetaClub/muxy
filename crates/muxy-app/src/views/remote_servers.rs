@@ -608,12 +608,12 @@ fn server_command(server: &RemoteServer, model: gpui::WeakEntity<AppModel>) -> C
             actions.register(
                 Command::new(
                     "install",
-                    tr!("Install Muxy…"),
+                    tr!("Install Gambeterm…"),
                     handler(|model, id, window, cx| {
                         model.confirm_install_server(id, window.window_handle(), cx);
                     }),
                 )
-                .keywords("Install Muxy"),
+                .keywords("Install Gambeterm"),
             );
         }
         if server.incompatible && crate::model::released_version().is_some() {
@@ -1200,12 +1200,12 @@ fn connection_status(
         None if finding_identity => (tr!("Finding SSH key…"), theme.fg_muted),
         None if custom_command => (
             tr!(
-                "Runs a local program with Muxy's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Muxy's PATH."
+                "Runs a local program with Gambeterm's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Gambeterm's PATH."
             ),
             theme.fg_muted,
         ),
         None => (
-            tr!("Muxy uses your SSH config, keys, and agent. A password is never saved."),
+            tr!("Gambeterm uses your SSH config, keys, and agent. A password is never saved."),
             theme.fg_muted,
         ),
         Some(ConnectionTest::Testing) => (tr!("Testing connection…"), theme.fg_muted),
@@ -1227,7 +1227,7 @@ fn connection_status(
             theme.fg_muted,
         ),
         Some(ConnectionTest::Succeeded(version)) => {
-            (tr!("Connection succeeded · Muxy %@", version), theme.accent)
+            (tr!("Connection succeeded · Gambeterm %@", version), theme.accent)
         }
         Some(ConnectionTest::NotInstalled(_)) => (
             tr!("SSH connected. Install muxy-server to finish setting up this server."),
@@ -1602,7 +1602,7 @@ pub(crate) fn render_password(
                 .text_color(theme.fg_muted)
                 .child(accessibility::label(
                     "server-password-hint",
-                    tr!("%@ · Muxy keeps it in memory until it quits.", &destination),
+                    tr!("%@ · Gambeterm keeps it in memory until it quits.", &destination),
                 )),
         )
         .child(controls::text_field(

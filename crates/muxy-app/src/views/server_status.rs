@@ -142,7 +142,7 @@ fn render(model: &AppModel, window: &Window, cx: &mut Context<AppModel>) -> AnyE
                 .text_color(theme.fg_muted)
                 .child(accessibility::label(
                     "server-popover-version",
-                    tr!("Muxy %@", version),
+                    tr!("Gambeterm %@", version),
                 ))
         }))
         .children(error.map(|error| {

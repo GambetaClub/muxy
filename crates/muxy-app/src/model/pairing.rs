@@ -39,7 +39,7 @@ fn pairing_failure(error: &ClientError) -> String {
         )
         .to_string(),
         ClientError::Io(error) => tr!(
-            "Can't reach the computer in this link (%@). Both computers must be on the same network or VPN. On macOS, also allow Muxy in System Settings → Privacy & Security → Local Network, then pair again.",
+            "Can't reach the computer in this link (%@). Both computers must be on the same network or VPN. On macOS, also allow Gambeterm in System Settings → Privacy & Security → Local Network, then pair again.",
             error.to_string()
         )
         .to_string(),
@@ -195,7 +195,7 @@ impl AppModel {
         cx: &mut Context<Self>,
     ) -> Result<ServerId, String> {
         if self.quitting != Quitting::Idle {
-            return Err(tr!("Muxy is quitting").to_string());
+            return Err(tr!("Gambeterm is quitting").to_string());
         }
         self.check_pairing(id, form, &invite.fingerprint)?;
         let endpoint = PairedServer {

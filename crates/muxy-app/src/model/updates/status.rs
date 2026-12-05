@@ -49,7 +49,7 @@ impl AppModel {
         if self.updates.replacing() && !waiting_for_sessions {
             return Some(UpdateDetails::new(
                 tr!("Restarting server…"),
-                tr!("Starting the server and reconnecting to Muxy."),
+                tr!("Starting the server and reconnecting to Gambeterm."),
             ));
         }
         if self.updates.phase == ServerUpdatePhase::Failed {

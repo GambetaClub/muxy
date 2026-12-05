@@ -996,7 +996,7 @@ impl AppModel {
                     && result == Ok(Some(TypedPathState::Missing))
                 {
                     let message = tr!(
-                        "Muxy will create \"%@\" on %@ and add it as a project.",
+                        "Gambeterm will create \"%@\" on %@ and add it as a project.",
                         &path,
                         &folders.name
                     )
@@ -1113,7 +1113,7 @@ impl AppModel {
         let path = PathBuf::from(path_service::to_native(&path_service::standardize(path)));
         if !path.exists() && create_if_missing {
             let message = tr!(
-                "Muxy will create \"%@\" and add it as a project.",
+                "Gambeterm will create \"%@\" and add it as a project.",
                 path.display().to_string()
             )
             .to_string();

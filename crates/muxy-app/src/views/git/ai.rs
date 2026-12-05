@@ -33,10 +33,10 @@ impl AiConfirmation {
     fn message(&self) -> String {
         match self.action {
             Action::Commit => {
-                tr!("Muxy will ask the AI provider for a commit message, then commit.").into()
+                tr!("Gambeterm will ask the AI provider for a commit message, then commit.").into()
             }
             Action::CreatePullRequest => tr!(
-                "Muxy will stage all changes, ask %@ for a branch name, title, and summary, then create the branch, commit, push, and open the pull request on GitHub.",
+                "Gambeterm will stage all changes, ask %@ for a branch name, title, and summary, then create the branch, commit, push, and open the pull request on GitHub.",
                 self.provider.name
             )
             .into(),

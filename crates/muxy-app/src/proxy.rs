@@ -88,7 +88,7 @@ pub(crate) fn run_tunnel(mut arguments: impl Iterator<Item = std::ffi::OsString>
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr(), "Muxy proxy: {error}");
+            let _ = writeln!(io::stderr(), "Gambeterm proxy: {error}");
             ExitCode::FAILURE
         }
     }

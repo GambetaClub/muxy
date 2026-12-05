@@ -930,8 +930,8 @@ static COMMANDS: &[CommandDef] = &[
     )
     .keywords("Manage Extensions settings installed marketplace")
     .run(AppModel::show_extensions_settings),
-    row::<ShowTip>(ShortcutId::ShowTip, Label::Key(tr_key!("Show Muxy Tip")))
-        .keywords("Show Muxy Tip Tips")
+    row::<ShowTip>(ShortcutId::ShowTip, Label::Key(tr_key!("Show Gambeterm Tip")))
+        .keywords("Show Gambeterm Tip Tips")
         .visible(tips_shown)
         .run(|model, _, cx| {
             if tips_shown(model) {

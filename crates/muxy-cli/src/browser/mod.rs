@@ -10,7 +10,7 @@ use crate::app::call_app;
 pub(crate) use args::Invocation;
 use args::Output;
 
-const INVALID_REPLY: &str = "invalid reply from Muxy";
+const INVALID_REPLY: &str = "invalid reply from Gambeterm";
 
 pub(crate) fn run(invocation: Invocation) -> Result<(), Box<dyn Error>> {
     let reply = call_app(
