@@ -1,6 +1,7 @@
 use minicbor::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 
+use crate::wire::cbor::open_enum;
 use crate::{
     ErrorCode, OperationId, ProjectDescriptor, ProjectId, ServerPath, validate_absolute_path,
     validate_relative_path,
@@ -156,15 +157,29 @@ pub enum GitAction {
         #[n(2)]
         expected_tree: String,
     },
-    #[n(37)]
-    TargetDiff {
-        #[n(0)]
-        directory: Option<ServerPath>,
-        #[n(1)]
-        line_limit: Option<u32>,
-    },
     #[n(38)]
     WatchWorktrees(#[n(0)] Vec<ServerPath>),
+    #[n(39)]
+    BranchChanges {
+        #[n(0)]
+        directory: Option<ServerPath>,
+    },
+    #[n(40)]
+    FileVersions(#[n(0)] GitFileVersionsRequest),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct GitFileVersionsRequest {
+    #[n(0)]
+    pub directory: ServerPath,
+    #[n(1)]
+    pub base: Option<String>,
+    #[n(2)]
+    pub tree: String,
+    #[n(3)]
+    pub old_path: Option<ServerPath>,
+    #[n(4)]
+    pub new_path: Option<ServerPath>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -383,7 +398,7 @@ pub struct GitPreviewFile {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
-pub struct GitTargetDiff {
+pub struct GitBranchChanges {
     #[n(0)]
     pub worktree: ServerPath,
     #[n(1)]
@@ -391,11 +406,51 @@ pub struct GitTargetDiff {
     #[n(2)]
     pub target: Option<String>,
     #[n(3)]
-    pub diff: GitRawDiff,
+    pub base: Option<String>,
     #[n(4)]
-    pub files: Vec<GitPreviewFile>,
+    pub tree: String,
     #[n(5)]
+    pub files: Vec<GitChangedFile>,
+    #[n(6)]
     pub worktrees: Vec<GitWorktree>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct GitChangedFile {
+    #[n(0)]
+    pub old_path: Option<ServerPath>,
+    #[n(1)]
+    pub new_path: Option<ServerPath>,
+    #[n(2)]
+    pub status: GitChangeStatus,
+    #[n(3)]
+    pub binary: bool,
+    #[n(4)]
+    pub image: bool,
+    #[n(5)]
+    pub added: u64,
+    #[n(6)]
+    pub removed: u64,
+}
+
+open_enum! {
+    #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+    pub enum GitChangeStatus {
+        Modified = 0,
+        Added = 1,
+        Deleted = 2,
+        Renamed = 3,
+        Untracked = 4,
+        TypeChanged = 5,
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct GitFileVersions {
+    #[n(0)]
+    pub old: Option<String>,
+    #[n(1)]
+    pub new: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -455,8 +510,10 @@ pub enum GitReply {
         #[n(1)]
         message: String,
     },
-    #[n(21)]
-    TargetDiff(#[n(0)] Option<Box<GitTargetDiff>>),
+    #[n(22)]
+    BranchChanges(#[n(0)] Option<Box<GitBranchChanges>>),
+    #[n(23)]
+    FileVersions(#[n(0)] Box<GitFileVersions>),
 }
 
 impl GitRequest {
@@ -517,12 +574,18 @@ impl GitRequest {
             GitAction::ChangesPreview { line_limit } | GitAction::StagedPreview { line_limit } => {
                 validate_line_limit(*line_limit)
             }
-            GitAction::TargetDiff {
-                directory,
-                line_limit,
-            } => {
-                validate_line_limit(*line_limit)?;
+            GitAction::BranchChanges { directory } => {
                 directory.as_ref().map_or(Ok(()), validate_absolute_path)
+            }
+            GitAction::FileVersions(request) => {
+                if request.old_path.is_none() && request.new_path.is_none() {
+                    return Err(ErrorCode::BadRequest);
+                }
+                validate_absolute_path(&request.directory)?;
+                request.base.as_deref().map_or(Ok(()), text)?;
+                text(&request.tree)?;
+                request.old_path.as_ref().map_or(Ok(()), file)?;
+                request.new_path.as_ref().map_or(Ok(()), file)
             }
             GitAction::WatchWorktrees(directories) => {
                 if directories.len() > 64 {
