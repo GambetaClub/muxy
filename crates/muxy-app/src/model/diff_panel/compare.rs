@@ -141,6 +141,61 @@ pub(crate) fn index_of_file_line(lines: &[Line], target: u32) -> usize {
         .unwrap_or(lines.len().saturating_sub(1))
 }
 
+const SYMBOLS: [&str; 11] = [
+    "fn",
+    "impl",
+    "trait",
+    "struct",
+    "enum",
+    "mod",
+    "class",
+    "def",
+    "function",
+    "interface",
+    "namespace",
+];
+
+fn indent(line: &str) -> Option<usize> {
+    let rest = line.trim_start();
+    (!rest.is_empty()).then(|| {
+        line[..line.len() - rest.len()]
+            .chars()
+            .map(|character| if character == '\t' { 4 } else { 1 })
+            .sum()
+    })
+}
+
+fn symbol(line: &str) -> Option<String> {
+    let words: Vec<&str> = line
+        .split(|character: char| !(character.is_alphanumeric() || character == '_'))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let at = words.iter().position(|word| SYMBOLS.contains(word))?;
+    let name = words.get(at + 1).filter(|name| !SYMBOLS.contains(name))?;
+    Some(format!("{} {name}", words[at]))
+}
+
+pub(crate) fn enclosing(lines: &[String], line: u32) -> Vec<String> {
+    let Some(mut depth) = lines[line as usize..].iter().find_map(|line| indent(line)) else {
+        return Vec::new();
+    };
+    let mut chain = Vec::new();
+    for text in lines[..line as usize].iter().rev() {
+        if depth == 0 {
+            break;
+        }
+        let Some(level) = indent(text).filter(|level| *level < depth) else {
+            continue;
+        };
+        depth = level;
+        if let Some(name) = symbol(text) {
+            chain.push(name);
+        }
+    }
+    chain.reverse();
+    chain
+}
+
 pub(crate) fn reveal(hidden: &mut Vec<Range<u32>>, start: u32, how: Reveal) {
     let Some(index) = hidden.iter().position(|region| region.start == start) else {
         return;

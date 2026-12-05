@@ -1225,6 +1225,7 @@ fn sync_list(
 fn hidden_bar(
     tab: TabId,
     region: Range<u32>,
+    symbols: &[String],
     entity: &gpui::WeakEntity<AppModel>,
     style: &Style,
 ) -> gpui::Div {
@@ -1305,6 +1306,16 @@ fn hidden_bar(
             },
             Reveal::All,
         ))
+        .when(!symbols.is_empty(), |bar| {
+            bar.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .px(m.spacing3())
+                    .text_color(theme.fg_dim)
+                    .child(symbols.join(" › ")),
+            )
+        })
 }
 
 #[allow(
@@ -1356,7 +1367,9 @@ fn compared(
         let row = match lines.get(index) {
             Some(Line::Row(row)) => row.to_owned(),
             Some(Line::Hidden(region)) => {
-                return hidden_bar(id, region.clone(), &entity, &item_style).into_any_element();
+                let symbols = compare::enclosing(&item_view.comparison.old, region.start);
+                return hidden_bar(id, region.clone(), &symbols, &entity, &item_style)
+                    .into_any_element();
             }
             None => return div().into_any_element(),
         };

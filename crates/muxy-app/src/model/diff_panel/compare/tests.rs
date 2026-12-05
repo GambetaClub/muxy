@@ -233,3 +233,26 @@ fn ruler_marks_sit_at_their_place_in_the_whole_modified_file() {
         ]
     );
 }
+
+#[test]
+fn the_hidden_lines_bar_names_the_symbols_around_its_first_line() {
+    let text = |source: &str| source.lines().map(str::to_owned).collect::<Vec<_>>();
+    let rust = text(
+        "pub struct Config {\n    pub name: String,\n}\n\nimpl Config {\n    pub fn new(name: &str) -> Self {\n        let name = name.to_owned();\n        Self { name }\n    }\n\n    pub fn describe(&self) -> String {\n        if self.name.is_empty() {\n            String::new()\n        } else {\n            self.name.clone()\n        }\n    }\n}\n",
+    );
+    let typescript = text(
+        "import { render } from './render';\n\nexport function main(): void {\n  const items = {\n    a: 1,\n  };\n  render(items);\n}\n",
+    );
+    let python = text(
+        "class Shape:\n    def area(self, width, height):\n        total = width * height\n        return total\n\n\ndef label(name):\n    return name.title()\n",
+    );
+
+    assert_eq!(enclosing(&rust, 7), ["impl Config", "fn new"]);
+    assert_eq!(enclosing(&rust, 14), ["impl Config", "fn describe"]);
+    assert_eq!(enclosing(&rust, 3), Vec::<String>::new());
+    assert_eq!(enclosing(&typescript, 4), ["function main"]);
+    assert_eq!(enclosing(&typescript, 6), ["function main"]);
+    assert_eq!(enclosing(&python, 3), ["class Shape", "def area"]);
+    assert_eq!(enclosing(&python, 7), ["def label"]);
+    assert_eq!(enclosing(&python, 6), Vec::<String>::new());
+}
