@@ -24,6 +24,7 @@ use crate::model::diff_panel::{
 };
 
 const INLINE_BELOW: f32 = 640.0;
+const RULER: f32 = 14.0;
 
 pub(crate) fn wrap(
     tab: &Tab,
@@ -703,7 +704,10 @@ fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
         .into_any_element()
 }
 
-#[allow(clippy::too_many_lines, reason = "The toolbar and the body of one file")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "The toolbar and the body of one file"
+)]
 fn file_body(
     tab: &Tab,
     panel: &DiffPanel,
@@ -1054,6 +1058,7 @@ fn compared(
         flash: panel.flash,
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
+    let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
     let entity = cx.entity().downgrade();
     let id = tab.id;
@@ -1089,7 +1094,7 @@ fn compared(
             .flex()
             .w_full()
             .child(half(Some(Side::Old)).flex_none().w(left_width(
-                width.get(),
+                width.get() - RULER,
                 ratio,
                 window.scale_factor(),
             )))
@@ -1100,7 +1105,8 @@ fn compared(
     .size_full()
     .font_family(style.family.clone());
     let wheel_width = Rc::clone(&panel.width);
-    div()
+    let ruler_strip = ruler(id, panel, &lines_for_ruler, &style, cx);
+    let container = div()
         .id("diff-panel-lines")
         .debug_selector(|| "diff-panel-lines".into())
         .relative()
@@ -1126,12 +1132,163 @@ fn compared(
                 if delta == px(0.0) {
                     return;
                 }
-                let limit = style.scroll_limit(wheel_width.get(), ratio, inline, window);
+                let limit = style.scroll_limit(wheel_width.get() - RULER, ratio, inline, window);
                 panel
                     .scroll_x
                     .set((panel.scroll_x.get() - delta).clamp(px(0.0), limit));
                 cx.notify();
             }),
+        );
+    div()
+        .flex()
+        .flex_1()
+        .min_h_0()
+        .child(container)
+        .child(ruler_strip)
+        .into_any_element()
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "A position on a ruler a few hundred pixels tall"
+)]
+fn share_total(total: usize) -> f32 {
+    total.max(1) as f32
+}
+
+fn share(index: usize, total: usize) -> f32 {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "A position on a ruler a few hundred pixels tall"
+    )]
+    let index = index as f32;
+    index / share_total(total)
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "The share is clamped to the list before it becomes an index"
+)]
+fn index_at(share: f32, total: usize) -> usize {
+    ((share * share_total(total)).max(0.0) as usize).min(total.saturating_sub(1))
+}
+
+fn ruler_marks(lines: &[Line]) -> Vec<(bool, f32, f32)> {
+    let total = lines.len().max(1);
+    let mut marks: Vec<(bool, f32, f32)> = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Line::Row(row) = line else { continue };
+        if row.change.is_none() {
+            continue;
+        }
+        let sides = [(false, row.old.is_some()), (true, row.new.is_some())];
+        for (right, marked) in sides {
+            if !marked {
+                continue;
+            }
+            let start = share(index, total);
+            let end = share(index + 1, total);
+            match marks.iter_mut().rev().find(|mark| mark.0 == right) {
+                Some(mark) if (mark.2 - start).abs() < f32::EPSILON => mark.2 = end,
+                _ => marks.push((right, start, end)),
+            }
+        }
+    }
+    marks
+}
+
+fn ruler(
+    tab: TabId,
+    panel: &DiffPanel,
+    lines: &[Line],
+    style: &Style,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let theme = &style.theme;
+    let total = lines.len().max(1);
+    let list_state = panel.list.clone();
+    let row_height = style.height;
+    let visible = move || {
+        let height = list_state.viewport_bounds().size.height;
+        (f32::from(height) / f32::from(row_height)).max(1.0)
+    };
+    let top = panel.list.logical_scroll_top().item_ix;
+    let shown = visible();
+    let (remove, add, slider) = (theme.diff_remove, theme.diff_add, theme.fg.opacity(0.2));
+    let bounds = Rc::new(std::cell::Cell::new(gpui::Bounds::<Pixels>::default()));
+    let measured = Rc::clone(&bounds);
+    let fraction = move |index: usize| share(index, total);
+    let marks = ruler_marks(lines);
+    let scroll = move |model: &mut AppModel, y: Pixels, cx: &mut Context<AppModel>| {
+        let area = bounds.get();
+        let Some(panel) = model.diff_panels.get(&tab) else {
+            return;
+        };
+        let share = f32::from(y - area.origin.y) / f32::from(area.size.height).max(1.0);
+        let target = share.clamp(0.0, 1.0) - visible() / 2.0 / share_total(total);
+        panel.list.scroll_to(ListOffset {
+            item_ix: index_at(target, total),
+            offset_in_item: px(0.0),
+        });
+        cx.notify();
+    };
+    let scroll = Rc::new(scroll);
+    let on_down = Rc::clone(&scroll);
+    div()
+        .id("diff-panel-ruler")
+        .debug_selector(|| "diff-panel-ruler".into())
+        .flex_none()
+        .w(px(RULER))
+        .h_full()
+        .border_l_1()
+        .border_color(theme.border)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |model, event: &gpui::MouseDownEvent, _, cx| {
+                on_down(model, event.position.y, cx);
+            }),
+        )
+        .on_mouse_move(
+            cx.listener(move |model, event: &gpui::MouseMoveEvent, _, cx| {
+                if event.pressed_button == Some(MouseButton::Left) {
+                    scroll(model, event.position.y, cx);
+                }
+            }),
+        )
+        .child(
+            canvas(
+                move |area, _, _| measured.set(area),
+                move |area, (), window, _| {
+                    let height = f32::from(area.size.height);
+                    let lane = area.size.width / 2.0;
+                    let at = |share: f32| area.origin.y + px(share * height);
+                    let top = fraction(top);
+                    let span = shown / share_total(total);
+                    window.paint_quad(gpui::fill(
+                        gpui::Bounds::new(
+                            gpui::point(area.origin.x, at(top)),
+                            gpui::size(area.size.width, px((span * height).max(8.0))),
+                        ),
+                        slider,
+                    ));
+                    for (right, start, end) in &marks {
+                        let x = if *right {
+                            area.origin.x + lane
+                        } else {
+                            area.origin.x
+                        };
+                        window.paint_quad(gpui::fill(
+                            gpui::Bounds::new(
+                                gpui::point(x, at(*start)),
+                                gpui::size(lane, px(((end - start) * height).max(3.0))),
+                            ),
+                            if *right { add } else { remove },
+                        ));
+                    }
+                },
+            )
+            .size_full(),
         )
         .into_any_element()
 }
