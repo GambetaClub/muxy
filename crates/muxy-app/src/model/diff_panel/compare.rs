@@ -41,6 +41,42 @@ pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
     lines
 }
 
+pub(crate) fn change_start(lines: &[Line], change: u32) -> Option<usize> {
+    lines
+        .iter()
+        .position(|line| matches!(line, Line::Row(row) if row.change == Some(change)))
+}
+
+pub(crate) fn step_change(
+    lines: &[Line],
+    count: usize,
+    current: Option<u32>,
+    top: usize,
+    forward: bool,
+) -> Option<u32> {
+    let count = u32::try_from(count).ok().filter(|count| *count > 0)?;
+    Some(match current.filter(|current| *current < count) {
+        Some(current) if forward => (current + 1) % count,
+        Some(current) => (current + count - 1) % count,
+        None => {
+            let starts = (0..count).map(|change| (change, change_start(lines, change)));
+            if forward {
+                starts
+                    .filter(|(_, start)| start.is_some_and(|start| start >= top))
+                    .map(|(change, _)| change)
+                    .next()
+                    .unwrap_or(0)
+            } else {
+                starts
+                    .filter(|(_, start)| start.is_some_and(|start| start < top))
+                    .map(|(change, _)| change)
+                    .next_back()
+                    .unwrap_or(count - 1)
+            }
+        }
+    })
+}
+
 pub(crate) fn reveal(hidden: &mut Vec<Range<u32>>, start: u32, how: Reveal) {
     let Some(index) = hidden.iter().position(|region| region.start == start) else {
         return;

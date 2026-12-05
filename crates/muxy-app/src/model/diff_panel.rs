@@ -8,7 +8,7 @@ use muxy_protocol::{
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-pub(crate) use compare::{Comparison, Line, Reveal, Row, lines};
+pub(crate) use compare::{Comparison, Line, Reveal, Row, change_start, lines};
 pub(crate) use files::Entry;
 pub(crate) use highlight::{Role, Spans};
 
@@ -32,11 +32,14 @@ pub(crate) struct DiffPanel {
     pub(crate) width: Rc<std::cell::Cell<f32>>,
     pub(crate) closed: HashSet<String>,
     pub(crate) hidden: Vec<std::ops::Range<u32>>,
+    pub(crate) flash: Option<u32>,
     pub(crate) files_closed: bool,
     pub(crate) focus: Option<gpui::FocusHandle>,
     pub(crate) files_scroll: gpui::ScrollHandle,
     pub(crate) revealed: std::cell::RefCell<Option<String>>,
 }
+
+pub(crate) const CONTEXT_ABOVE: usize = 5;
 
 pub(crate) struct Shown {
     pub(crate) inline: bool,
@@ -71,6 +74,7 @@ impl Default for DiffPanel {
             width: Rc::default(),
             closed: HashSet::new(),
             hidden: Vec::new(),
+            flash: None,
             files_closed: false,
             focus: None,
             files_scroll: gpui::ScrollHandle::new(),
@@ -186,7 +190,14 @@ impl AppModel {
         if let Some(panel) = self.diff_panels.get(&tab) {
             panel.shown.replace(None);
         }
-        self.edit_diff_settings(tab, |settings| settings.file = Some(path), cx);
+        self.edit_diff_settings(
+            tab,
+            |settings| {
+                settings.file = Some(path);
+                settings.change = None;
+            },
+            cx,
+        );
     }
 
     pub(crate) fn step_diff_file(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
@@ -212,6 +223,56 @@ impl AppModel {
             (Some(current), false) => current.saturating_sub(1),
         };
         self.select_diff_file(tab, order[next], cx);
+    }
+
+    pub(crate) fn step_active_diff_change(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if let Some(tab) = self.active_tab() {
+            self.step_diff_change(tab, forward, cx);
+        }
+    }
+
+    pub(crate) fn step_diff_change(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
+        let Some(current) = self.tab(tab).map(|tab| tab.diff.change) else {
+            return;
+        };
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        let next = {
+            let shown = panel.shown.borrow();
+            let (FileContent::Ready(view), Some(shown)) = (&panel.file, &*shown) else {
+                return;
+            };
+            let top = panel.list.logical_scroll_top().item_ix;
+            let count = view.comparison.changes.len();
+            let Some(next) = compare::step_change(&shown.lines, count, current, top, forward)
+            else {
+                return;
+            };
+            if let Some(start) = change_start(&shown.lines, next) {
+                panel.list.scroll_to(gpui::ListOffset {
+                    item_ix: start.saturating_sub(CONTEXT_ABOVE),
+                    offset_in_item: px(0.0),
+                });
+            }
+            next
+        };
+        panel.flash = Some(next);
+        self.edit_diff_settings(tab, |settings| settings.change = Some(next), cx);
+        cx.spawn(async move |model, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(700))
+                .await;
+            let _ = model.update(cx, |model, cx| {
+                if let Some(panel) = model.diff_panels.get_mut(&tab)
+                    && panel.flash == Some(next)
+                {
+                    panel.flash = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub(crate) fn reveal_diff_lines(

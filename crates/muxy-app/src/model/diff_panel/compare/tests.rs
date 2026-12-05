@@ -107,6 +107,36 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
 }
 
 #[test]
+fn change_navigation_starts_from_the_viewport_and_wraps_at_both_ends() {
+    let comparison = Comparison::new(
+        "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n",
+        "A\nb\nc\nd\nE\nf\ng\nh\ni\nJ\n",
+    );
+    let shown = lines(&comparison.side_by_side, &[]);
+    let count = comparison.changes.len();
+    assert_eq!(count, 3);
+    for (current, top, forward, next) in [
+        (None, 0, true, 0),
+        (None, 2, true, 1),
+        (None, 6, false, 1),
+        (None, 0, false, 2),
+        (None, 9, true, 2),
+        (None, 12, true, 0),
+        (Some(0), 0, true, 1),
+        (Some(2), 0, true, 0),
+        (Some(0), 0, false, 2),
+        (Some(7), 0, true, 0),
+    ] {
+        assert_eq!(
+            step_change(&shown, count, current, top, forward),
+            Some(next),
+            "{current:?} from {top} forward {forward}"
+        );
+    }
+    assert_eq!(step_change(&shown, 0, None, 0, true), None);
+}
+
+#[test]
 fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
     for (old, new, rows) in [
         (

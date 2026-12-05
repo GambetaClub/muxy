@@ -271,6 +271,8 @@ pub enum ShortcutId {
     ToggleDiffPanel,
     ToggleReader,
     CopyReaderText,
+    NextDiffChange,
+    PreviousDiffChange,
 }
 
 impl ShortcutId {
@@ -1791,6 +1793,18 @@ pub const ALL: &[Shortcut] = &[
     Shortcut {
         id: "copy_reader_text",
         keys: platform_keys!(&["cmd-shift-c"], &["ctrl-shift-alt-c"]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "next_diff_change",
+        keys: platform_keys!(&["alt-f5", "ctrl-alt-down"], &["alt-f5"]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "previous_diff_change",
+        keys: platform_keys!(&["shift-alt-f5", "ctrl-alt-up"], &["shift-alt-f5"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },

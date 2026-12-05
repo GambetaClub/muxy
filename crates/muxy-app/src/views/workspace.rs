@@ -59,6 +59,8 @@ actions!(
         ToggleAgentsPanel,
         ToggleAgentSessions,
         ToggleDiffPanel,
+        NextDiffChange,
+        PreviousDiffChange,
         ToggleReader,
         CopyReaderText,
         ToggleFullScreen,

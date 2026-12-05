@@ -17,7 +17,7 @@ use muxy_ui::tr;
 use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
-use crate::model::diff_panel::lines as compare_lines;
+use crate::model::diff_panel::{CONTEXT_ABOVE, change_start, lines as compare_lines};
 use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
     display_path, selected,
@@ -703,6 +703,7 @@ fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
         .into_any_element()
 }
 
+#[allow(clippy::too_many_lines, reason = "The toolbar and the body of one file")]
 fn file_body(
     tab: &Tab,
     panel: &DiffPanel,
@@ -728,6 +729,43 @@ fn file_body(
         .when(!file.binary, |toolbar| {
             toolbar.child(counts(file.added, file.removed, &model.theme))
         })
+        .when_some(
+            shown.map(|view| view.comparison.changes.len()),
+            |toolbar, count| {
+                toolbar
+                    .child(
+                        div()
+                            .debug_selector(|| "diff-panel-counter".into())
+                            .flex_none()
+                            .text_color(model.theme.fg_muted)
+                            .child(
+                                match tab.diff.change.filter(|change| (*change as usize) < count) {
+                                    Some(change) => tr!("%lld of %lld", change + 1, count),
+                                    None if count == 1 => tr!("1 change"),
+                                    None => tr!("%lld changes", count),
+                                },
+                            ),
+                    )
+                    .child(tool_button(
+                        "diff-panel-previous-change",
+                        Icon::ChevronUp,
+                        tr!("Previous Change"),
+                        false,
+                        model,
+                        move |model, _, cx| model.step_diff_change(id, false, cx),
+                        cx,
+                    ))
+                    .child(tool_button(
+                        "diff-panel-next-change",
+                        Icon::ChevronDown,
+                        tr!("Next Change"),
+                        false,
+                        model,
+                        move |model, _, cx| model.step_diff_change(id, true, cx),
+                        cx,
+                    ))
+            },
+        )
         .child(tool_button(
             "diff-panel-unchanged",
             Icon::ChevronsUpDown,
@@ -803,6 +841,7 @@ struct Style {
     height: Pixels,
     digits: usize,
     widest: usize,
+    flash: Option<u32>,
 }
 
 impl Style {
@@ -857,7 +896,13 @@ fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
     }
 }
 
-fn sync_list(panel: &DiffPanel, view: &FileView, inline: bool, lines: &Rc<[Line]>) {
+fn sync_list(
+    panel: &DiffPanel,
+    view: &FileView,
+    inline: bool,
+    lines: &Rc<[Line]>,
+    change: Option<u32>,
+) {
     let mut shown = panel.shown.borrow_mut();
     let same = shown
         .as_ref()
@@ -873,6 +918,12 @@ fn sync_list(panel: &DiffPanel, view: &FileView, inline: bool, lines: &Rc<[Line]
                     let (line_old, line_new) = anchor(line);
                     (old.is_some() && line_old >= old) || (old.is_none() && line_new >= new)
                 })
+            })
+            .or_else(|| {
+                change
+                    .filter(|_| shown.is_none())
+                    .and_then(|change| change_start(lines, change))
+                    .map(|start| start.saturating_sub(CONTEXT_ABOVE))
             })
             .unwrap_or(0);
         panel.list.reset(lines.len());
@@ -968,7 +1019,10 @@ fn hidden_bar(
         ))
 }
 
-#[allow(clippy::too_many_lines, reason = "The list and its scroll wiring read together")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "The list and its scroll wiring read together"
+)]
 fn compared(
     tab: &Tab,
     panel: &DiffPanel,
@@ -997,9 +1051,10 @@ fn compared(
             .ilog10() as usize
             + 1,
         widest: view.widest,
+        flash: panel.flash,
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
-    sync_list(panel, view, inline, &lines);
+    sync_list(panel, view, inline, &lines, tab.diff.change);
     let entity = cx.entity().downgrade();
     let id = tab.id;
     let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
@@ -1122,6 +1177,11 @@ fn half(
         _ => None,
     });
     let (background, strong, mark, mark_color) = tone(kind, theme);
+    let background = if row.change.is_some() && row.change == style.flash {
+        Some(theme.accent.opacity(0.25))
+    } else {
+        background
+    };
     let number_width = style.number_width(char_width);
     let number = |column: Side, line: Option<u32>| {
         div()

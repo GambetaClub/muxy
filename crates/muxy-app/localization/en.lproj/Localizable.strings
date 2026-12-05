@@ -79,6 +79,7 @@
 "%@; this app needs a version that speaks protocol V%lld, like %@. %@" = "%@; this app needs a version that speaks protocol V%lld, like %@. %@";
 "%lld Changes" = "%lld Changes";
 "%lld Existing Terminals" = "%lld Existing Terminals";
+"%lld changes" = "%lld changes";
 "%lld connecting" = "%lld connecting";
 "%lld failing" = "%lld failing";
 "%lld files" = "%lld files";
@@ -104,6 +105,7 @@
 "+ New Worktree" = "+ New Worktree";
 "1 Change" = "1 Change";
 "1 Existing Terminal" = "1 Existing Terminal";
+"1 change" = "1 change";
 "1 file" = "1 file";
 "1 hidden line" = "1 hidden line";
 "1 more project" = "1 more project";
@@ -1231,6 +1233,7 @@
 "New permissions: %@. After updating, review the permissions and enable the extension again." = "New permissions: %@. After updating, review the permissions and enable the extension again.";
 "New tab" = "New tab";
 "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings." = "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings.";
+"Next Change" = "Next Change";
 "Next File" = "Next File";
 "Next Project" = "Next Project";
 "Next Prompt" = "Next Prompt";
@@ -1415,6 +1418,7 @@
 "Press a key…" = "Press a key…";
 "Press a shortcut…" = "Press a shortcut…";
 "Previous 7 days" = "Previous 7 days";
+"Previous Change" = "Previous Change";
 "Previous File" = "Previous File";
 "Previous Project" = "Previous Project";
 "Previous Prompt" = "Previous Prompt";
@@ -2268,6 +2272,7 @@
 "new window" = "new window";
 "new workspace" = "new workspace";
 "new worktree" = "new worktree";
+"next diff change" = "next diff change";
 "next project" = "next project";
 "next prompt" = "next prompt";
 "next tab" = "next tab";
@@ -2292,6 +2297,7 @@
 "popover select next" = "popover select next";
 "popover select previous" = "popover select previous";
 "popover tab pressed" = "popover tab pressed";
+"previous diff change" = "previous diff change";
 "previous project" = "previous project";
 "previous prompt" = "previous prompt";
 "previous tab" = "previous tab";

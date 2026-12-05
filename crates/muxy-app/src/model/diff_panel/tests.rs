@@ -224,3 +224,24 @@ fn clicking_a_file_in_the_list_shows_it_and_the_arrows_walk_the_files(cx: &mut T
         (Some("notes.txt".into()), Some(path("notes.txt")))
     );
 }
+
+#[gpui::test]
+fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
+    let old = "line a\nline b\nline c\nline d\nline e\nline f\n";
+    let new = "line A\nline b\nline C\nline d\nline e\nline F\n";
+    let (view, tab, cx) = opened(cx, old, new, DiffSettings::default());
+    let mut click = |selector: &str| {
+        let button = shown(cx, selector).expect("change button").center();
+        cx.simulate_click(button, Modifiers::none());
+        settle(cx);
+        view.read_with(cx, |model, _| {
+            model.tab(tab).and_then(|tab| tab.diff.change)
+        })
+    };
+
+    assert_eq!(click("diff-panel-next-change"), Some(0));
+    assert_eq!(click("diff-panel-next-change"), Some(1));
+    assert_eq!(click("diff-panel-previous-change"), Some(0));
+    assert_eq!(click("diff-panel-previous-change"), Some(2));
+    assert_eq!(click("diff-panel-next-change"), Some(0));
+}
