@@ -6,7 +6,10 @@ fn row(old: Option<u32>, new: Option<u32>, change: Option<u32>) -> Row {
 
 #[test]
 fn a_changed_block_pairs_lines_side_by_side_and_stacks_them_inline() {
-    let comparison = Comparison::new("keep\nold1\nold2\nkeep2\n", "keep\nnew1\nkeep2\n");
+    let comparison = Comparison::new(
+        "keep\nlet a = 1;\nlet b = 2;\nkeep2\n",
+        "keep\nlet a = 10;\nkeep2\n",
+    );
 
     assert_eq!(
         comparison.side_by_side,
@@ -74,11 +77,55 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
             .collect::<String>()
     };
     let comparison = Comparison::new(
-        &format!("{}old\n{}", lines("a"), lines("b")),
-        &format!("{}new\n{}", lines("a"), lines("b")),
+        &format!("{}value = 1\n{}", lines("a"), lines("b")),
+        &format!("{}value = 2\n{}", lines("a"), lines("b")),
     );
     assert_eq!(hidden_regions(&comparison.side_by_side), [0..7, 14..21]);
 
     let short = Comparison::new("x\na\nb\nc\nd\ny\n", "X\na\nb\nc\nd\nY\n");
     assert_eq!(hidden_regions(&short.side_by_side), []);
+}
+
+#[test]
+fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
+    for (old, new, rows) in [
+        (
+            "fn parse() {\n    let (key, value) = line.split_once('=')?;\n    Some((key.trim().to_owned(), value.trim().to_owned()))\n}\n",
+            "fn parse() {\n    let (key, value) = line.split_once(':')?;\n    let key = key.trim();\n    if key.is_empty() {\n        return None;\n    }\n    Some((key.to_owned(), value.trim().to_owned()))\n}\n",
+            vec![
+                (Some(1), Some(1)),
+                (None, Some(2)),
+                (None, Some(3)),
+                (None, Some(4)),
+                (None, Some(5)),
+                (Some(2), Some(6)),
+            ],
+        ),
+        (
+            "{\n    pub retries: u32,\n    pub verbose: bool,\n}\n",
+            "{\n    pub attempts: u32,\n}\n",
+            vec![(Some(1), Some(1)), (Some(2), None)],
+        ),
+        (
+            "{\n    total += 1;\n}\n",
+            "{\n    render_everything(&window);\n}\n",
+            vec![(Some(1), None), (None, Some(1))],
+        ),
+    ] {
+        let comparison = Comparison::new(old, new);
+        let changed: Vec<_> = comparison
+            .side_by_side
+            .iter()
+            .filter(|row| row.change.is_some())
+            .map(|row| (row.old, row.new))
+            .collect();
+        assert_eq!(changed, rows, "{new}");
+        for row in &rows {
+            match *row {
+                (Some(line), None) => assert!(comparison.old_marks[line as usize].is_empty()),
+                (None, Some(line)) => assert!(comparison.new_marks[line as usize].is_empty()),
+                _ => {}
+            }
+        }
+    }
 }

@@ -3,6 +3,8 @@ use std::ops::Range;
 
 const CONTEXT: u32 = 3;
 const MIN_HIDDEN: u32 = 3;
+const SIMILAR: usize = 350;
+const ALIGN_CELLS: usize = 250_000;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Row {
@@ -74,28 +76,43 @@ impl Comparison {
         let index = u32::try_from(self.changes.len()).ok();
         let side_by_side = self.side_by_side.len();
         let inline = self.inline.len();
-        let longest = old.len().max(new.len());
-        for offset in 0..longest {
-            let offset = u32::try_from(offset).unwrap_or(u32::MAX);
-            let left = old
-                .start
-                .checked_add(offset)
-                .filter(|line| old.contains(line));
-            let right = new
-                .start
-                .checked_add(offset)
-                .filter(|line| new.contains(line));
-            if let (Some(left), Some(right)) = (left, right) {
-                let (old_marks, new_marks) =
-                    changed_ranges(&self.old[left as usize], &self.new[right as usize]);
-                self.old_marks[left as usize] = old_marks;
-                self.new_marks[right as usize] = new_marks;
+        let pairs = align(
+            &self.old[old.start as usize..old.end as usize],
+            &self.new[new.start as usize..new.end as usize],
+        );
+        let (mut left, mut right) = (old.start, new.start);
+        for (paired_left, paired_right) in pairs
+            .into_iter()
+            .map(|(left, right)| (old.start + left, new.start + right))
+            .chain([(old.end, new.end)])
+        {
+            self.side_by_side
+                .extend((left..paired_left).map(|line| Row {
+                    old: Some(line),
+                    new: None,
+                    change: index,
+                }));
+            self.side_by_side
+                .extend((right..paired_right).map(|line| Row {
+                    old: None,
+                    new: Some(line),
+                    change: index,
+                }));
+            if paired_left == old.end {
+                break;
             }
+            let (old_marks, new_marks) = changed_ranges(
+                &self.old[paired_left as usize],
+                &self.new[paired_right as usize],
+            );
+            self.old_marks[paired_left as usize] = old_marks;
+            self.new_marks[paired_right as usize] = new_marks;
             self.side_by_side.push(Row {
-                old: left,
-                new: right,
+                old: Some(paired_left),
+                new: Some(paired_right),
                 change: index,
             });
+            (left, right) = (paired_left + 1, paired_right + 1);
         }
         self.inline.extend(old.clone().map(|line| Row {
             old: Some(line),
@@ -154,6 +171,76 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
         start = end;
     }
     regions
+}
+
+fn bigrams(line: &str) -> Vec<(char, char)> {
+    let characters: Vec<char> = line.trim().chars().collect();
+    let mut bigrams: Vec<(char, char)> = characters
+        .windows(2)
+        .map(|pair| (pair[0], pair[1]))
+        .collect();
+    bigrams.sort_unstable();
+    bigrams
+}
+
+fn similarity(left: &[(char, char)], right: &[(char, char)]) -> usize {
+    if left.is_empty() || right.is_empty() {
+        return 0;
+    }
+    let (mut common, mut a, mut b) = (0, 0, 0);
+    while a < left.len() && b < right.len() {
+        match left[a].cmp(&right[b]) {
+            std::cmp::Ordering::Less => a += 1,
+            std::cmp::Ordering::Greater => b += 1,
+            std::cmp::Ordering::Equal => {
+                common += 1;
+                a += 1;
+                b += 1;
+            }
+        }
+    }
+    2000 * common / (left.len() + right.len())
+}
+
+fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
+    let old: Vec<_> = old.iter().map(|line| bigrams(line)).collect();
+    let new: Vec<_> = new.iter().map(|line| bigrams(line)).collect();
+    let score = |left: usize, right: usize| {
+        let score = similarity(&old[left], &new[right]);
+        (score >= SIMILAR).then_some(score)
+    };
+    let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    if old.len().saturating_mul(new.len()) > ALIGN_CELLS {
+        return (0..old.len().min(new.len()))
+            .filter(|&line| score(line, line).is_some())
+            .map(|line| (index(line), index(line)))
+            .collect();
+    }
+    let width = new.len() + 1;
+    let mut best = vec![0_usize; (old.len() + 1) * width];
+    for left in (0..old.len()).rev() {
+        for right in (0..new.len()).rev() {
+            let paired =
+                score(left, right).map_or(0, |score| score + best[(left + 1) * width + right + 1]);
+            best[left * width + right] = paired
+                .max(best[(left + 1) * width + right])
+                .max(best[left * width + right + 1]);
+        }
+    }
+    let (mut left, mut right, mut pairs) = (0, 0, Vec::new());
+    while left < old.len() && right < new.len() {
+        let here = best[left * width + right];
+        if here == best[(left + 1) * width + right] {
+            left += 1;
+        } else if here == best[left * width + right + 1] {
+            right += 1;
+        } else {
+            pairs.push((index(left), index(right)));
+            left += 1;
+            right += 1;
+        }
+    }
+    pairs
 }
 
 fn words(line: &str) -> Vec<&str> {
