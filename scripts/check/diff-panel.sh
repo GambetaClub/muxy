@@ -1,0 +1,98 @@
+#!/bin/bash
+. "$(dirname "$0")/lib.sh"
+bin="${DIFF_PANEL_BIN:-$bin}"
+out="${1:-$root/target/diff-panel}"
+only="${2:-}"
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/dfx.XXXXXX")
+trap 'cleanup; rm -rf "$fixture"' EXIT
+state="$MUXY_DIR/desktop-state.json"
+
+launch() {
+  "$bin/muxy-app" >>"$MUXY_DIR/app.log" 2>&1 &
+  app_pid=$!
+  window=
+  for _ in $(seq 40); do
+    window=$("$root/target/check/winid" "$app_pid") && break
+    sleep 0.25
+  done
+  [ -n "$window" ] || { tail -20 "$MUXY_DIR/app.log"; die "no app window"; }
+}
+
+quit() {
+  kill "$app_pid" 2>/dev/null && wait "$app_pid" 2>/dev/null
+  app_pid=
+}
+
+edit() {
+  python3 -I - "$state" "$@" <<'PY' || die "could not edit $state"
+import json, sys
+path, project, settings = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+with open(path) as file:
+    data = json.load(file)
+target = next(p for p in data["projects"] if p["name"] == project)
+data["window"]["current_project"] = target["id"]
+data["window"]["bounds"] = {"x": 80.0, "y": 60.0, "width": settings.pop("width", 1500.0), "height": 900.0}
+tab = target["tabs"][0]
+data["window"]["active_pane"] = tab["panes"][0]["id"]
+data["window"]["selected_tab"][target["id"]] = tab["id"]
+tab["diff_panel"] = True
+tab["diff_panel_ratio"] = settings.pop("ratio", 0.35)
+tab["diff"] = settings
+with open(path, "w") as file:
+    json.dump(data, file)
+PY
+}
+
+shoot() {
+  local name=$1 project=$2 settings=$3 wait=${4:-3}
+  case " $only " in "  ") ;; *" $name "*) ;; *) return ;; esac
+  edit "$project" "$settings"
+  launch
+  sleep "$wait"
+  screencapture -x -o -l "$window" "$out/$name.png" || die "screencapture of $name failed"
+  quit
+  echo "$out/$name.png"
+}
+
+theme() {
+  "$bin/muxy" config set appearance.dark_theme "$1" >/dev/null || die "theme $1 not accepted"
+  "$bin/muxy" config set appearance.light_theme "$1" >/dev/null || die "theme $1 not accepted"
+}
+
+rm -rf "$out" && mkdir -p "$out"
+"$root/scripts/check/build.sh" || die "swift helpers did not build"
+"$root/scripts/check/diff-fixture.sh" "$fixture/r" >/dev/null || die "fixture failed"
+"$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
+theme "Dark Modern"
+launch
+for project in feature clean plain; do
+  "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
+  session=$("$bin/muxy" session create "$project") || die "session create $project failed"
+  "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
+done
+for _ in $(seq 40); do
+  python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if all(p["tabs"] for p in d["projects"] if not p["home"]) else 1)' "$state" 2>/dev/null && break
+  sleep 0.25
+done
+quit
+
+shoot side-by-side-rust feature '{"layout":"side_by_side","file":"src/lib.rs"}'
+shoot inline-rust feature '{"layout":"inline","file":"src/lib.rs"}'
+shoot collapsed-ts feature '{"layout":"side_by_side","file":"web/app.ts"}'
+shoot whitespace-python feature '{"layout":"side_by_side","file":"tools/format.py"}'
+shoot added feature '{"file":"src/added.rs"}'
+shoot deleted feature '{"file":"src/old_module.rs"}'
+shoot renamed feature '{"file":"src/utils/strings.rs"}'
+shoot untracked feature '{"file":"notes/todo.txt"}'
+shoot binary feature '{"file":"assets/data.bin"}'
+shoot image feature '{"file":"assets/logo.png"}'
+shoot long-lines feature '{"layout":"side_by_side","file":"web/long.js"}'
+shoot json feature '{"file":"config.json"}'
+shoot markdown feature '{"file":"README.md"}'
+shoot narrow feature '{"file":"src/lib.rs","ratio":0.72}'
+shoot large feature '{"file":"gen/schema.ts"}' 6
+shoot empty clean '{}'
+shoot not-a-repo plain '{}'
+theme "Atom One Light"
+shoot light-side-by-side-rust feature '{"layout":"side_by_side","file":"src/lib.rs"}'
+shoot light-inline-rust feature '{"layout":"inline","file":"src/lib.rs"}'
