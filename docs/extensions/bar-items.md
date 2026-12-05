@@ -33,7 +33,7 @@ bar. Put an item there instead of the top bar when it opens something the user
 returns to, such as a panel, so the top bar stays short.
 
 - The rail starts collapsed. A button at the end of the top bar opens and
-  closes it, and Muxy remembers the choice. The button shows only while some
+  closes it, and Gambeterm remembers the choice. The button shows only while some
   extension has a visible rail item.
 - A popover opened from the rail appears to the left of its icon.
 - Users can turn the rail off in **Settings → Appearance → Show rail**. Rail

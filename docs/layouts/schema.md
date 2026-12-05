@@ -52,7 +52,7 @@ panes:
 
 A pane without a `size` gets the average size of its siblings. A size that
 is not a positive number is ignored. Shares are clamped so that no side of a
-split, as Muxy divides it in two, takes less than 15% or more than 85%.
+split, as Gambeterm divides it in two, takes less than 15% or more than 85%.
 
 ## Fields
 

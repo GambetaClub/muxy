@@ -28,7 +28,7 @@ the project. Handy for AI agents.
   choose **Replace**, **Append Below**, or **Discard**. Auto uses the first
   installed CLI, an empty model uses that CLI's default, and **Prompt
   instructions** starts with a built-in default you can edit or reset with
-  **Restore Default**. If the draft changes while the rewrite is running, Muxy
+  **Restore Default**. If the draft changes while the rewrite is running, Gambeterm
   keeps what you wrote. An empty draft is left alone.
 
 ## Files and images

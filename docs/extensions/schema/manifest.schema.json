@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://muxy.app/schema/manifest.schema.json",
-  "title": "Muxy Extension package.json",
-  "description": "Schema for published Muxy extension packages. Identity (name, version) lives at the top level of package.json; all Muxy manifest fields live under the `muxy` key. The app's loader is the source of truth (crates/muxy-app-core/src/extensions/manifest.rs); this schema adds publishing rules, such as a build script and names that pages can load under.",
+  "title": "Gambeterm Extension package.json",
+  "description": "Schema for published Gambeterm extension packages. Identity (name, version) lives at the top level of package.json; all Gambeterm manifest fields live under the `muxy` key. The app's loader is the source of truth (crates/muxy-app-core/src/extensions/manifest.rs); this schema adds publishing rules, such as a build script and names that pages can load under.",
   "type": "object",
   "required": ["name", "version", "scripts", "muxy"],
   "properties": {
@@ -33,7 +33,7 @@
     },
     "muxy": {
       "type": "object",
-      "description": "All Muxy-specific manifest fields. Entry/asset paths resolve against the build output (dist/).",
+      "description": "All Gambeterm-specific manifest fields. Entry/asset paths resolve against the build output (dist/).",
       "additionalProperties": false,
       "properties": {
         "$schema": {
@@ -50,7 +50,7 @@
         },
         "events": {
           "type": "array",
-          "description": "Workspace events this extension may subscribe to (pane.created, pane.closed, pane.focused, tab.created, tab.updated, tab.closed, tab.focused, panel.opened, panel.closed, popover.opened, popover.closed, modal.opened, modal.closed, project.switched, projects.changed, worktree.switched, worktree.headChanged, notification.posted, agent.status, file.changed, settings.changed, theme.changed, ui.changed, preferences.changed). worktree.offline is not emitted in Muxy 2. Same-extension `extension.*` events are local and are not declared here. Intercepting closes (muxy.lifecycle) needs no declaration.",
+          "description": "Workspace events this extension may subscribe to (pane.created, pane.closed, pane.focused, tab.created, tab.updated, tab.closed, tab.focused, panel.opened, panel.closed, popover.opened, popover.closed, modal.opened, modal.closed, project.switched, projects.changed, worktree.switched, worktree.headChanged, notification.posted, agent.status, file.changed, settings.changed, theme.changed, ui.changed, preferences.changed). worktree.offline is not emitted in Gambeterm. Same-extension `extension.*` events are local and are not declared here. Intercepting closes (muxy.lifecycle) needs no declaration.",
           "items": { "type": "string" },
           "uniqueItems": true
         },
@@ -65,12 +65,12 @@
         },
         "homeViews": {
           "type": "array",
-          "description": "Legacy field accepted for Muxy 1.x compatibility. Home views are not implemented in Muxy 2.",
+          "description": "Legacy field accepted for Muxy 1.x compatibility. Home views are not implemented in Gambeterm.",
           "items": { "$ref": "#/$defs/homeView" }
         },
         "fileOpeners": {
           "type": "array",
-          "description": "File openers this extension contributes. Muxy passes filePath plus optional line/column data to the referenced tabType when a terminal link opens a project file.",
+          "description": "File openers this extension contributes. Gambeterm passes filePath plus optional line/column data to the referenced tabType when a terminal link opens a project file.",
           "items": { "$ref": "#/$defs/fileOpener" }
         },
         "localizations": {
@@ -107,12 +107,12 @@
         },
         "settings": {
           "type": "array",
-          "description": "Preferences shown in Settings → Extensions. Muxy 2 does not yet expose their values to extension code; use storage for values needed at runtime.",
+          "description": "Preferences shown in Settings → Extensions. Gambeterm does not yet expose their values to extension code; use storage for values needed at runtime.",
           "items": { "$ref": "#/$defs/setting" }
         },
         "remoteMethods": {
           "type": "array",
-          "description": "Legacy field accepted for Muxy 1.x compatibility. Serving extension methods to mobile clients is not implemented in Muxy 2.",
+          "description": "Legacy field accepted for Muxy 1.x compatibility. Serving extension methods to mobile clients is not implemented in Gambeterm.",
           "items": { "$ref": "#/$defs/remoteMethod" }
         },
         "marketplace": {
@@ -392,7 +392,7 @@
       }
     },
     "sidebar": {
-      "description": "A single full-height webview that replaces Muxy's built-in left sidebar when the user selects it in Settings → Appearance → Active sidebar. At most one per extension.",
+      "description": "A single full-height webview that replaces Gambeterm's built-in left sidebar when the user selects it in Settings → Appearance → Active sidebar. At most one per extension.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "entry"],

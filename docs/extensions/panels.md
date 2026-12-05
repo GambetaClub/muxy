@@ -90,7 +90,7 @@ panel is open, except `transparent`.
 
 - The frame is fitted inside the window, and moved back in when the window
   shrinks. With `chrome: "standard"`, the header takes the top of the frame.
-- Muxy remembers where the user leaves a panel opened without an instance name.
+- Gambeterm remembers where the user leaves a panel opened without an instance name.
   Instances are the extension's to remember, with `onChange` below.
 - An extension keeps at most 32 panels open, docked and detached together.
 

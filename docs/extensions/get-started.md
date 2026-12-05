@@ -6,7 +6,7 @@ the top bar or a shortcut. To have a coding agent do this for you, see
 
 ## 1. Create the files
 
-An extension is a folder with a `package.json`. Muxy loads the folder's `dist/`
+An extension is a folder with a `package.json`. Gambeterm loads the folder's `dist/`
 build output when it has one, otherwise the folder itself, so a plain HTML page
 needs no build step.
 
@@ -65,7 +65,7 @@ pages don't load otherwise.
 4. Click the sparkles icon in the top bar, or press `Ctrl+Opt+H`.
 
 The extension shows an **Unpacked** badge. After editing, choose **Reload**.
-**Unload folder** removes it from Muxy and keeps your files.
+**Unload folder** removes it from Gambeterm and keeps your files.
 
 ## 3. Use a build tool
 

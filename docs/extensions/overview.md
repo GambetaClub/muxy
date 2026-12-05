@@ -5,7 +5,7 @@
 An extension is a web project that adds to the desktop app: tabs, panels,
 popovers, a sidebar, top bar, rail, and status bar items, palette commands,
 shortcuts, background logic, and app languages. You build it with any web
-tooling and Muxy loads the build output.
+tooling and Gambeterm loads the build output.
 
 Most extensions made for Muxy 1.x work unchanged. A few 1.x features are not
 available yet; see [Coming from 1.x](get-started.md#coming-from-1x).
@@ -45,7 +45,7 @@ for local and remote projects. Web requests run in the desktop app.
 
 ## Where extensions live
 
-Installed extensions live in the `extensions/<name>/` folder of Muxy's
+Installed extensions live in the `extensions/<name>/` folder of Gambeterm's
 [profile folder](../features/server.md#files). Each is the build output, with
 `package.json` at its root.
 
@@ -57,7 +57,7 @@ Extensions start disabled after installing or loading. The one exception is
 **Install & Enable** in the [welcome tour](../product/app-model.md#welcome-tour),
 which offers Files and Git with their permissions listed.
 
-Muxy checks installed marketplace extensions for updates at startup, every six
+Gambeterm checks installed marketplace extensions for updates at startup, every six
 hours while it stays open, and when you open **Settings → Extensions**. A dot on
 **Extensions** at the bottom of the sidebar marks available updates. They appear
 in the installed list. Use **Check for updates** on the **Installed** tab to

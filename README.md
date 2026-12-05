@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="packaging/macos/AppIcon.png" alt="Muxy" width="128" height="128">
+  <img src="packaging/macos/AppIcon.png" alt="Gambeterm" width="128" height="128">
 </p>
 
-<h1 align="center">Muxy</h1>
+<h1 align="center">Gambeterm</h1>
 
 <p align="center">Lightweight and Memory efficient terminal multiplexer built with Rust, GPUI and libghostty.</p>
 <p align="center"><a href="#install">Mac</a> | <a href="docs/user-guide/getting-started.md#windows-desktop-app">Windows</a> | <a href="docs/user-guide/getting-started.md#linux-desktop-app">Linux</a> | <a href="https://discord.gg/4eMXAmJQ2n">Discord</a></p>

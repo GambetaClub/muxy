@@ -1,6 +1,6 @@
 # Localizations
 
-Muxy is in English. A language pack is an extension that adds app languages.
+Gambeterm is in English. A language pack is an extension that adds app languages.
 Users find packs with **Settings → Appearance → Browse language extensions…**
 and pick one under **App language**. Text a pack doesn't translate stays in
 English.
@@ -51,5 +51,5 @@ localization/
   to 64 MiB. The bundle must not contain executable code.
 - Load errors go to the pack's log in **Settings → Extensions**.
 
-Muxy 2 uses new English strings, so packs made for 1.x load but translate only
+Gambeterm uses new English strings, so packs made for 1.x load but translate only
 part of the app.

@@ -1,6 +1,6 @@
 # Product model
 
-The things Muxy is made of, and who owns them.
+The things Gambeterm is made of, and who owns them.
 
 ## The pieces
 
@@ -71,11 +71,11 @@ folder. You can create one from a branch or add a worktree that already exists.
 It takes the branch name and its parent's color, and has its own tabs.
 Worktrees can't have children of their own.
 
-Worktrees made outside Muxy show up automatically. A new project shows
+Worktrees made outside Gambeterm show up automatically. A new project shows
 worktrees only if its repository already has some; turn them on or off from
 the project menu.
 
-After a worktree is deleted outside Muxy, its entry is removed automatically
+After a worktree is deleted outside Gambeterm, its entry is removed automatically
 if it has no tabs in this app and no terminal history.
 
 ```mermaid

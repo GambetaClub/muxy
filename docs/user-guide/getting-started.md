@@ -260,12 +260,12 @@ basics either way:
 2. **Open a terminal.** `Cmd+T` opens a tab in the project. `Cmd+N` opens one
    in Home.
 3. **Split it.** `Cmd+D` splits right, `Cmd+Shift+D` splits down.
-4. **Quit freely.** Terminals keep running in the background. Reopen Muxy and
+4. **Quit freely.** Terminals keep running in the background. Reopen Gambeterm and
    everything is where you left it.
 
 ## Next
 
-- [How Muxy works](../features/server.md): the server, sessions, and history.
+- [How Gambeterm works](../features/server.md): the server, sessions, and history.
 - [Projects](../features/projects.md), [Terminal](../features/terminal.md), and
   [Keyboard shortcuts](keyboard-shortcuts.md).
 - [Remote servers](../features/remote-servers.md).
