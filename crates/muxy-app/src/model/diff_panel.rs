@@ -693,6 +693,55 @@ impl AppModel {
         Some(directory.join(path.to_path_buf().ok()?))
     }
 
+    pub(crate) fn retry_diff(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        if matches!(panel.content, DiffContent::Ready(_)) {
+            panel.requested = None;
+            panel.file = FileContent::Loading;
+            self.sync_diff_file(tab, cx);
+        } else {
+            panel.source = None;
+            panel.content = DiffContent::Loading;
+            self.sync_diff_panels(cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn compute_diff_anyway(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(FileContent::Ready(view)) = self.diff_panels.get(&tab).map(|panel| &panel.file)
+        else {
+            return;
+        };
+        let request = view.request.clone();
+        let comparison = Rc::clone(&view.comparison);
+        let (old, new, ignore_whitespace) = (
+            comparison.old.join("\n"),
+            comparison.new.join("\n"),
+            comparison.ignore_whitespace,
+        );
+        let computed = cx
+            .background_spawn(async move { Comparison::exhaustive(&old, &new, ignore_whitespace) });
+        cx.spawn(async move |model, cx| {
+            let full = Rc::new(computed.await);
+            let _ = model.update(cx, |model, cx| {
+                let expanded = model.tab(tab).is_some_and(|tab| tab.diff.expanded);
+                if let Some(panel) = model.diff_panels.get_mut(&tab)
+                    && let FileContent::Ready(view) = &mut panel.file
+                    && view.request == request
+                    && Rc::ptr_eq(&view.comparison, &comparison)
+                {
+                    view.comparison = full;
+                    panel.shown.replace(None);
+                    panel.collapse(expanded);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     pub(crate) fn diff_reading_line(&self, tab: TabId) -> Option<u32> {
         let panel = self.diff_panels.get(&tab)?;
         let shown = panel.shown.borrow();

@@ -51,12 +51,33 @@ pub(crate) fn wrap(
         Some(DiffPanel {
             content: DiffContent::NotRepository,
             ..
-        }) => message(tr!("This folder is not in a Git repository"), model),
+        }) => state(
+            Icon::Folder,
+            tr!("This folder is not in a Git repository"),
+            None,
+            None,
+            model,
+            cx,
+        ),
         Some(DiffPanel {
             content: DiffContent::Failed(error),
             ..
-        }) => failure(error.clone().into(), model),
-        _ => message(tr!("Loading the diff…"), model),
+        }) => state(
+            Icon::TriangleAlert,
+            tr!("The changes could not be loaded"),
+            Some(error.clone().into()),
+            Some(tab.id),
+            model,
+            cx,
+        ),
+        _ => state(
+            Icon::GitCompare,
+            tr!("Loading the diff…"),
+            None,
+            None,
+            model,
+            cx,
+        ),
     };
     let width = model
         .diff_panels
@@ -101,43 +122,64 @@ pub(crate) fn wrap(
     )
 }
 
-fn message(text: SharedString, model: &AppModel) -> AnyElement {
+fn state(
+    icon: Icon,
+    title: SharedString,
+    detail: Option<SharedString>,
+    retry: Option<TabId>,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
     let m = model.metrics;
+    let theme = &model.theme;
+    let failed = retry.is_some();
     div()
+        .debug_selector(|| "diff-panel-state".into())
         .flex()
-        .flex_1()
-        .items_center()
-        .justify_center()
-        .p(m.spacing7())
-        .text_color(model.theme.fg_muted)
-        .text_size(m.font_body())
-        .child(div().max_w(px(420.0)).text_center().child(text))
-        .into_any_element()
-}
-
-fn failure(text: SharedString, model: &AppModel) -> AnyElement {
-    let m = model.metrics;
-    div()
-        .flex()
+        .flex_col()
         .flex_1()
         .items_center()
         .justify_center()
         .gap(m.spacing3())
         .p(m.spacing7())
-        .text_size(m.font_body())
         .child(
             svg()
-                .path(Icon::TriangleAlert.path())
-                .size(m.icon_md())
+                .path(icon.path())
+                .size(m.icon_xl())
                 .flex_none()
-                .text_color(model.theme.danger),
+                .text_color(if failed { theme.danger } else { theme.fg_muted }),
         )
         .child(
             div()
                 .max_w(px(420.0))
-                .text_color(model.theme.fg_muted)
-                .child(text),
+                .text_center()
+                .text_size(m.font_body())
+                .text_color(theme.fg)
+                .child(title),
         )
+        .children(detail.map(|detail| {
+            div()
+                .max_w(px(420.0))
+                .text_center()
+                .text_size(m.font_footnote())
+                .text_color(theme.fg_muted)
+                .child(detail)
+        }))
+        .children(retry.map(|tab| {
+            let entity = cx.entity().downgrade();
+            muxy_ui::controls::button(
+                muxy_ui::controls::Style {
+                    theme,
+                    metrics: &model.metrics,
+                },
+                "diff-panel-retry",
+                muxy_ui::controls::Button::secondary(&tr!("Retry")),
+                move |_, _, cx| {
+                    let _ = entity.update(cx, |model, cx| model.retry_diff(tab, cx));
+                },
+            )
+            .debug_selector(|| "diff-panel-retry".into())
+        }))
         .into_any_element()
 }
 
@@ -212,7 +254,7 @@ fn ready(
     let removed: u64 = changes.files.iter().map(|file| file.removed).sum();
     let heading = match &changes.target {
         Some(target) => tr!("%@ against %@", &branch, target),
-        None => tr!("No develop, main or master branch to compare with"),
+        None => branch.clone(),
     };
     let worktrees = (changes.worktrees.len() > 1 || panel.pinned.is_some())
         .then(|| worktree_picker(id, panel, changes, model, cx));
@@ -239,10 +281,24 @@ fn ready(
         .child(div().flex_1())
         .children(worktrees);
     let body = match &changes.target {
-        None => div().flex_1().into_any_element(),
-        Some(target) if changes.files.is_empty() => message(
-            tr!("%@ has no changes compared to %@", &branch, target),
+        None => state(
+            Icon::GitBranch,
+            tr!("No develop, main or master branch to compare with"),
+            Some(tr!(
+                "Create one of those branches to see what %@ changes.",
+                &branch
+            )),
+            None,
             model,
+            cx,
+        ),
+        Some(target) if changes.files.is_empty() => state(
+            Icon::CircleCheck,
+            tr!("%@ has no changes compared to %@", &branch, target),
+            None,
+            None,
+            model,
+            cx,
         ),
         Some(_) => match selected(changes, &tab.diff) {
             Some(file) => file_body(tab, panel, file, model, cx),
@@ -1022,23 +1078,41 @@ fn file_body(
         .child(separator(model))
         .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
-        binary_body(panel, file, model)
+        binary_body(id, panel, file, model, cx)
     } else if measured == 0.0 {
         div().flex_1().into_any_element()
     } else {
         match (&panel.file, shown) {
             (_, Some(view)) => compared(tab, panel, view, inline, model, cx),
-            (FileContent::Failed(error), None) => failure(error.clone().into(), model),
-            _ => div().flex_1().into_any_element(),
+            (FileContent::Failed(error), None) => state(
+                Icon::TriangleAlert,
+                tr!("This file could not be read"),
+                Some(error.clone().into()),
+                Some(id),
+                model,
+                cx,
+            ),
+            _ => state(
+                Icon::GitCompare,
+                tr!("Loading the diff…"),
+                None,
+                None,
+                model,
+                cx,
+            ),
         }
     };
     let finder = find_bar(tab, panel, model, cx);
+    let notice = shown
+        .filter(|view| view.comparison.stopped_early())
+        .map(|_| stopped_early(id, model, cx));
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_h_0()
         .child(toolbar)
+        .children(notice)
         .child(
             div()
                 .relative()
@@ -1129,7 +1203,13 @@ fn byte_size(bytes: u64) -> String {
     clippy::too_many_lines,
     reason = "The image and the plain binary layouts of one file"
 )]
-fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> AnyElement {
+fn binary_body(
+    id: TabId,
+    panel: &DiffPanel,
+    file: &GitChangedFile,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
     let view = match &panel.file {
@@ -1139,7 +1219,14 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
             view
         }
         FileContent::Failed(error) => {
-            return message(tr!("Binary file. %@", error), model);
+            return state(
+                Icon::TriangleAlert,
+                tr!("This file could not be read"),
+                Some(error.clone().into()),
+                Some(id),
+                model,
+                cx,
+            );
         }
         _ => return div().flex_1().into_any_element(),
     };
@@ -1245,6 +1332,54 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
                 .child(summary)
         }))
         .into_any_element()
+}
+
+fn stopped_early(id: TabId, model: &AppModel, cx: &mut Context<AppModel>) -> gpui::Div {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let entity = cx.entity().downgrade();
+    div()
+        .debug_selector(|| "diff-panel-stopped-early".into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(m.spacing3())
+        .px(m.spacing5())
+        .py(m.spacing2())
+        .bg(theme.warning.opacity(0.12))
+        .border_b_1()
+        .border_color(theme.border)
+        .text_size(m.font_footnote())
+        .child(
+            svg()
+                .path(Icon::TriangleAlert.path())
+                .size(m.icon_sm())
+                .flex_none()
+                .text_color(theme.warning),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_color(theme.fg)
+                .child(tr!(
+                    "This diff is large, so line pairing and moved code were approximated."
+                )),
+        )
+        .child(
+            muxy_ui::controls::button(
+                muxy_ui::controls::Style {
+                    theme,
+                    metrics: &model.metrics,
+                },
+                "diff-panel-compute-anyway",
+                muxy_ui::controls::Button::secondary(&tr!("Compute Exactly")),
+                move |_, _, cx| {
+                    let _ = entity.update(cx, |model, cx| model.compute_diff_anyway(id, cx));
+                },
+            )
+            .debug_selector(|| "diff-panel-compute-anyway".into()),
+        )
 }
 
 fn separator(model: &AppModel) -> gpui::Div {

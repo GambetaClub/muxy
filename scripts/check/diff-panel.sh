@@ -4,7 +4,7 @@ bin="${DIFF_PANEL_BIN:-$bin}"
 out="${1:-$root/target/diff-panel}"
 only="${2:-}"
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/dfx.XXXXXX")
-trap 'cleanup; rm -rf "$fixture"' EXIT
+trap 'cleanup; chmod -R u+rwX "$fixture" 2>/dev/null; rm -rf "$fixture"' EXIT
 state="$MUXY_DIR/desktop-state.json"
 
 launch() {
@@ -65,7 +65,7 @@ rm -rf "$out" && mkdir -p "$out"
 "$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
 theme "Dark Modern"
 launch
-for project in feature clean plain many; do
+for project in feature clean plain many orphan locked; do
   "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
   session=$("$bin/muxy" session create "$project") || die "session create $project failed"
   "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
@@ -109,6 +109,10 @@ shoot large feature '{"file":"gen/schema.ts"}' 6
 shoot many-files many '{"file":"many/part09/module_199.rs"}'
 shoot empty clean '{}'
 shoot not-a-repo plain '{}'
+shoot no-target orphan '{}'
+shoot error locked '{"file":"secret.txt"}'
+shoot loading feature '{"file":"gen/schema.ts"}' 0
+shoot stopped-early feature '{"file":"gen/routes.ts"}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'

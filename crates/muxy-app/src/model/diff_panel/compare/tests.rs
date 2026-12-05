@@ -368,3 +368,20 @@ fn moved_blocks_of_three_lines_or_more_are_found_whole_even_with_edits() {
         assert_eq!(found, expected, "{new}");
     }
 }
+
+#[test]
+fn a_huge_uneven_block_reports_stopping_early_unless_computed_exactly() {
+    let old = (0..600).fold(String::new(), |text, n| {
+        text + &format!("let route{n} = {n};\n")
+    });
+    let new = (0..700).fold(String::new(), |text, n| {
+        text + &format!("let path{n} = {};\n", n * 7)
+    });
+
+    let quick = Comparison::new(&old, &new, true);
+    let exact = Comparison::exhaustive(&old, &new, true);
+
+    assert!(quick.stopped_early());
+    assert!(!exact.stopped_early());
+    assert_eq!(exact.side_by_side.len(), quick.side_by_side.len());
+}
