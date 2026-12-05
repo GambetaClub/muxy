@@ -49,6 +49,7 @@
 "%@ runs an older Muxy that lists only folders inside %@. Update it there to browse others, or type a full path." = "%@ runs an older Muxy that lists only folders inside %@. Update it there to browse others, or type a full path.";
 "%@ unit" = "%@ unit";
 "%@ updates available" = "%@ updates available";
+"%@ used of %@" = "%@ used of %@";
 "%@ wants to delete a project." = "%@ wants to delete a project.";
 "%@ wants to make a network request." = "%@ wants to make a network request.";
 "%@ wants to modify the git repository." = "%@ wants to modify the git repository.";
@@ -73,6 +74,8 @@
 "%@. The commit is saved on %@; push it and open the pull request manually." = "%@. The commit is saved on %@; push it and open the pull request manually.";
 "%@. Your changes are still uncommitted on %@." = "%@. Your changes are still uncommitted on %@.";
 "%@: %@" = "%@: %@";
+"%@: %lld agents use %@." = "%@: %lld agents use %@.";
+"%@: 1 agent uses %@." = "%@: 1 agent uses %@.";
 "%@; this app needs a version that speaks protocol V%lld, like %@. %@" = "%@; this app needs a version that speaks protocol V%lld, like %@. %@";
 "%lld Changes" = "%lld Changes";
 "%lld Existing Terminals" = "%lld Existing Terminals";
@@ -86,6 +89,7 @@
 "%lld of %lld…" = "%lld of %lld…";
 "%lld offline" = "%lld offline";
 "%lld passed" = "%lld passed";
+"%lld processes of other users could not be read and are not listed." = "%lld processes of other users could not be read and are not listed.";
 "%lld running" = "%lld running";
 "%lld selected" = "%lld selected";
 "%lld unread notifications" = "%lld unread notifications";
@@ -103,6 +107,7 @@
 "1 more project" = "1 more project";
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
+"5 min ago" = "5 min ago";
 "A Git action is already pending" = "A Git action is already pending";
 "A Unicode range, such as U+E000-U+F8FF." = "A Unicode range, such as U+E000-U+F8FF.";
 "A color, cell-foreground, or cell-background. Leave empty to use the theme." = "A color, cell-foreground, or cell-background. Leave empty to use the theme.";
@@ -221,6 +226,7 @@
 "Another installation of the muxy command is in progress" = "Another installation of the muxy command is in progress";
 "Another pane shows this terminal too. Move both together." = "Another pane shows this terminal too. Move both together.";
 "App" = "App";
+"App %@ · Wired %@ · Compressed %@ · Swap %@" = "App %@ · Wired %@ · Compressed %@ · Swap %@";
 "App Badge" = "App Badge";
 "App Badge Fill" = "App Badge Fill";
 "App Fill" = "App Fill";
@@ -1066,6 +1072,7 @@
 "Lime" = "Lime";
 "Line spacing" = "Line spacing";
 "Line spacing from 1.1 to 2.0." = "Line spacing from 1.1 to 2.0.";
+"Line: used. Grey: swap. Strip: pressure." = "Line: used. Grey: swap. Strip: pressure.";
 "Link" = "Link";
 "Link Circle" = "Link Circle";
 "Link Circle Fill" = "Link Circle Fill";
@@ -1118,6 +1125,11 @@
 "Marketplaces" = "Marketplaces";
 "Maximize" = "Maximize";
 "Maximize Pane" = "Maximize Pane";
+"Memory" = "Memory";
+"Memory pressure is critical" = "Memory pressure is critical";
+"Memory pressure is high" = "Memory pressure is high";
+"Memory pressure is normal" = "Memory pressure is normal";
+"Memory: %@ used. %@." = "Memory: %@ used. %@.";
 "Menu" = "Menu";
 "Merge" = "Merge";
 "Merge %@ into %@ and push the updated branch?" = "Merge %@ into %@ and push the updated branch?";
@@ -1220,6 +1232,7 @@
 "No Group" = "No Group";
 "No SSH? Pair instead" = "No SSH? Pair instead";
 "No Shortcut" = "No Shortcut";
+"No Tab" = "No Tab";
 "No agent CLI is installed" = "No agent CLI is installed";
 "No agent found. Install Claude Code, Codex, or another supported agent." = "No agent found. Install Claude Code, Codex, or another supported agent.";
 "No agent sessions in this project" = "No agent sessions in this project";
@@ -1277,6 +1290,7 @@
 "Nothing to manage" = "Nothing to manage";
 "Notifications are turned off for Muxy in System Settings." = "Notifications are turned off for Muxy in System Settings.";
 "Notifications are turned off for Muxy in Windows Settings." = "Notifications are turned off for Muxy in Windows Settings.";
+"Now" = "Now";
 "OK" = "OK";
 "Off" = "Off";
 "Official" = "Official";
@@ -1320,6 +1334,7 @@
 "Optional teardown commands (review before enabling):" = "Optional teardown commands (review before enabling):";
 "Orange" = "Orange";
 "Order the worktree switcher by recent use" = "Order the worktree switcher by recent use";
+"Other Apps, Grouped by App Bundle or Process Name" = "Other Apps, Grouped by App Bundle or Process Name";
 "Other Servers" = "Other Servers";
 "Outline" = "Outline";
 "Output changed; search again" = "Output changed; search again";
@@ -1449,6 +1464,7 @@
 "Quitting Muxy never ends your terminals. To keep them when closing tabs or panes too, set Settings → General → Closing terminals → When closing tabs or panes to Detach." = "Quitting Muxy never ends your terminals. To keep them when closing tabs or panes too, set Settings → General → Closing terminals → When closing tabs or panes to Detach.";
 "Range" = "Range";
 "Reading changes" = "Reading changes";
+"Reading sessions…" = "Reading sessions…";
 "Ready" = "Ready";
 "Reattach to Right Panel" = "Reattach to Right Panel";
 "Reattach to Sidebar" = "Reattach to Sidebar";
@@ -1552,6 +1568,7 @@
 "Restart server…" = "Restart server…";
 "Restart the Server on %@?" = "Restart the Server on %@?";
 "Restart the server from Settings to use the imported default shell." = "Restart the server from Settings to use the imported default shell.";
+"Restart the server to see memory per session." = "Restart the server to see memory per session.";
 "Restarting or stopping this server ends all terminal sessions on %@, including sessions in other projects and clients." = "Restarting or stopping this server ends all terminal sessions on %@, including sessions in other projects and clients.";
 "Restarting or stopping this server ends all terminal sessions on this computer, including sessions in other projects and clients." = "Restarting or stopping this server ends all terminal sessions on this computer, including sessions in other projects and clients.";
 "Restarting server…" = "Restarting server…";
@@ -1680,6 +1697,7 @@
 "Servers" = "Servers";
 "Servers…" = "Servers…";
 "Services" = "Services";
+"Session" = "Session";
 "Session belongs to a different project" = "Session belongs to a different project";
 "Session exited" = "Session exited";
 "Session exited · Exit code %lld" = "Session exited · Exit code %lld";

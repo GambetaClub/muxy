@@ -48,6 +48,7 @@ mod views {
     pub(crate) mod floating_tab;
     pub(crate) mod font_picker;
     pub(crate) mod git;
+    pub(crate) mod memory;
     pub(crate) mod menu;
     pub(crate) mod move_drag;
     pub(crate) mod native_modal;
