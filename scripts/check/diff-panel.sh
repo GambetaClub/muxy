@@ -78,6 +78,8 @@ quit
 
 shoot side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
+shoot files-list feature '{"file":"src/utils/strings.rs"}'
+shoot files-tree feature '{"file":"src/utils/strings.rs","tree":true}'
 shoot collapsed-ts feature '{"file":"web/app.ts"}'
 shoot whitespace-python feature '{"file":"tools/format.py"}'
 shoot added feature '{"file":"src/added.rs"}'

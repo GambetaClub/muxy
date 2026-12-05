@@ -22,7 +22,8 @@ fn opened<'a>(
     let tab = state.open_terminal_tab(state.home().id).expect("tab");
     state.toggle_diff_panel(tab).expect("diff panel");
     state.set_diff_settings(tab, settings).expect("settings");
-    let (boot, _requests) = stub_boot(state);
+    let (boot, requests) = stub_boot(state);
+    std::mem::forget(requests);
     let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
     cx.simulate_resize(size(px(2000.0), px(800.0)));
     let (old, new) = (old.to_owned(), new.to_owned());
@@ -36,15 +37,17 @@ fn opened<'a>(
             target: Some("develop".into()),
             base: Some("base".into()),
             tree: "tree".into(),
-            files: vec![GitChangedFile {
-                old_path: Some(path("notes.txt")),
-                new_path: Some(path("notes.txt")),
-                status: GitChangeStatus::Modified,
-                binary: false,
-                image: false,
-                added: 1,
-                removed: 1,
-            }],
+            files: ["notes.txt", "docs/guide.txt"]
+                .map(|name| GitChangedFile {
+                    old_path: Some(path(name)),
+                    new_path: Some(path(name)),
+                    status: GitChangeStatus::Modified,
+                    binary: false,
+                    image: false,
+                    added: 1,
+                    removed: 1,
+                })
+                .into(),
             worktrees: Vec::new(),
         };
         model.receive_diff(
@@ -181,4 +184,39 @@ fn the_layout_button_switches_to_inline_with_one_number_per_changed_line(cx: &mu
             "{row}"
         );
     }
+}
+
+#[gpui::test]
+fn clicking_a_file_in_the_list_shows_it_and_the_arrows_walk_the_files(cx: &mut TestAppContext) {
+    let (view, tab, cx) = opened(cx, "a\n", "b\n", DiffSettings::default());
+    let requested = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            (
+                model.tab(tab).and_then(|tab| tab.diff.file.clone()),
+                panel
+                    .requested
+                    .as_ref()
+                    .and_then(|request| request.new_path.clone()),
+            )
+        })
+    };
+
+    let file = shown(cx, "diff-file-docs/guide.txt")
+        .expect("file row")
+        .center();
+    cx.simulate_click(file, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        requested(cx),
+        (Some("docs/guide.txt".into()), Some(path("docs/guide.txt")))
+    );
+
+    let next = shown(cx, "diff-files-next").expect("next file").center();
+    cx.simulate_click(next, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        requested(cx),
+        (Some("notes.txt".into()), Some(path("notes.txt")))
+    );
 }

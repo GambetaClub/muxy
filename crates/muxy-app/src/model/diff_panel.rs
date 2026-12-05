@@ -5,13 +5,15 @@ use muxy_protocol::{
     ErrorCode, GitAction, GitBranchChanges, GitChangedFile, GitFileVersionsRequest, GitReply,
     GitRequest, ProjectId, ServerPath,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 pub(crate) use compare::{Comparison, Row};
+pub(crate) use files::Entry;
 pub(crate) use highlight::{Role, Spans};
 
 mod compare;
+mod files;
 mod highlight;
 #[cfg(test)]
 mod tests;
@@ -28,6 +30,11 @@ pub(crate) struct DiffPanel {
     pub(crate) shown: std::cell::RefCell<Option<Shown>>,
     pub(crate) scroll_x: Rc<std::cell::Cell<Pixels>>,
     pub(crate) width: Rc<std::cell::Cell<f32>>,
+    pub(crate) closed: HashSet<String>,
+    pub(crate) files_closed: bool,
+    pub(crate) focus: Option<gpui::FocusHandle>,
+    pub(crate) files_scroll: gpui::ScrollHandle,
+    pub(crate) revealed: std::cell::RefCell<Option<String>>,
 }
 
 pub(crate) struct Shown {
@@ -49,6 +56,11 @@ impl Default for DiffPanel {
             shown: std::cell::RefCell::default(),
             scroll_x: Rc::default(),
             width: Rc::default(),
+            closed: HashSet::new(),
+            files_closed: false,
+            focus: None,
+            files_scroll: gpui::ScrollHandle::new(),
+            revealed: std::cell::RefCell::default(),
         }
     }
 }
@@ -154,6 +166,54 @@ impl AppModel {
         self.edit_diff_settings(tab, |settings| settings.file = Some(path), cx);
     }
 
+    pub(crate) fn step_diff_file(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
+        let Some(settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
+            return;
+        };
+        let Some(DiffContent::Ready(changes)) =
+            self.diff_panels.get(&tab).map(|panel| &panel.content)
+        else {
+            return;
+        };
+        let paths: Vec<String> = changes.files.iter().map(display_path).collect();
+        let order = files::order(&paths, settings.tree);
+        let current = selected(changes, &settings)
+            .map(display_path)
+            .and_then(|path| order.iter().position(|index| paths[*index] == path));
+        let Some(last) = order.len().checked_sub(1) else {
+            return;
+        };
+        let next = match (current, forward) {
+            (None, _) => 0,
+            (Some(current), true) => (current + 1).min(last),
+            (Some(current), false) => current.saturating_sub(1),
+        };
+        self.select_diff_file(tab, order[next], cx);
+    }
+
+    pub(crate) fn toggle_diff_folder(&mut self, tab: TabId, path: &str, cx: &mut Context<Self>) {
+        if let Some(panel) = self.diff_panels.get_mut(&tab) {
+            if !panel.closed.remove(path) {
+                panel.closed.insert(path.to_owned());
+            }
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn diff_entries(&self, tab: &Tab) -> Vec<Entry> {
+        match self.diff_panels.get(&tab.id) {
+            Some(DiffPanel {
+                content: DiffContent::Ready(changes),
+                closed,
+                ..
+            }) => {
+                let paths: Vec<String> = changes.files.iter().map(display_path).collect();
+                files::entries(&paths, tab.diff.tree, closed)
+            }
+            _ => Vec::new(),
+        }
+    }
+
     pub(crate) fn select_diff_worktree(
         &mut self,
         tab: TabId,
@@ -234,6 +294,9 @@ impl AppModel {
             .retain(|tab, _| open.iter().any(|(open, _, _)| open == tab));
         for (tab, project, directory) in open {
             let panel = self.diff_panels.entry(tab).or_default();
+            if panel.focus.is_none() {
+                panel.focus = Some(cx.focus_handle());
+            }
             let source = (project, panel.pinned.clone().unwrap_or(directory));
             if panel.source.as_ref() != Some(&source) {
                 panel.source = Some(source.clone());

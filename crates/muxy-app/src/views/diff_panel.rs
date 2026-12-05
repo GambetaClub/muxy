@@ -18,7 +18,8 @@ use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
 use crate::model::diff_panel::{
-    DiffContent, DiffPanel, FileContent, FileView, Role, Row, Shown, Spans, display_path, selected,
+    DiffContent, DiffPanel, Entry, FileContent, FileView, Role, Row, Shown, Spans, display_path,
+    selected,
 };
 
 const INLINE_BELOW: f32 = 640.0;
@@ -238,7 +239,7 @@ fn ready(
             model,
         ),
         Some(_) => match selected(changes, &tab.diff) {
-            Some(file) => file_body(tab, panel, changes, file, model, cx),
+            Some(file) => file_body(tab, panel, file, model, cx),
             None => div().flex_1().into_any_element(),
         },
     };
@@ -247,6 +248,10 @@ fn ready(
         .flex_col()
         .size_full()
         .child(header)
+        .when(
+            changes.target.is_some() && !changes.files.is_empty(),
+            |panel_body| panel_body.child(files_section(tab, panel, changes, model, cx)),
+        )
         .child(body)
         .into_any_element()
 }
@@ -371,49 +376,313 @@ fn file_label(file: &GitChangedFile) -> String {
     }
 }
 
-fn file_picker(
-    tab: TabId,
+#[allow(
+    clippy::too_many_lines,
+    reason = "The section header and its rows read together"
+)]
+fn files_section(
+    tab: &Tab,
+    panel: &DiffPanel,
     changes: &GitBranchChanges,
-    file: &GitChangedFile,
     model: &AppModel,
     cx: &mut Context<AppModel>,
 ) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
-    let items: Vec<Item> = changes
-        .files
-        .iter()
-        .enumerate()
-        .map(|(index, entry)| {
-            let counts = if entry.binary {
-                String::new()
+    let id = tab.id;
+    let open = !panel.files_closed;
+    let current = selected(changes, &tab.diff).map(display_path);
+    let title = div()
+        .id("diff-files-toggle")
+        .debug_selector(|| "diff-files-toggle".into())
+        .role(AriaRole::Button)
+        .aria_label(tr!("Changes"))
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .gap(m.spacing2())
+        .h_full()
+        .cursor_pointer()
+        .on_click(cx.listener(move |model, _, _, cx| {
+            if let Some(panel) = model.diff_panels.get_mut(&id) {
+                panel.files_closed = !panel.files_closed;
+                cx.notify();
+            }
+        }))
+        .child(
+            svg()
+                .path(
+                    if open {
+                        Icon::ChevronDown
+                    } else {
+                        Icon::ChevronRight
+                    }
+                    .path(),
+                )
+                .size(m.icon_sm())
+                .flex_none()
+                .text_color(theme.fg_muted),
+        )
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(tr!("Changes")),
+        )
+        .child(
+            div()
+                .px(m.spacing2())
+                .rounded(m.radius_sm())
+                .bg(theme.surface)
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(changes.files.len().to_string()),
+        );
+    let header = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(m.spacing1())
+        .h(m.control_medium())
+        .px(m.spacing3())
+        .child(title)
+        .child(tool_button(
+            "diff-files-previous",
+            Icon::ChevronUp,
+            tr!("Previous File"),
+            false,
+            model,
+            move |model, _, cx| model.step_diff_file(id, false, cx),
+            cx,
+        ))
+        .child(tool_button(
+            "diff-files-next",
+            Icon::ChevronDown,
+            tr!("Next File"),
+            false,
+            model,
+            move |model, _, cx| model.step_diff_file(id, true, cx),
+            cx,
+        ))
+        .child(tool_button(
+            "diff-files-tree",
+            if tab.diff.tree {
+                Icon::Checklist
             } else {
-                format!("  +{} −{}", entry.added, entry.removed)
-            };
-            Item::action(
-                format!(
-                    "{}  {}{counts}",
-                    status_letter(entry.status),
-                    file_label(entry)
-                ),
-                Command::DiffFile(tab, index),
-            )
-            .checked_if(std::ptr::eq(entry, file))
-        })
-        .collect();
+                Icon::Folder
+            },
+            if tab.diff.tree {
+                tr!("View as List")
+            } else {
+                tr!("View as Tree")
+            },
+            false,
+            model,
+            move |model, _, cx| {
+                model.edit_diff_settings(id, |settings| settings.tree = !settings.tree, cx);
+            },
+            cx,
+        ));
+    let entries = model.diff_entries(tab);
+    if open && *panel.revealed.borrow() != current {
+        let row = entries.iter().position(|entry| {
+            matches!(entry, Entry::File { index, .. } if changes.files.get(*index).map(display_path) == current)
+        });
+        if let Some(row) = row {
+            panel.files_scroll.scroll_to_item(row);
+            panel.revealed.replace(current.clone());
+        }
+    }
+    let rows: Vec<AnyElement> = if open {
+        entries
+            .into_iter()
+            .map(|entry| file_row(id, entry, changes, current.as_deref(), panel, model, cx))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let focus = panel.focus.clone();
     div()
-        .id("diff-panel-file")
-        .debug_selector(|| "diff-panel-file".into())
+        .flex()
+        .flex_col()
+        .flex_none()
+        .border_b_1()
+        .border_color(theme.border)
+        .child(header)
+        .when(open, |section| {
+            section.child(
+                div()
+                    .id("diff-files")
+                    .debug_selector(|| "diff-files".into())
+                    .when_some(focus, |list, focus| list.track_focus(&focus))
+                    .max_h(m.control_medium() * 8.0)
+                    .overflow_y_scroll()
+                    .track_scroll(&panel.files_scroll)
+                    .pb(m.spacing2())
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .focus(|style| style.border_color(theme.accent))
+                    .on_key_down(
+                        cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
+                            let forward = match event.keystroke.key.as_str() {
+                                "down" => true,
+                                "up" => false,
+                                _ => return,
+                            };
+                            cx.stop_propagation();
+                            model.step_diff_file(id, forward, cx);
+                        }),
+                    )
+                    .children(rows),
+            )
+        })
+        .into_any_element()
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "Folder and file rows share one layout"
+)]
+fn file_row(
+    id: TabId,
+    entry: Entry,
+    changes: &GitBranchChanges,
+    current: Option<&str>,
+    panel: &DiffPanel,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let depth = match &entry {
+        Entry::Folder { depth, .. } | Entry::File { depth, .. } => *depth,
+    };
+    let indent = m.spacing3() + m.spacing5() * f32::from(u16::try_from(depth).unwrap_or(0));
+    let row = |key: String| {
+        div()
+            .id(SharedString::from(key.clone()))
+            .debug_selector(move || key)
+            .flex()
+            .items_center()
+            .gap(m.spacing2())
+            .h(m.control_small())
+            .pl(indent)
+            .pr(m.spacing4())
+            .cursor_pointer()
+            .hover(|row| row.bg(theme.hover))
+    };
+    match entry {
+        Entry::Folder {
+            path, name, open, ..
+        } => row(format!("diff-folder-{path}"))
+            .on_click(cx.listener(move |model, _, _, cx| {
+                model.toggle_diff_folder(id, &path, cx);
+            }))
+            .child(
+                svg()
+                    .path(
+                        if open {
+                            Icon::ChevronDown
+                        } else {
+                            Icon::ChevronRight
+                        }
+                        .path(),
+                    )
+                    .size(m.icon_xs())
+                    .flex_none()
+                    .text_color(theme.fg_dim),
+            )
+            .child(
+                svg()
+                    .path(if open { Icon::FolderOpen } else { Icon::Folder }.path())
+                    .size(m.icon_sm())
+                    .flex_none()
+                    .text_color(theme.fg_muted),
+            )
+            .child(div().min_w_0().truncate().text_color(theme.fg).child(name))
+            .into_any_element(),
+        Entry::File {
+            index,
+            name,
+            folder,
+            ..
+        } => {
+            let file = &changes.files[index];
+            let path = display_path(file);
+            let chosen = current == Some(path.as_str());
+            let color = status_color(file.status, theme);
+            let detail = match (&file.old_path, &file.new_path) {
+                (Some(old), Some(new)) if old != new => {
+                    format!("← {}", String::from_utf8_lossy(&old.0))
+                }
+                _ if model.tab(id).is_some_and(|tab| tab.diff.tree) => String::new(),
+                _ => folder,
+            };
+            let focus = panel.focus.clone();
+            row(format!("diff-file-{path}"))
+                .when(chosen, |row| row.bg(theme.accent_soft))
+                .on_click(cx.listener(move |model, _, window, cx| {
+                    if let Some(focus) = &focus {
+                        window.focus(focus);
+                    }
+                    model.select_diff_file(id, index, cx);
+                }))
+                .child(div().flex_none().w(m.icon_xs()))
+                .child(
+                    svg()
+                        .path(Icon::File.path())
+                        .size(m.icon_sm())
+                        .flex_none()
+                        .text_color(theme.fg_muted),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w(gpui::relative(0.6))
+                        .truncate()
+                        .text_color(color)
+                        .when(file.status == GitChangeStatus::Deleted, |name| {
+                            name.line_through()
+                        })
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(m.font_caption())
+                        .text_color(theme.fg_dim)
+                        .child(detail),
+                )
+                .when(!file.binary, |row| {
+                    row.child(counts(file.added, file.removed, theme).text_size(m.font_caption()))
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .w(m.spacing5())
+                        .flex()
+                        .justify_end()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(color)
+                        .child(status_letter(file.status)),
+                )
+                .into_any_element()
+        }
+    }
+}
+
+fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
+    div()
         .flex()
         .min_w_0()
         .items_center()
         .gap(m.spacing3())
-        .h(m.control_small())
-        .px(m.spacing3())
-        .ml(-m.spacing3())
-        .rounded(m.radius_sm())
-        .cursor_pointer()
-        .hover(|button| button.bg(theme.hover))
         .child(
             div()
                 .flex_none()
@@ -428,27 +697,12 @@ fn file_picker(
                 .text_color(theme.fg)
                 .child(file_label(file)),
         )
-        .child(
-            svg()
-                .path(Icon::ChevronDown.path())
-                .size(m.icon_xs())
-                .flex_none()
-                .text_color(theme.fg_dim),
-        )
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                model.open_menu(items.clone(), event.position, window, cx);
-            }),
-        )
         .into_any_element()
 }
 
 fn file_body(
     tab: &Tab,
     panel: &DiffPanel,
-    changes: &GitBranchChanges,
     file: &GitChangedFile,
     model: &AppModel,
     cx: &mut Context<AppModel>,
@@ -466,7 +720,7 @@ fn file_body(
         _ => None,
     };
     let toolbar = bar(model)
-        .child(file_picker(id, changes, file, model, cx))
+        .child(file_title(file, model))
         .child(div().flex_1())
         .when(!file.binary, |toolbar| {
             toolbar.child(counts(file.added, file.removed, &model.theme))

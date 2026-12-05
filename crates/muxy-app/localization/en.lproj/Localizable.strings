@@ -1228,6 +1228,7 @@
 "New permissions: %@. After updating, review the permissions and enable the extension again." = "New permissions: %@. After updating, review the permissions and enable the extension again.";
 "New tab" = "New tab";
 "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings." = "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings.";
+"Next File" = "Next File";
 "Next Project" = "Next Project";
 "Next Prompt" = "Next Prompt";
 "Next Tab" = "Next Tab";
@@ -1411,6 +1412,7 @@
 "Press a key…" = "Press a key…";
 "Press a shortcut…" = "Press a shortcut…";
 "Previous 7 days" = "Previous 7 days";
+"Previous File" = "Previous File";
 "Previous Project" = "Previous Project";
 "Previous Prompt" = "Previous Prompt";
 "Previous Tab" = "Previous Tab";
@@ -2095,6 +2097,8 @@
 "Video" = "Video";
 "Video Fill" = "Video Fill";
 "View" = "View";
+"View as List" = "View as List";
+"View as Tree" = "View as Tree";
 "Viewfinder" = "Viewfinder";
 "Viewfinder Circle" = "Viewfinder Circle";
 "Violet" = "Violet";
