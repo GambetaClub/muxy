@@ -99,6 +99,8 @@ pub struct DiffSettings {
     pub find_case: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub find_match: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_moves: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

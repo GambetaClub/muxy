@@ -211,7 +211,7 @@ fn ruler_marks_sit_at_their_place_in_the_whole_modified_file() {
     new.extend(["x".into(), "y".into()]);
     let comparison = Comparison::new(&old.join("\n"), &new.join("\n"), true);
 
-    let marks: Vec<(Mark, u32, u32)> = ruler_marks(&comparison.changes, 100)
+    let marks: Vec<(Mark, u32, u32)> = ruler_marks(&comparison.changes, &comparison.moves, 100)
         .into_iter()
         .map(|(mark, span)| {
             let percent = |share: f32| {
@@ -294,4 +294,37 @@ fn find_counts_matches_in_row_order_once_per_unchanged_line() {
         ]
     );
     assert_eq!(exact.len(), 1);
+}
+
+#[test]
+fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
+    let checksum = "fn checksum(bytes: &[u8]) -> u32 {\n    let mut sum = 0u32;\n    for byte in bytes {\n        sum = sum.wrapping_mul(31).wrapping_add(u32::from(*byte));\n    }\n    sum\n}\n";
+    let middle = "pub struct Config {\n    pub name: String,\n}\n\npub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
+    let short = "fn one() {}\nfn two() {}\n";
+    let cases = [
+        (
+            format!("{checksum}\n{middle}"),
+            format!("{middle}\n{checksum}"),
+            vec![(0..7, 8..15, false)],
+        ),
+        (
+            format!("{checksum}\n{middle}"),
+            format!("{middle}\n{}", checksum.replace("31", "37")),
+            vec![(0..7, 8..15, true)],
+        ),
+        (
+            format!("{short}\n{middle}"),
+            format!("{middle}\n{short}"),
+            vec![],
+        ),
+    ];
+    for (old, new, expected) in cases {
+        let comparison = Comparison::new(&old, &new, true);
+        let found: Vec<(Range<u32>, Range<u32>, bool)> = comparison
+            .moves
+            .iter()
+            .map(|moved| (moved.old.clone(), moved.new.clone(), moved.edited))
+            .collect();
+        assert_eq!(found, expected, "{new}");
+    }
 }

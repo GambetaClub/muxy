@@ -892,6 +892,25 @@ fn file_body(
                     cx,
                 ))
                 .child(tool_button(
+                    "diff-panel-moves",
+                    Icon::Move,
+                    if tab.diff.hide_moves {
+                        tr!("Show Moves")
+                    } else {
+                        tr!("Hide Moves")
+                    },
+                    !tab.diff.hide_moves,
+                    model,
+                    move |model, _, cx| {
+                        model.edit_diff_settings(
+                            id,
+                            |settings| settings.hide_moves = !settings.hide_moves,
+                            cx,
+                        );
+                    },
+                    cx,
+                ))
+                .child(tool_button(
                     "diff-panel-whitespace",
                     Icon::Eye,
                     if tab.diff.whitespace {
@@ -1228,6 +1247,7 @@ struct Style {
     wrap: bool,
     selection: Option<DiffSelection>,
     found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
+    moves: bool,
 }
 
 impl Style {
@@ -1462,6 +1482,7 @@ fn compared(
         found: model
             .diff_matches(tab.id)
             .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
+        moves: !tab.diff.hide_moves,
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -1493,6 +1514,10 @@ fn compared(
                 char_width,
                 scroll_x,
                 &item_style,
+            )
+            .when_some(
+                moved_label(id, &item_view, row.1, side, &entity, &item_style),
+                |half, label| half.relative().child(label),
             )
         };
         if inline {
@@ -1778,6 +1803,10 @@ fn line_at(share: f32, total: u32) -> u32 {
     clippy::cast_sign_loss,
     reason = "A count of rows that fit in the viewport"
 )]
+#[allow(
+    clippy::too_many_lines,
+    reason = "The ruler's marks, slider and pointer handling share one canvas"
+)]
 fn ruler(
     tab: TabId,
     panel: &DiffPanel,
@@ -1802,10 +1831,20 @@ fn ruler(
         } else {
             compare::fraction(compare::file_line(lines, bottom), total)
         };
-    let (remove, add, slider) = (theme.diff_remove, theme.diff_add, theme.fg.opacity(0.2));
+    let (remove, add, move_color, slider) = (
+        theme.diff_remove,
+        theme.diff_add,
+        theme.accent,
+        theme.fg.opacity(0.2),
+    );
     let bounds = Rc::new(std::cell::Cell::new(gpui::Bounds::<Pixels>::default()));
     let measured = Rc::clone(&bounds);
-    let marks = compare::ruler_marks(&view.comparison.changes, total);
+    let shown_moves: &[compare::Move] = if style.moves {
+        &view.comparison.moves
+    } else {
+        &[]
+    };
+    let marks = compare::ruler_marks(&view.comparison.changes, shown_moves, total);
     let lines = Rc::clone(lines);
     let scroll = move |model: &mut AppModel, y: Pixels, cx: &mut Context<AppModel>| {
         let area = bounds.get();
@@ -1861,14 +1900,15 @@ fn ruler(
                         slider,
                     ));
                     for (mark, span) in &marks {
-                        let (x, color) = match mark {
-                            compare::Mark::Removed => (area.origin.x, remove),
-                            compare::Mark::Added => (area.origin.x + lane, add),
+                        let (x, width, color) = match mark {
+                            compare::Mark::Removed => (area.origin.x, lane, remove),
+                            compare::Mark::Added => (area.origin.x + lane, lane, add),
+                            compare::Mark::Moved => (area.origin.x, area.size.width, move_color),
                         };
                         window.paint_quad(gpui::fill(
                             gpui::Bounds::new(
                                 gpui::point(x, at(span.start)),
-                                gpui::size(lane, px(((span.end - span.start) * height).max(2.0))),
+                                gpui::size(width, px(((span.end - span.start) * height).max(2.0))),
                             ),
                             color,
                         ));
@@ -1878,6 +1918,70 @@ fn ruler(
             .size_full(),
         )
         .into_any_element()
+}
+
+fn moved_label(
+    tab: TabId,
+    view: &FileView,
+    row: Row,
+    side: Option<Side>,
+    entity: &gpui::WeakEntity<AppModel>,
+    style: &Style,
+) -> Option<AnyElement> {
+    if !style.moves || row.change.is_none() {
+        return None;
+    }
+    let all = &view.comparison.moves;
+    let (index, to_new, text, name) = match (side, row.old, row.new) {
+        (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => {
+            let index = all.iter().position(|found| found.old.start == old)?;
+            let moved = &all[index];
+            let text = if moved.edited {
+                tr!("Moved with changes to line %lld", moved.new.start + 1)
+            } else {
+                tr!("Moved to line %lld", moved.new.start + 1)
+            };
+            (index, true, text, "old")
+        }
+        (Some(Side::New) | None, _, Some(new)) => {
+            let index = all.iter().position(|found| found.new.start == new)?;
+            let moved = &all[index];
+            let text = if moved.edited {
+                tr!("Moved with changes from line %lld", moved.old.start + 1)
+            } else {
+                tr!("Moved from line %lld", moved.old.start + 1)
+            };
+            (index, false, text, "new")
+        }
+        _ => return None,
+    };
+    let entity = entity.clone();
+    let theme = &style.theme;
+    Some(
+        div()
+            .id(SharedString::from(format!("diff-move-{index}-{name}")))
+            .debug_selector(move || format!("diff-move-{index}-{name}"))
+            .absolute()
+            .top_0()
+            .right(style.metrics.spacing5())
+            .px(style.metrics.spacing5())
+            .rounded_sm()
+            .bg(theme.bg)
+            .border_1()
+            .border_color(theme.accent.opacity(0.5))
+            .text_color(theme.accent)
+            .text_size(style.size * 0.85)
+            .line_height(style.height - px(2.0))
+            .cursor_pointer()
+            .role(AriaRole::Button)
+            .aria_label(text.clone())
+            .child(text)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));
+            })
+            .into_any_element(),
+    )
 }
 
 fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str, Hsla) {
@@ -1924,7 +2028,23 @@ fn half(
         (None, Some(_)) => Some(Side::New),
         _ => None,
     });
-    let (background, strong, mark, mark_color) = tone(kind, theme);
+    let moved = style.moves
+        && match kind {
+            Some(Side::Old) => comparison.moved(old, None).is_some(),
+            Some(Side::New) => comparison.moved(None, new).is_some(),
+            None => false,
+        };
+    let (background, strong, mark, mark_color) = if moved {
+        let (_, _, mark, _) = tone(kind, theme);
+        (
+            Some(theme.accent.opacity(0.13)),
+            theme.accent.opacity(0.32),
+            mark,
+            theme.accent,
+        )
+    } else {
+        tone(kind, theme)
+    };
     let background = if row.change.is_some() && row.change == style.flash {
         Some(theme.accent.opacity(0.25))
     } else {
@@ -2137,6 +2257,7 @@ mod tests {
             wrap: false,
             selection: None,
             found: None,
+            moves: true,
         };
         let view = FileView {
             request: GitFileVersionsRequest {

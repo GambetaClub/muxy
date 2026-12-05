@@ -81,6 +81,107 @@ pub(crate) fn step_change(
 pub(crate) enum Mark {
     Removed,
     Added,
+    Moved,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Move {
+    pub(crate) old: Range<u32>,
+    pub(crate) new: Range<u32>,
+    pub(crate) edited: bool,
+}
+
+const MIN_MOVE: usize = 3;
+const MOVE_PAIRS: usize = 20_000;
+
+fn unchanged_pairs(left: &[&str], right: &[&str]) -> Vec<(usize, usize)> {
+    let mut input = InternedInput::default();
+    input.update_before(left.iter().copied());
+    input.update_after(right.iter().copied());
+    let diff = Diff::compute(Algorithm::Histogram, &input);
+    let (mut a, mut b, mut pairs) = (0, 0, Vec::new());
+    for hunk in diff.hunks() {
+        while a < hunk.before.start as usize {
+            pairs.push((a, b));
+            a += 1;
+            b += 1;
+        }
+        a = hunk.before.end as usize;
+        b = hunk.after.end as usize;
+    }
+    while a < left.len() && b < right.len() {
+        pairs.push((a, b));
+        a += 1;
+        b += 1;
+    }
+    pairs
+}
+
+pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Vec<Move> {
+    let removals: Vec<usize> = (0..changes.len())
+        .filter(|index| changes[*index].old.len() >= MIN_MOVE)
+        .collect();
+    let additions: Vec<usize> = (0..changes.len())
+        .filter(|index| changes[*index].new.len() >= MIN_MOVE)
+        .collect();
+    if removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
+        return Vec::new();
+    }
+    let text = |lines: &[String], range: &Range<u32>| -> Vec<String> {
+        lines[range.start as usize..range.end as usize]
+            .iter()
+            .map(|line| line.trim().to_owned())
+            .collect()
+    };
+    let mut candidates = Vec::new();
+    for &removal in &removals {
+        let left = text(old, &changes[removal].old);
+        let left: Vec<&str> = left.iter().map(String::as_str).collect();
+        for &addition in additions.iter().filter(|addition| **addition != removal) {
+            let right = text(new, &changes[addition].new);
+            let right: Vec<&str> = right.iter().map(String::as_str).collect();
+            let pairs: Vec<(usize, usize)> = unchanged_pairs(&left, &right)
+                .into_iter()
+                .filter(|(a, _)| !left[*a].is_empty())
+                .collect();
+            let (Some(first), Some(last)) = (pairs.first(), pairs.last()) else {
+                continue;
+            };
+            let span = (last.0 - first.0 + 1).max(last.1 - first.1 + 1);
+            if pairs.len() < MIN_MOVE || pairs.len() * 10 < span * 6 {
+                continue;
+            }
+            let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+            let old_start = changes[removal].old.start;
+            let new_start = changes[addition].new.start;
+            let moved = Move {
+                old: old_start + index(first.0)..old_start + index(last.0 + 1),
+                new: new_start + index(first.1)..new_start + index(last.1 + 1),
+                edited: left[first.0..=last.0] != right[first.1..=last.1],
+            };
+            candidates.push((pairs.len(), removal, addition, moved));
+        }
+    }
+    candidates.sort_by(|left, right| right.0.cmp(&left.0));
+    let (mut sources, mut targets, mut found) = (Vec::new(), Vec::new(), Vec::new());
+    for (_, removal, addition, moved) in candidates {
+        if !sources.contains(&removal) && !targets.contains(&addition) {
+            sources.push(removal);
+            targets.push(addition);
+            found.push(moved);
+        }
+    }
+    found.sort_by_key(|moved| moved.new.start);
+    found
+}
+
+impl Comparison {
+    pub(crate) fn moved(&self, old: Option<u32>, new: Option<u32>) -> Option<usize> {
+        self.moves.iter().position(|moved| {
+            old.is_some_and(|old| moved.old.contains(&old))
+                || new.is_some_and(|new| moved.new.contains(&new))
+        })
+    }
 }
 
 #[allow(
@@ -91,7 +192,11 @@ pub(crate) fn fraction(line: u32, total: u32) -> f32 {
     (line as f32 / total.max(1) as f32).min(1.0)
 }
 
-pub(crate) fn ruler_marks(changes: &[Change], total: u32) -> Vec<(Mark, Range<f32>)> {
+pub(crate) fn ruler_marks(
+    changes: &[Change],
+    moves: &[Move],
+    total: u32,
+) -> Vec<(Mark, Range<f32>)> {
     let mut marks = Vec::new();
     for change in changes {
         let at = change.new.start;
@@ -105,6 +210,20 @@ pub(crate) fn ruler_marks(changes: &[Change], total: u32) -> Vec<(Mark, Range<f3
                 fraction(at, total)..fraction(change.new.end, total),
             ));
         }
+    }
+    for moved in moves {
+        if let Some(change) = changes
+            .iter()
+            .find(|change| change.old.contains(&moved.old.start))
+        {
+            let at = change.new.start + (moved.old.start - change.old.start);
+            let end = at + (moved.old.end - moved.old.start);
+            marks.push((Mark::Moved, fraction(at, total)..fraction(end, total)));
+        }
+        marks.push((
+            Mark::Moved,
+            fraction(moved.new.start, total)..fraction(moved.new.end, total),
+        ));
     }
     marks
 }
@@ -238,6 +357,7 @@ pub(crate) struct Comparison {
     pub(crate) side_by_side: Vec<Row>,
     pub(crate) inline: Vec<Row>,
     pub(crate) changes: Vec<Change>,
+    pub(crate) moves: Vec<Move>,
     pub(crate) ignore_whitespace: bool,
 }
 
@@ -267,6 +387,7 @@ impl Comparison {
         }
         let end = u32::try_from(comparison.old.len()).unwrap_or(u32::MAX);
         comparison.unchanged(&mut old_line, &mut new_line, end);
+        comparison.moves = moves(&comparison.old, &comparison.new, &comparison.changes);
         comparison
     }
 

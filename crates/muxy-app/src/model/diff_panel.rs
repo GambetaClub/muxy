@@ -561,7 +561,7 @@ impl AppModel {
         self.reveal_diff_row(tab, found[next as usize].row, cx);
     }
 
-    fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
+    pub(crate) fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
         let Some((comparison, inline)) = self.shown_diff(tab) else {
             return;
         };
@@ -607,6 +607,37 @@ impl AppModel {
             });
         }
         cx.notify();
+    }
+
+    pub(crate) fn jump_to_move(
+        &mut self,
+        tab: TabId,
+        index: usize,
+        to_new: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((comparison, inline)) = self.shown_diff(tab) else {
+            return;
+        };
+        let Some(moved) = comparison.moves.get(index) else {
+            return;
+        };
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let target = rows.iter().position(|row| {
+            row.change.is_some()
+                && if to_new {
+                    row.new == Some(moved.new.start)
+                } else {
+                    row.old == Some(moved.old.start)
+                }
+        });
+        if let Some(row) = target.and_then(|row| u32::try_from(row).ok()) {
+            self.reveal_diff_row(tab, row, cx);
+        }
     }
 
     pub(crate) fn diff_file_location(&self, tab: TabId) -> Option<std::path::PathBuf> {
