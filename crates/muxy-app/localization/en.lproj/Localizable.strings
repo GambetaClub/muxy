@@ -1218,6 +1218,7 @@
 "Moved to line %lld" = "Moved to line %lld";
 "Moved with changes from line %lld" = "Moved with changes from line %lld";
 "Moved with changes to line %lld" = "Moved with changes to line %lld";
+"Moves were not searched: this diff has too many changed blocks" = "Moves were not searched: this diff has too many changed blocks";
 "Music Note" = "Music Note";
 "Music Note List" = "Music Note List";
 "Name" = "Name";

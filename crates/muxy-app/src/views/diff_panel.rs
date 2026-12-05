@@ -831,6 +831,7 @@ fn file_body(
         }
         _ => None,
     };
+    let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
     let toolbar = bar(model)
         .child(file_title(file, model))
         .child(div().flex_1())
@@ -894,7 +895,9 @@ fn file_body(
                 .child(tool_button(
                     "diff-panel-moves",
                     Icon::Move,
-                    if tab.diff.hide_moves {
+                    if moves_capped {
+                        tr!("Moves were not searched: this diff has too many changed blocks")
+                    } else if tab.diff.hide_moves {
                         tr!("Show Moves")
                     } else {
                         tr!("Hide Moves")

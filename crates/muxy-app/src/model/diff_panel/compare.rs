@@ -117,7 +117,7 @@ fn unchanged_pairs(left: &[&str], right: &[&str]) -> Vec<(usize, usize)> {
     pairs
 }
 
-pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Vec<Move> {
+pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Option<Vec<Move>> {
     let removals: Vec<usize> = (0..changes.len())
         .filter(|index| changes[*index].old.len() >= MIN_MOVE)
         .collect();
@@ -125,7 +125,7 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Vec<M
         .filter(|index| changes[*index].new.len() >= MIN_MOVE)
         .collect();
     if removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
-        return Vec::new();
+        return None;
     }
     let text = |lines: &[String], range: &Range<u32>| -> Vec<String> {
         lines[range.start as usize..range.end as usize]
@@ -172,7 +172,7 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Vec<M
         }
     }
     found.sort_by_key(|moved| moved.new.start);
-    found
+    Some(found)
 }
 
 impl Comparison {
@@ -358,6 +358,7 @@ pub(crate) struct Comparison {
     pub(crate) inline: Vec<Row>,
     pub(crate) changes: Vec<Change>,
     pub(crate) moves: Vec<Move>,
+    pub(crate) moves_capped: bool,
     pub(crate) ignore_whitespace: bool,
 }
 
@@ -387,7 +388,10 @@ impl Comparison {
         }
         let end = u32::try_from(comparison.old.len()).unwrap_or(u32::MAX);
         comparison.unchanged(&mut old_line, &mut new_line, end);
-        comparison.moves = moves(&comparison.old, &comparison.new, &comparison.changes);
+        match moves(&comparison.old, &comparison.new, &comparison.changes) {
+            Some(found) => comparison.moves = found,
+            None => comparison.moves_capped = true,
+        }
         comparison
     }
 
