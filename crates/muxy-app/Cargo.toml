@@ -30,6 +30,10 @@ muxy-protocol = { path = "../muxy-protocol" }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.4", features = ["fs", "system"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+libproc = "0.14.11"
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_System_Com",

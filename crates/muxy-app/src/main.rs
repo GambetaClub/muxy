@@ -15,6 +15,8 @@ mod extensions;
 mod instance;
 #[cfg(test)]
 mod localization_tests;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod memory;
 mod model;
 mod navigation;
 mod opener;
