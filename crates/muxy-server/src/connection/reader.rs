@@ -496,6 +496,9 @@ pub(super) fn ordered_request(
             ReplyBody::RemoteAccess(registry.revoke_device(device)?)
         }
         RequestBody::ListSessions => ReplyBody::Sessions(registry.list()),
+        RequestBody::ListSessionProcesses => {
+            ReplyBody::SessionProcesses(registry.session_processes())
+        }
         RequestBody::CreateSession {
             project,
             operation,

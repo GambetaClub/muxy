@@ -219,6 +219,14 @@ fn samples_cover_every_message_variant_once_and_use_the_right_channel() {
                 ..
             } => ("ImagesShared", ChannelKind::Control),
             Message::Request {
+                body: RequestBody::ListSessionProcesses,
+                ..
+            } => ("ListSessionProcesses", ChannelKind::Control),
+            Message::Reply {
+                body: ReplyBody::SessionProcesses(_),
+                ..
+            } => ("SessionProcesses", ChannelKind::Control),
+            Message::Request {
                 body: RequestBody::ImageFrames { .. },
                 ..
             } => ("ImageFramesRequest", ChannelKind::Control),
@@ -782,6 +790,8 @@ fn samples_cover_every_message_variant_once_and_use_the_right_channel() {
             "ImagesStreamed",
             "ShareImages",
             "ImagesShared",
+            "ListSessionProcesses",
+            "SessionProcesses",
             "ImageFramesRequest",
             "ImageFramesReply",
             "FrameWithImages",

@@ -236,6 +236,8 @@ pub enum RequestBody {
     ListEntries(#[n(0)] ServerPath),
     #[n(56)]
     ShareImages,
+    #[n(57)]
+    ListSessionProcesses,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -369,6 +371,8 @@ pub enum ReplyBody {
     Entries(#[n(0)] Vec<crate::PathEntry>),
     #[n(49)]
     ImagesShared,
+    #[n(50)]
+    SessionProcesses(#[n(0)] Vec<crate::SessionProcess>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]

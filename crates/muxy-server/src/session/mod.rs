@@ -209,6 +209,7 @@ impl Published {
 #[derive(Clone, Debug)]
 pub struct SessionHandle {
     info: SessionInfo,
+    pid: u32,
     published: Arc<Published>,
     commands: Sender<OwnerEvent>,
 }
@@ -216,11 +217,13 @@ pub struct SessionHandle {
 impl SessionHandle {
     pub(crate) fn new(
         info: SessionInfo,
+        pid: u32,
         commands: Sender<OwnerEvent>,
         published: Arc<Published>,
     ) -> Self {
         Self {
             info,
+            pid,
             published,
             commands,
         }
@@ -232,6 +235,13 @@ impl SessionHandle {
 
     pub fn id(&self) -> SessionId {
         self.info.id
+    }
+
+    pub(crate) fn process(&self) -> muxy_protocol::SessionProcess {
+        muxy_protocol::SessionProcess {
+            session: self.info.id,
+            pid: self.pid,
+        }
     }
 
     pub fn info(&self) -> SessionInfo {
@@ -268,6 +278,6 @@ impl SessionHandle {
         };
         let (commands, received) = std::sync::mpsc::channel();
         let published = Arc::new(Published::new(&info, Arc::default()));
-        (Self::new(info, commands, published), received)
+        (Self::new(info, 0, commands, published), received)
     }
 }

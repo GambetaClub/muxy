@@ -222,6 +222,13 @@ impl Client {
         }
     }
 
+    pub fn session_processes(&self) -> Result<Vec<muxy_protocol::SessionProcess>, ClientError> {
+        match self.request(RequestBody::ListSessionProcesses)? {
+            ReplyBody::SessionProcesses(processes) => Ok(processes),
+            other => Err(ClientError::UnexpectedReply(Box::new(other))),
+        }
+    }
+
     pub fn create_session(&self, directory: &Path, size: Size) -> Result<SessionInfo, ClientError> {
         let home = self.catalog_page(None, None)?.home;
         self.create_project_session(home, muxy_protocol::OperationId::new(), directory, size)
