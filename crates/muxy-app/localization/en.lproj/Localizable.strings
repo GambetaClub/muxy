@@ -977,6 +977,7 @@
 "Hidden" = "Hidden";
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
+"Hide Changed Files" = "Hide Changed Files";
 "Hide Changes" = "Hide Changes";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
@@ -1762,6 +1763,7 @@
 "Show 20 More Lines Below" = "Show 20 More Lines Below";
 "Show All" = "Show All";
 "Show All Projects" = "Show All Projects";
+"Show Changed Files" = "Show Changed Files";
 "Show Changes" = "Show Changes";
 "Show Floating Terminal Only in Its Project" = "Show Floating Terminal Only in Its Project";
 "Show Floating Terminal in All Projects" = "Show Floating Terminal in All Projects";

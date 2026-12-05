@@ -258,27 +258,38 @@ fn ready(
     };
     let worktrees = (changes.worktrees.len() > 1 || panel.pinned.is_some())
         .then(|| worktree_picker(id, panel, changes, model, cx));
+    let listed = changes.target.is_some() && !changes.files.is_empty();
+    let (toggle, buttons) = files_controls(tab, model, cx);
     let header = bar(model)
+        .when(listed, |header| header.child(toggle))
         .child(
             div()
-                .min_w_0()
+                .flex_none()
+                .max_w_full()
                 .truncate()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.fg)
                 .child(heading),
         )
         .when(changes.target.is_some(), |header| {
-            header
-                .child(div().flex_none().text_color(theme.fg_muted).child(
-                    if changes.files.len() == 1 {
-                        tr!("1 file")
-                    } else {
-                        tr!("%lld files", changes.files.len())
-                    },
-                ))
-                .child(counts(added, removed, theme))
+            header.child(
+                div()
+                    .flex()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .gap(model.metrics.spacing3())
+                    .child(div().flex_none().text_color(theme.fg_muted).child(
+                        if changes.files.len() == 1 {
+                            tr!("1 file")
+                        } else {
+                            tr!("%lld files", changes.files.len())
+                        },
+                    ))
+                    .child(counts(added, removed, theme)),
+            )
         })
         .child(div().flex_1())
+        .when(listed, |header| header.child(buttons))
         .children(worktrees);
     let body = match &changes.target {
         None => state(
@@ -305,23 +316,8 @@ fn ready(
             None => div().flex_1().into_any_element(),
         },
     };
-    let below = if changes.target.is_none() || changes.files.is_empty() {
+    let below = if !listed || tab.diff.files_closed {
         body
-    } else if tab.diff.files_closed {
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .child(
-                div()
-                    .flex_none()
-                    .border_b_1()
-                    .border_color(theme.border)
-                    .child(files_section(tab, panel, changes, None, model, cx)),
-            )
-            .child(body)
-            .into_any_element()
     } else {
         files_split(tab, panel, changes, body, model, cx)
     };
@@ -457,15 +453,14 @@ fn files_split(
 ) -> AnyElement {
     let m = model.metrics;
     let total = panel.height.get();
-    let header = f32::from(m.control_medium());
     let row = f32::from(m.control_small());
     let rows = share_total(model.diff_entries(tab).len());
     let available = (total - 1.0).max(1.0);
     let ratio = tab
         .diff
         .files_ratio
-        .unwrap_or_else(|| ((header + row * rows + 2.0) / available).min(1.0 / 3.0));
-    let fit = ((available * ratio).round() - header - 2.0).max(0.0);
+        .unwrap_or_else(|| ((row * rows + 2.0) / available).min(1.0 / 3.0));
+    let fit = ((available * ratio).round() - 2.0).max(0.0);
     let list = px((fit / row).floor() * row + 2.0);
     let height = Rc::clone(&panel.height);
     div()
@@ -492,7 +487,7 @@ fn files_split(
             Axis::Vertical,
             ratio,
             [
-                files_section(tab, panel, changes, Some(list), model, cx),
+                files_section(tab, panel, changes, list, model, cx),
                 div()
                     .flex()
                     .flex_col()
@@ -509,76 +504,41 @@ fn files_split(
     clippy::too_many_lines,
     reason = "The section header and its rows read together"
 )]
-fn files_section(
+fn files_controls(
     tab: &Tab,
-    panel: &DiffPanel,
-    changes: &GitBranchChanges,
-    list_height: Option<Pixels>,
     model: &AppModel,
     cx: &mut Context<AppModel>,
-) -> AnyElement {
-    let m = model.metrics;
-    let theme = &model.theme;
+) -> (impl IntoElement, impl IntoElement) {
     let id = tab.id;
-    let open = list_height.is_some();
-    let current = selected(changes, &tab.diff).map(display_path);
-    let title = div()
-        .id("diff-files-toggle")
-        .debug_selector(|| "diff-files-toggle".into())
-        .role(AriaRole::Button)
-        .aria_label(tr!("Changes"))
-        .flex()
-        .flex_1()
-        .min_w_0()
-        .items_center()
-        .gap(m.spacing2())
-        .h_full()
-        .cursor_pointer()
-        .on_click(cx.listener(move |model, _, _, cx| {
+    let open = !tab.diff.files_closed;
+    let toggle = tool_button(
+        "diff-files-toggle",
+        if open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        },
+        if open {
+            tr!("Hide Changed Files")
+        } else {
+            tr!("Show Changed Files")
+        },
+        false,
+        model,
+        move |model, _, cx| {
             model.edit_diff_settings(
                 id,
                 |settings| settings.files_closed = !settings.files_closed,
                 cx,
             );
-        }))
-        .child(
-            svg()
-                .path(
-                    if open {
-                        Icon::ChevronDown
-                    } else {
-                        Icon::ChevronRight
-                    }
-                    .path(),
-                )
-                .size(m.icon_sm())
-                .flex_none()
-                .text_color(theme.fg_muted),
-        )
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(m.font_caption())
-                .text_color(theme.fg_muted)
-                .child(tr!("Changes")),
-        )
-        .child(
-            div()
-                .px(m.spacing2())
-                .rounded(m.radius_sm())
-                .bg(theme.surface)
-                .text_size(m.font_caption())
-                .text_color(theme.fg_muted)
-                .child(changes.files.len().to_string()),
-        );
-    let header = div()
+        },
+        cx,
+    );
+    let buttons = div()
         .flex()
         .flex_none()
         .items_center()
-        .gap(m.spacing1())
-        .h(m.control_medium())
-        .px(m.spacing3())
-        .child(title)
+        .gap(model.metrics.spacing1())
         .child(tool_button(
             "diff-files-previous",
             Icon::ChevronUp,
@@ -616,14 +576,37 @@ fn files_section(
             },
             cx,
         ));
-    if open && *panel.revealed.borrow() != current {
+    (toggle, buttons)
+}
+
+fn files_section(
+    tab: &Tab,
+    panel: &DiffPanel,
+    changes: &GitBranchChanges,
+    list_height: Pixels,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let id = tab.id;
+    let current = selected(changes, &tab.diff).map(display_path);
+    if *panel.revealed.borrow() != current {
         let row = model.diff_entries(tab).iter().position(|entry| {
             matches!(entry, Entry::File { index, .. } if changes.files.get(*index).map(display_path) == current)
         });
         if let Some(row) = row {
-            panel
-                .files_scroll
-                .scroll_to_item(row, gpui::ScrollStrategy::Top);
+            let fits = m.control_small() * u16::try_from(row + 1).map_or(f32::MAX, f32::from)
+                <= list_height;
+            if fits {
+                panel
+                    .files_scroll
+                    .scroll_to_item(0, gpui::ScrollStrategy::Top);
+            } else {
+                panel
+                    .files_scroll
+                    .scroll_to_item(row, gpui::ScrollStrategy::Center);
+            }
             panel.revealed.replace(current.clone());
         }
     }
@@ -633,69 +616,157 @@ fn files_section(
         .flex()
         .flex_col()
         .size_full()
-        .child(header)
-        .when_some(list_height, |section, height| {
-            section.child(
-                div()
-                    .id("diff-files")
-                    .debug_selector(|| "diff-files".into())
-                    .when_some(focus, |list, focus| list.track_focus(&focus))
-                    .flex_none()
-                    .h(height)
-                    .border_1()
-                    .border_color(gpui::transparent_black())
-                    .focus(|style| style.border_color(theme.accent))
-                    .on_key_down(
-                        cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
-                            let forward = match event.keystroke.key.as_str() {
-                                "down" => true,
-                                "up" => false,
-                                _ => return,
+        .child(
+            div()
+                .id("diff-files")
+                .debug_selector(|| "diff-files".into())
+                .relative()
+                .when_some(focus, |list, focus| list.track_focus(&focus))
+                .flex_none()
+                .h(list_height)
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .focus(|style| style.border_color(theme.accent))
+                .on_key_down(
+                    cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
+                        let forward = match event.keystroke.key.as_str() {
+                            "down" => true,
+                            "up" => false,
+                            _ => return,
+                        };
+                        cx.stop_propagation();
+                        model.step_diff_file(id, forward, cx);
+                    }),
+                )
+                .child(
+                    gpui::uniform_list(
+                        "diff-files-rows",
+                        count,
+                        cx.processor(move |model, range: Range<usize>, _, cx| {
+                            let Some(tab) = model.tab(id) else {
+                                return Vec::new();
                             };
-                            cx.stop_propagation();
-                            model.step_diff_file(id, forward, cx);
+                            let Some(panel) = model.diff_panels.get(&id) else {
+                                return Vec::new();
+                            };
+                            let DiffContent::Ready(changes) = &panel.content else {
+                                return Vec::new();
+                            };
+                            let current = selected(changes, &tab.diff).map(display_path);
+                            model
+                                .diff_entries(tab)
+                                .into_iter()
+                                .skip(range.start)
+                                .take(range.len())
+                                .map(|entry| {
+                                    file_row(
+                                        id,
+                                        entry,
+                                        changes,
+                                        current.as_deref(),
+                                        panel,
+                                        model,
+                                        cx,
+                                    )
+                                })
+                                .collect()
                         }),
                     )
-                    .child(
-                        gpui::uniform_list(
-                            "diff-files-rows",
-                            count,
-                            cx.processor(move |model, range: Range<usize>, _, cx| {
-                                let Some(tab) = model.tab(id) else {
-                                    return Vec::new();
-                                };
-                                let Some(panel) = model.diff_panels.get(&id) else {
-                                    return Vec::new();
-                                };
-                                let DiffContent::Ready(changes) = &panel.content else {
-                                    return Vec::new();
-                                };
-                                let current = selected(changes, &tab.diff).map(display_path);
-                                model
-                                    .diff_entries(tab)
-                                    .into_iter()
-                                    .skip(range.start)
-                                    .take(range.len())
-                                    .map(|entry| {
-                                        file_row(
-                                            id,
-                                            entry,
-                                            changes,
-                                            current.as_deref(),
-                                            panel,
-                                            model,
-                                            cx,
-                                        )
-                                    })
-                                    .collect()
-                            }),
-                        )
-                        .track_scroll(panel.files_scroll.clone())
-                        .size_full(),
-                    ),
-            )
-        })
+                    .track_scroll(panel.files_scroll.clone())
+                    .size_full(),
+                )
+                .child(files_scrollbar(
+                    panel.files_scroll.clone(),
+                    theme.fg.opacity(0.3),
+                )),
+        )
         .into_any_element()
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "Thumb positions are a few hundred pixels"
+)]
+fn files_scrollbar(handle: gpui::UniformListScrollHandle, color: Hsla) -> impl IntoElement {
+    let thumb = |handle: &gpui::UniformListScrollHandle, track: gpui::Bounds<Pixels>| {
+        let scroll = handle.0.borrow().base_handle.clone();
+        let visible = f64::from(f32::from(track.size.height));
+        let total = visible + f64::from(f32::from(scroll.max_offset().height));
+        muxy_ui::scrollbar::ThumbGeometry::from_lengths(
+            total,
+            visible,
+            f64::from(-f32::from(scroll.offset().y)),
+            visible,
+            muxy_ui::scrollbar::MINIMUM_THUMB_LENGTH,
+        )
+        .map(|thumb| (scroll, thumb, total - visible))
+    };
+    let held = Rc::new(std::cell::Cell::new(None::<Pixels>));
+    canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            let width = px(muxy_ui::scrollbar::WIDTH);
+            let track = gpui::Bounds::new(
+                gpui::point(bounds.right() - width, bounds.top()),
+                gpui::size(width, bounds.size.height),
+            );
+            let Some((_, geometry, _)) = thumb(&handle, track) else {
+                return;
+            };
+            window.paint_quad(
+                gpui::fill(
+                    gpui::Bounds::new(
+                        gpui::point(
+                            track.left() + px(1.0),
+                            track.top() + px(geometry.origin as f32),
+                        ),
+                        gpui::size(width - px(2.0), px(geometry.length as f32)),
+                    ),
+                    color,
+                )
+                .corner_radii(width / 2.0),
+            );
+            let (down_handle, down_held) = (handle.clone(), Rc::clone(&held));
+            window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, _, cx| {
+                if phase == gpui::DispatchPhase::Bubble
+                    && event.button == MouseButton::Left
+                    && track.contains(&event.position)
+                    && let Some((_, geometry, _)) = thumb(&down_handle, track)
+                {
+                    cx.stop_propagation();
+                    let grab = event.position.y - track.top() - px(geometry.origin as f32);
+                    let grab = if grab < px(0.0) || grab > px(geometry.length as f32) {
+                        px(geometry.length as f32) / 2.0
+                    } else {
+                        grab
+                    };
+                    down_held.set(Some(grab));
+                }
+            });
+            let (move_handle, move_held) = (handle.clone(), Rc::clone(&held));
+            let drag = move |y: Pixels, grab: Pixels, window: &mut Window| {
+                if let Some((scroll, geometry, range)) = thumb(&move_handle, track) {
+                    let room = (f64::from(f32::from(track.size.height)) - geometry.length).max(1.0);
+                    let share =
+                        (f64::from(f32::from(y - track.top() - grab)) / room).clamp(0.0, 1.0);
+                    scroll.set_offset(gpui::point(px(0.0), px(-(share * range) as f32)));
+                    window.refresh();
+                }
+            };
+            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, _| {
+                if phase == gpui::DispatchPhase::Bubble
+                    && event.pressed_button == Some(MouseButton::Left)
+                    && let Some(grab) = move_held.get()
+                {
+                    drag(event.position.y, grab, window);
+                }
+            });
+            let up_held = Rc::clone(&held);
+            window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| up_held.set(None));
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 #[allow(
@@ -779,6 +850,14 @@ fn file_row(
                 _ => folder,
             };
             let focus = panel.focus.clone();
+            let widest = changes
+                .files
+                .iter()
+                .map(|file| file.added.max(file.removed))
+                .max()
+                .unwrap_or(0);
+            let count_width = m.font_caption()
+                * (0.62 * f32::from(u8::try_from(widest.to_string().len() + 1).unwrap_or(u8::MAX)));
             row(format!("diff-file-{path}"))
                 .when(chosen, |row| row.bg(theme.list_selected))
                 .on_click(cx.listener(move |model, _, window, cx| {
@@ -815,13 +894,27 @@ fn file_row(
                         .text_color(theme.fg_dim)
                         .child(detail),
                 )
-                .when(!file.binary, |row| {
-                    row.child(counts(file.added, file.removed, theme).text_size(m.font_caption()))
-                })
+                .children(
+                    [
+                        (file.added, '+', theme.diff.added),
+                        (file.removed, '−', theme.diff.removed),
+                    ]
+                    .map(|(count, sign, color)| {
+                        div()
+                            .flex_none()
+                            .w(count_width)
+                            .flex()
+                            .justify_end()
+                            .text_size(m.font_caption())
+                            .text_color(color)
+                            .when(!file.binary, |cell| cell.child(format!("{sign}{count}")))
+                    }),
+                )
                 .child(
                     div()
                         .flex_none()
                         .w(m.spacing5())
+                        .mr(px(muxy_ui::scrollbar::WIDTH))
                         .flex()
                         .justify_end()
                         .font_weight(FontWeight::SEMIBOLD)
