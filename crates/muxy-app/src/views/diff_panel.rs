@@ -728,7 +728,7 @@ fn render_row(
         .whitespace_nowrap()
         .when_some(background, Styled::bg)
         .when(filler, |line| {
-            line.bg(pattern_slash(theme.fg.opacity(0.12), 1.5, 5.0))
+            line.bg(pattern_slash(theme.fg.opacity(0.2), 1.5, 5.0))
         })
         .when(!filler, |line| {
             line.child(number(if side.is_none() { old } else { old.or(new) }))
