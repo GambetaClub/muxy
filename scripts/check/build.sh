@@ -8,3 +8,4 @@ build() {
   fi
 }
 build "$root/scripts/latency/main.swift" "$root/target/latency/latency"
+build "$root/scripts/check/winid.swift" "$root/target/check/winid"
