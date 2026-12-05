@@ -12,6 +12,7 @@ pub(crate) enum Action {
     ResetTitle,
     SetColor(usize),
     ResetColor,
+    ChooseIcon,
     TogglePin,
     Close,
     CloseTabs(TabCloseScope),
@@ -74,6 +75,9 @@ pub(crate) fn items(
     colors.extend(palette.next().map(Item::separated));
     colors.extend(palette);
     items.push(Item::submenu(tr!("Color"), colors));
+    if muxy_ui::symbols::PROJECT_ICONS {
+        items.push(item(tr!("Choose Icon…"), Action::ChooseIcon));
+    }
     items.push(
         item(
             if tab.pinned {

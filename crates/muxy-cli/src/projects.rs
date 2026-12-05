@@ -103,6 +103,7 @@ mod tests {
                 directory: ServerPath(home.into()),
                 kind: None,
                 parent_id: None,
+                group: None,
             }],
         }
     }

@@ -59,7 +59,7 @@ fn select(
 pub(super) fn record(project: &ProjectDescriptor) -> Value {
     json!({"id":project.id, "name":project.name, "directory":path_text(&project.directory),
         "directory_bytes":project.directory.0, "home":project.home, "parent_id":project.parent_id,
-        "kind":project.kind, "color":project.color, "icon":project.icon})
+        "kind":project.kind, "color":project.color, "icon":project.icon, "group":project.group})
 }
 
 pub(super) fn run(command: Project, client: &Client, output: &Output, paths: Paths) -> Result {
@@ -85,6 +85,7 @@ pub(super) fn run(command: Project, client: &Client, output: &Output, paths: Pat
                 "kind",
                 "color",
                 "icon",
+                "group",
             ],
         ),
         Project::Add {
@@ -132,6 +133,9 @@ pub(super) fn run(command: Project, client: &Client, output: &Output, paths: Pat
         }
         Project::Icon { project, icon } => {
             patch(client, &project, ProjectPatch::Icon(icon), output, paths)
+        }
+        Project::Group { project, group } => {
+            patch(client, &project, ProjectPatch::Group(group), output, paths)
         }
     }
 }
@@ -458,6 +462,7 @@ mod tests {
             color: "#808080".into(),
             kind: None,
             parent_id: None,
+            group: None,
         }
     }
 

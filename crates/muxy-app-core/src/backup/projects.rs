@@ -227,6 +227,8 @@ impl AppState {
                         .then(|| (project.id, ProjectPatch::Color(project.color.to_string()))),
                     (project.logo != previous.logo)
                         .then(|| (project.id, ProjectPatch::Logo(project.logo.clone()))),
+                    (project.group != previous.group)
+                        .then(|| (project.id, ProjectPatch::Group(project.group.clone()))),
                 ]
                 .into_iter()
                 .flatten()

@@ -341,6 +341,7 @@ fn moves_between_servers_are_refused() -> TestResult {
                 directory: ServerPath::from("/home/dev".to_owned()),
                 kind: None,
                 parent_id: None,
+                group: None,
             }],
             next: None,
             legacy_home: None,

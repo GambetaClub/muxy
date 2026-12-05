@@ -679,6 +679,17 @@ impl AppModel {
 
     pub(crate) fn sort_parents(&self, parents: &mut [&Project]) {
         self.sort_projects(parents);
+        let mut groups = vec![None];
+        for &parent in parents.iter() {
+            if !groups.contains(&parent.group.as_deref()) {
+                groups.push(parent.group.as_deref());
+            }
+        }
+        parents.sort_by_key(|parent| {
+            groups
+                .iter()
+                .position(|group| *group == parent.group.as_deref())
+        });
     }
 
     pub(crate) fn sort_projects(&self, projects: &mut [&Project]) {
@@ -1262,7 +1273,20 @@ fn grouped_rows(
             );
             ids.push(None);
         }
+        let mut section = None;
         for project in group.projects {
+            if wide
+                && project.parent_id.is_none()
+                && project.group.is_some()
+                && section != Some(&project.group)
+            {
+                section = Some(&project.group);
+                rows.push(project_group_heading(
+                    project.group.clone().unwrap_or_default(),
+                    model,
+                ));
+                ids.push(None);
+            }
             let shortcut = shortcuts.iter().take(9).position(|id| *id == project.id);
             rows.push(worktrees::group(project, index, shortcut, model, cx));
             ids.push(
@@ -1288,6 +1312,22 @@ fn grouped_rows(
         }
     }
     (rows, ids)
+}
+
+fn project_group_heading(name: String, model: &AppModel) -> AnyElement {
+    let m = model.metrics;
+    let selector = format!("sidebar-project-group-{name}");
+    div()
+        .debug_selector(move || selector.clone())
+        .flex_none()
+        .pt(m.spacing3())
+        .pl(m.spacing2())
+        .truncate()
+        .text_size(m.font_caption())
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(model.theme.fg_muted)
+        .child(name)
+        .into_any_element()
 }
 
 #[allow(
@@ -1586,18 +1626,10 @@ pub(crate) fn project_tile(
             .into_any_element()
     } else if let Some(icon) = project
         .icon
-        .as_ref()
-        .filter(|icon| muxy_ui::symbols::PROJECT_ICONS || !icon.starts_with("sf:"))
+        .as_deref()
+        .and_then(|icon| icon_glyph(icon, m.font_title_large() * scale, foreground))
     {
-        if let Some(symbol) = icon.strip_prefix("sf:") {
-            SymbolGlyph::new(symbol.to_owned(), m.font_title_large() * scale, foreground)
-                .into_any_element()
-        } else {
-            div()
-                .text_size(m.font_title_large() * scale)
-                .child(icon.clone())
-                .into_any_element()
-        }
+        icon
     } else if let Some(image) = model.project_icons.image(project) {
         gpui::img(image)
             .size(size)
@@ -1631,6 +1663,19 @@ pub(crate) fn project_tile(
         })
         .child(glyph)
         .into_any_element()
+}
+
+pub(crate) fn icon_glyph(icon: &str, size: Pixels, color: Hsla) -> Option<AnyElement> {
+    match icon.strip_prefix("sf:") {
+        Some(symbol) => muxy_ui::symbols::PROJECT_ICONS
+            .then(|| SymbolGlyph::new(symbol.to_owned(), size, color).into_any_element()),
+        None => Some(
+            div()
+                .text_size(size)
+                .child(icon.to_owned())
+                .into_any_element(),
+        ),
+    }
 }
 
 fn tile_colors(color: gpui::Rgba, theme: &muxy_ui::theme::Theme) -> (Hsla, Hsla) {

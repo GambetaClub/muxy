@@ -116,3 +116,30 @@ fn removed_projects_are_kept_newest_first_and_come_back_as_they_were() -> TestRe
     assert!(state.restore_removed_project(0).is_err());
     Ok(())
 }
+
+#[test]
+fn project_group_and_tab_icon_survive_a_reload_and_older_state_still_loads() -> TestResult {
+    let mut state = AppState::bootstrap()?;
+    let project = state.add_project(ServerId::local(), std::env::temp_dir())?;
+    let tab = state.open_terminal_tab(project)?;
+    state.set_project_group(project, " Work ")?;
+    state.set_tab_icon(tab, Some("sf:star".into()))?;
+
+    let saved = serde_json::to_value(&state)?;
+    let restored: AppState = serde_json::from_value(saved.clone())?;
+    let restored = restored.project(project).ok_or("project")?;
+    assert_eq!(restored.group.as_deref(), Some("Work"));
+    assert_eq!(restored.tabs[0].icon.as_deref(), Some("sf:star"));
+
+    let mut older = saved;
+    let stored = older["projects"][1]
+        .as_object_mut()
+        .ok_or("project object")?;
+    assert!(stored.remove("group").is_some());
+    let stored_tab = stored["tabs"][0].as_object_mut().ok_or("tab object")?;
+    assert!(stored_tab.remove("icon").is_some());
+    let loaded: AppState = serde_json::from_value(older)?;
+    let loaded = loaded.project(project).ok_or("project")?;
+    assert!(loaded.group.is_none() && loaded.tabs[0].icon.is_none());
+    Ok(())
+}

@@ -45,6 +45,11 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
         "Set a project icon, or omit icon to clear it.",
     ),
     (
+        "project set-group",
+        "<project> [group] [--json]",
+        "Put the project in a sidebar group such as Work, or omit group to clear it.",
+    ),
+    (
         "project delete",
         "<project> --yes [--json]",
         "Delete the project and child projects, ending their terminals. Files and worktree folders stay on disk.",

@@ -181,6 +181,7 @@ Commands:
   rename <project> <name>
   set-color <project> <#RRGGBB>
   set-icon <project> [icon]        Omit icon to clear it
+  set-group <project> [group]      Omit group to clear it
   delete <project> --yes          Ends its terminals and deletes child projects;
                                  files and worktree folders stay on disk
 

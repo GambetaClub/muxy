@@ -28,6 +28,7 @@ impl Project {
             directory: ServerPath::from(&self.directory),
             kind: self.kind,
             parent_id: self.parent_id,
+            group: self.group.clone(),
         }
     }
     pub(crate) fn from_descriptor(
@@ -46,6 +47,7 @@ impl Project {
             directory: PathBuf::new(),
             kind: None,
             parent_id: None,
+            group: None,
             tabs: Vec::new(),
             groups: None,
             status: ProjectStatus::Available,
@@ -69,6 +71,7 @@ impl Project {
         })?;
         self.kind = descriptor.kind;
         self.parent_id = descriptor.parent_id;
+        self.group.clone_from(&descriptor.group);
         self.refresh_status();
         Ok(())
     }

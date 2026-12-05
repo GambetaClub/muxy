@@ -86,12 +86,16 @@ impl AppModel {
         let Some(project) = self.state.project(project) else {
             return String::new();
         };
-        match project
+        let parent = project
             .parent_id
-            .and_then(|parent| self.state.project(parent))
-        {
+            .and_then(|parent| self.state.project(parent));
+        let location = match parent {
             Some(parent) => format!("{} › {}", parent.name, project.name),
             None => self.project_title(project),
+        };
+        match &parent.unwrap_or(project).group {
+            Some(group) => format!("{group} › {location}"),
+            None => location,
         }
     }
 }

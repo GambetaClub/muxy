@@ -805,6 +805,7 @@ fn project_samples() -> Vec<Message> {
         color: "#808080".into(),
         kind: None,
         parent_id: None,
+        group: None,
     };
     let operation = OperationId::from_u128(2);
     let mut samples = vec![

@@ -663,6 +663,7 @@ impl AppState {
             id: TabId::new(),
             custom_title: None,
             color: None,
+            icon: None,
             pinned: false,
             legacy_active_pane: None,
             layout: Layout::Leaf(pane),

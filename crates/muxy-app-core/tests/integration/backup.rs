@@ -447,6 +447,7 @@ fn restoring_never_replaces_a_remote_project_that_shares_a_local_projects_id() {
         directory: muxy_protocol::ServerPath::from(format!("/home/dev/{name}")),
         kind: None,
         parent_id: None,
+        group: None,
     };
     let mut current = AppState::bootstrap().unwrap();
     current

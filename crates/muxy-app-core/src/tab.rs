@@ -45,6 +45,8 @@ pub struct Tab {
     pub id: TabId,
     pub custom_title: Option<String>,
     pub color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub pinned: bool,
     pub panes: Vec<Pane>,
     #[serde(skip)]
@@ -64,6 +66,8 @@ struct StoredTab {
     custom_title: Option<String>,
     #[serde(default)]
     color: Option<Color>,
+    #[serde(default)]
+    icon: Option<String>,
     #[serde(default)]
     pinned: bool,
     panes: Vec<Pane>,
@@ -91,6 +95,7 @@ impl TryFrom<StoredTab> for Tab {
             id: stored.id,
             custom_title: stored.custom_title,
             color: stored.color,
+            icon: stored.icon,
             pinned: stored.pinned,
             layout: stored.layout.unwrap_or(Layout::Leaf(first.id)),
             panes: stored.panes,
@@ -202,6 +207,7 @@ impl Tab {
             id: TabId::new(),
             custom_title: None,
             color: None,
+            icon: None,
             pinned: false,
             legacy_active_pane: None,
             layout: Layout::Leaf(pane.id),
