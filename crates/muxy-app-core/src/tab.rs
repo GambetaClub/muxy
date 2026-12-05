@@ -87,6 +87,10 @@ pub struct DiffSettings {
     pub whitespace: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrap: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub files_closed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_ratio: Option<f32>,
 }
 
 impl DiffSettings {

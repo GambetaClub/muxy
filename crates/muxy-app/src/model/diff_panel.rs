@@ -33,9 +33,9 @@ pub(crate) struct DiffPanel {
     pub(crate) closed: HashSet<String>,
     pub(crate) hidden: Vec<std::ops::Range<u32>>,
     pub(crate) flash: Option<u32>,
-    pub(crate) files_closed: bool,
     pub(crate) focus: Option<gpui::FocusHandle>,
-    pub(crate) files_scroll: gpui::ScrollHandle,
+    pub(crate) files_scroll: gpui::UniformListScrollHandle,
+    pub(crate) height: Rc<std::cell::Cell<f32>>,
     pub(crate) revealed: std::cell::RefCell<Option<String>>,
 }
 
@@ -75,9 +75,9 @@ impl Default for DiffPanel {
             closed: HashSet::new(),
             hidden: Vec::new(),
             flash: None,
-            files_closed: false,
             focus: None,
-            files_scroll: gpui::ScrollHandle::new(),
+            files_scroll: gpui::UniformListScrollHandle::new(),
+            height: Rc::default(),
             revealed: std::cell::RefCell::default(),
         }
     }
