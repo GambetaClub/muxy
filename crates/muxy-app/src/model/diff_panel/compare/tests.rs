@@ -322,10 +322,11 @@ fn find_counts_matches_in_row_order_once_per_unchanged_line() {
 }
 
 #[test]
-fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
+fn moved_blocks_of_three_lines_or_more_are_found_whole_even_with_edits() {
     let checksum = "fn checksum(bytes: &[u8]) -> u32 {\n    let mut sum = 0u32;\n    for byte in bytes {\n        sum = sum.wrapping_mul(31).wrapping_add(u32::from(*byte));\n    }\n    sum\n}\n";
     let middle = "pub struct Config {\n    pub name: String,\n}\n\npub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
     let short = "fn one() {}\nfn two() {}\n";
+    let total = "pub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
     let cases = [
         (
             format!("{checksum}\n{middle}"),
@@ -341,6 +342,14 @@ fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
             format!("{short}\n{middle}"),
             format!("{middle}\n{short}"),
             vec![],
+        ),
+        (
+            format!("{checksum}\n{middle}{total}"),
+            format!(
+                "{middle}{}\n{checksum}",
+                total.replace("iter()", "iter().copied()")
+            ),
+            vec![(0..7, 11..18, false)],
         ),
     ];
     for (old, new, expected) in cases {

@@ -117,12 +117,14 @@ fn unchanged_pairs(left: &[&str], right: &[&str]) -> Vec<(usize, usize)> {
     pairs
 }
 
-pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Option<Vec<Move>> {
-    let removals: Vec<usize> = (0..changes.len())
-        .filter(|index| changes[*index].old.len() >= MIN_MOVE)
+type Hunk = (Range<u32>, Range<u32>);
+
+fn moves(old: &[String], new: &[String], hunks: &[Hunk]) -> Option<Vec<Move>> {
+    let removals: Vec<usize> = (0..hunks.len())
+        .filter(|index| hunks[*index].0.len() >= MIN_MOVE)
         .collect();
-    let additions: Vec<usize> = (0..changes.len())
-        .filter(|index| changes[*index].new.len() >= MIN_MOVE)
+    let additions: Vec<usize> = (0..hunks.len())
+        .filter(|index| hunks[*index].1.len() >= MIN_MOVE)
         .collect();
     if removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
         return None;
@@ -135,10 +137,10 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
     };
     let mut candidates = Vec::new();
     for &removal in &removals {
-        let left = text(old, &changes[removal].old);
+        let left = text(old, &hunks[removal].0);
         let left: Vec<&str> = left.iter().map(String::as_str).collect();
         for &addition in additions.iter().filter(|addition| **addition != removal) {
-            let right = text(new, &changes[addition].new);
+            let right = text(new, &hunks[addition].1);
             let right: Vec<&str> = right.iter().map(String::as_str).collect();
             let pairs: Vec<(usize, usize)> = unchanged_pairs(&left, &right)
                 .into_iter()
@@ -152,8 +154,8 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
                 continue;
             }
             let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
-            let old_start = changes[removal].old.start;
-            let new_start = changes[addition].new.start;
+            let old_start = hunks[removal].0.start;
+            let new_start = hunks[addition].1.start;
             let moved = Move {
                 old: old_start + index(first.0)..old_start + index(last.0 + 1),
                 new: new_start + index(first.1)..new_start + index(last.1 + 1),
@@ -173,6 +175,56 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
     }
     found.sort_by_key(|moved| moved.new.start);
     Some(found)
+}
+
+fn slide(
+    hunks: &mut Vec<Hunk>,
+    old: &[String],
+    new: &[String],
+    moved: &Move,
+    on_old: bool,
+) -> bool {
+    let flip = |(before, after): Hunk| {
+        if on_old {
+            (after, before)
+        } else {
+            (before, after)
+        }
+    };
+    let (moved_other, moved_here) = flip((moved.old.clone(), moved.new.clone()));
+    let (other, here) = if on_old { (new, old) } else { (old, new) };
+    let Some(at) = hunks
+        .iter()
+        .position(|hunk| flip(hunk.clone()).1.end == moved_here.end)
+    else {
+        return false;
+    };
+    let (before, after) = flip(hunks[at].clone());
+    let (end, partner) = (after.end as usize, before.end);
+    let next_free = hunks
+        .get(at + 1)
+        .is_none_or(|hunk| flip(hunk.clone()).0.start > partner);
+    let continues = hunks
+        .iter()
+        .any(|hunk| flip(hunk.clone()).0.contains(&moved_other.end))
+        && other.get(moved_other.end as usize) == here.get(end);
+    let Some(split) = (after.start..moved_here.start)
+        .rev()
+        .find(|line| here.get(*line as usize) == other.get(partner as usize))
+    else {
+        return false;
+    };
+    if !next_free || !continues || here.get(end) != other.get(partner as usize) {
+        return false;
+    }
+    let first = flip((before.clone(), after.start..split));
+    let second = flip((partner + 1..partner + 1, split + 1..after.end + 1));
+    let keep_first = !(first.0.is_empty() && first.1.is_empty());
+    hunks.splice(
+        at..=at,
+        keep_first.then_some(first).into_iter().chain([second]),
+    );
+    true
 }
 
 impl Comparison {
@@ -379,16 +431,32 @@ impl Comparison {
             ignore_whitespace,
             ..Self::default()
         };
+        let mut hunks: Vec<Hunk> = diff.hunks().map(|hunk| (hunk.before, hunk.after)).collect();
+        let key = |line: &String| line_key(line, ignore_whitespace).to_owned();
+        let found = moves(&comparison.old, &comparison.new, &hunks).map(|found| {
+            let old: Vec<String> = comparison.old.iter().map(key).collect();
+            let new: Vec<String> = comparison.new.iter().map(key).collect();
+            let slid = found.iter().fold(false, |slid, moved| {
+                slide(&mut hunks, &old, &new, moved, false)
+                    | slide(&mut hunks, &old, &new, moved, true)
+                    | slid
+            });
+            if slid {
+                moves(&comparison.old, &comparison.new, &hunks).unwrap_or(found)
+            } else {
+                found
+            }
+        });
         let (mut old_line, mut new_line) = (0, 0);
-        for hunk in diff.hunks() {
-            comparison.unchanged(&mut old_line, &mut new_line, hunk.before.start);
-            comparison.change(hunk.before, hunk.after);
+        for (before, after) in hunks {
+            comparison.unchanged(&mut old_line, &mut new_line, before.start);
+            comparison.change(before, after);
             old_line = comparison.changes.last().map_or(0, |change| change.old.end);
             new_line = comparison.changes.last().map_or(0, |change| change.new.end);
         }
         let end = u32::try_from(comparison.old.len()).unwrap_or(u32::MAX);
         comparison.unchanged(&mut old_line, &mut new_line, end);
-        match moves(&comparison.old, &comparison.new, &comparison.changes) {
+        match found {
             Some(found) => comparison.moves = found,
             None => comparison.moves_capped = true,
         }
