@@ -52,8 +52,8 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
         (
             "let retries = 3;",
             "let attempts = 5;",
-            vec![4..10, 14..15],
-            vec![4..11, 15..16],
+            vec![4..11, 14..15],
+            vec![4..12, 15..16],
         ),
         ("x = OLD_0;", "x = NEW_0;", vec![4..7], vec![4..7]),
         (
@@ -63,6 +63,18 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
             vec![14..15],
         ),
         ("same(a);", "same(a, b);", vec![], vec![6..9]),
+        (
+            "fn with_retries(retries: u32)",
+            "fn with_attempts(attempts: u32)",
+            vec![8..15, 16..23],
+            vec![8..16, 17..25],
+        ),
+        (
+            "let value = wrapping_mul(x);",
+            "let value = wrapping_mux(x);",
+            vec![23..24],
+            vec![23..24],
+        ),
     ] {
         let comparison = Comparison::new(&format!("{old}\n"), &format!("{new}\n"), true);
         assert_eq!(comparison.old_marks[0], old_marks, "{old} -> {new}");
@@ -140,7 +152,7 @@ fn change_navigation_starts_from_the_viewport_and_wraps_at_both_ends() {
 }
 
 #[test]
-fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
+fn a_changed_block_pairs_lines_by_position_when_counts_match_and_by_similarity_otherwise() {
     for (old, new, rows) in [
         (
             "fn parse() {\n    let (key, value) = line.split_once('=')?;\n    Some((key.trim().to_owned(), value.trim().to_owned()))\n}\n",
@@ -167,7 +179,17 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
         (
             "{\n    total += 1;\n}\n",
             "{\n    render_everything(&window);\n}\n",
-            vec![(Some(1), None), (None, Some(1))],
+            vec![(Some(1), Some(1))],
+        ),
+        (
+            "{\n    total += 1;\n    count -= 2;\n}\n",
+            "{\n    render_everything(&window);\n    count -= 3;\n    done();\n}\n",
+            vec![
+                (Some(1), None),
+                (None, Some(1)),
+                (Some(2), Some(2)),
+                (None, Some(3)),
+            ],
         ),
     ] {
         let comparison = Comparison::new(old, new, true);
@@ -178,6 +200,9 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
             .map(|row| (row.old, row.new))
             .collect();
         assert_eq!(changed, rows, "{new}");
+        if old.contains("total") {
+            assert!(comparison.old_marks[1].is_empty() && comparison.new_marks[1].is_empty());
+        }
         for row in &rows {
             match *row {
                 (Some(line), None) => assert!(comparison.old_marks[line as usize].is_empty()),
@@ -204,34 +229,35 @@ fn ignoring_whitespace_hides_indentation_and_trailing_space_changes() {
 }
 
 #[test]
-fn ruler_marks_sit_at_their_place_in_the_whole_modified_file() {
-    let old: Vec<String> = (0..100).map(|line| format!("line {line}")).collect();
-    let mut new: Vec<String> = old[..10].iter().chain(&old[12..]).cloned().collect();
-    new[48] = "changed 50".into();
-    new.extend(["x".into(), "y".into()]);
-    let comparison = Comparison::new(&old.join("\n"), &new.join("\n"), true);
-
-    let marks: Vec<(Mark, u32, u32)> = ruler_marks(&comparison.changes, &comparison.moves, 100)
-        .into_iter()
-        .map(|(mark, span)| {
-            let percent = |share: f32| {
-                format!("{:.0}", share * 100.0)
-                    .parse::<u32>()
-                    .expect("percent")
-            };
-            (mark, percent(span.start), percent(span.end))
-        })
-        .collect();
-
-    assert_eq!(
-        marks,
-        [
-            (Mark::Removed, 10, 12),
-            (Mark::Removed, 48, 49),
-            (Mark::Added, 48, 49),
-            (Mark::Added, 98, 100),
-        ]
+fn ruler_marks_sit_beside_their_rows_in_short_long_and_wrapped_files() {
+    let short = Comparison::new(
+        "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n",
+        "a\nb\nc\nd\nE\nf\ng\nh\ni\nj\n",
+        true,
     );
+    let shown = lines(&short.side_by_side, &[]);
+    let offsets: Vec<u32> = (0..=10).collect();
+    assert_eq!(
+        ruler_marks(&shown, &[]),
+        [(Mark::Removed, 4..5), (Mark::Added, 4..5)]
+    );
+    let wrapped = [0, 1, 4, 5];
+    for (offsets, rows, viewport, share) in [
+        (&offsets[..], ruler_offset(&offsets, 4), 40.0, 0.1),
+        (&offsets[..], ruler_offset(&offsets, 4), 5.0, 0.4),
+        (&wrapped[..], ruler_offset(&wrapped, 2), 2.0, 0.8),
+    ] {
+        assert!(
+            (ruler_share(offsets, rows, viewport) - share).abs() < 1e-6,
+            "{rows} in {viewport}"
+        );
+    }
+    assert_eq!(ruler_scroll(&offsets, 0.05, 40.0), (0, 0.0));
+
+    let long: Vec<u32> = (0..=2000).collect();
+    assert_eq!(ruler_scroll(&long, 0.5, 50.0), (975, 0.0));
+    assert_eq!(ruler_scroll(&long, 1.0, 50.0), (1950, 0.0));
+    assert_eq!(ruler_scroll(&[0, 1, 4, 5, 6, 7, 8], 0.5, 2.0), (1, 2.0));
 }
 
 #[test]
@@ -259,48 +285,54 @@ fn the_hidden_lines_bar_names_the_symbols_around_its_first_line() {
 
 #[test]
 fn find_counts_matches_in_row_order_once_per_unchanged_line() {
+    use crate::model::diff_panel::find::{Options, matches};
     let comparison = Comparison::new(
         "let Value = 1;\nkeep value\nold value here\n",
-        "let value = 2;\nkeep value\nnew value\n",
+        "let value = 2;\nkeep values\nnew value\n",
         true,
     );
-
-    let found: Vec<(u32, bool, Range<usize>)> = crate::model::diff_panel::find::matches(
-        &comparison,
-        &comparison.side_by_side,
-        false,
-        "value",
-        false,
-    )
-    .into_iter()
-    .map(|found| (found.row, found.old, found.range))
-    .collect();
-    let exact = crate::model::diff_panel::find::matches(
-        &comparison,
-        &comparison.side_by_side,
-        false,
-        "Value",
-        true,
-    );
+    let found = |query: &str, options: Options| -> Vec<(u32, bool, Range<usize>)> {
+        matches(&comparison, &comparison.side_by_side, false, query, options)
+            .into_iter()
+            .map(|found| (found.row, found.old, found.range))
+            .collect()
+    };
+    let case = Options {
+        case: true,
+        ..Options::default()
+    };
+    let word = Options {
+        word: true,
+        ..Options::default()
+    };
+    let regex = Options {
+        regex: true,
+        ..Options::default()
+    };
 
     assert_eq!(
-        found,
+        found("value", Options::default()),
         [
             (0, true, 4..9),
             (0, false, 4..9),
+            (1, true, 5..10),
             (1, false, 5..10),
             (2, true, 4..9),
             (2, false, 4..9),
         ]
     );
-    assert_eq!(exact.len(), 1);
+    assert_eq!(found("Value", case), [(0, true, 4..9)]);
+    assert_eq!(found("value", word).len(), 5);
+    assert_eq!(found(r"v\w+e\b", regex).len(), 5);
+    assert_eq!(found("(", regex), []);
 }
 
 #[test]
-fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
+fn moved_blocks_of_three_lines_or_more_are_found_whole_even_with_edits() {
     let checksum = "fn checksum(bytes: &[u8]) -> u32 {\n    let mut sum = 0u32;\n    for byte in bytes {\n        sum = sum.wrapping_mul(31).wrapping_add(u32::from(*byte));\n    }\n    sum\n}\n";
     let middle = "pub struct Config {\n    pub name: String,\n}\n\npub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
     let short = "fn one() {}\nfn two() {}\n";
+    let total = "pub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
     let cases = [
         (
             format!("{checksum}\n{middle}"),
@@ -317,6 +349,14 @@ fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
             format!("{middle}\n{short}"),
             vec![],
         ),
+        (
+            format!("{checksum}\n{middle}{total}"),
+            format!(
+                "{middle}{}\n{checksum}",
+                total.replace("iter()", "iter().copied()")
+            ),
+            vec![(0..7, 11..18, false)],
+        ),
     ];
     for (old, new, expected) in cases {
         let comparison = Comparison::new(&old, &new, true);
@@ -327,4 +367,21 @@ fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
             .collect();
         assert_eq!(found, expected, "{new}");
     }
+}
+
+#[test]
+fn a_huge_uneven_block_reports_stopping_early_unless_computed_exactly() {
+    let old = (0..600).fold(String::new(), |text, n| {
+        text + &format!("let route{n} = {n};\n")
+    });
+    let new = (0..700).fold(String::new(), |text, n| {
+        text + &format!("let path{n} = {};\n", n * 7)
+    });
+
+    let quick = Comparison::new(&old, &new, true);
+    let exact = Comparison::exhaustive(&old, &new, true);
+
+    assert!(quick.stopped_early());
+    assert!(!exact.stopped_early());
+    assert_eq!(exact.side_by_side.len(), quick.side_by_side.len());
 }

@@ -17,20 +17,26 @@ pub(crate) enum Role {
     Type,
     Tag,
     Attribute,
+    Variable,
+    Plain,
+    Markup,
 }
 
 pub(crate) type Spans = Vec<(Range<usize>, Role)>;
 
-const ROLES: [(Role, &str); 8] = [
+const ROLES: [(Role, &str); 11] = [
     (Role::Comment, "comment, punctuation.definition.comment"),
-    (Role::String, "string, constant.other.symbol, markup.raw"),
+    (
+        Role::String,
+        "string, constant.other.symbol, markup.raw, punctuation.definition.string",
+    ),
     (
         Role::Constant,
         "constant.numeric, constant.language, constant.character, constant.other, variable.other.constant, markup.heading",
     ),
     (
         Role::Keyword,
-        "keyword, storage, variable.language, support.type.property-name.json, markup.bold",
+        "keyword, storage, variable.language, support.type.property-name.json",
     ),
     (
         Role::Function,
@@ -38,12 +44,24 @@ const ROLES: [(Role, &str); 8] = [
     ),
     (
         Role::Type,
-        "entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.name.trait, support.type, support.class, storage.type.primitive, entity.name.namespace",
+        "entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.name.trait, support.type, support.class, storage.type.primitive, storage.type.numeric, storage.type.rust, entity.name.namespace",
     ),
-    (Role::Tag, "entity.name.tag, meta.tag, markup.list"),
+    (Role::Tag, "entity.name.tag, meta.tag"),
     (
         Role::Attribute,
         "entity.other.attribute-name, support.type.property-name, meta.attribute",
+    ),
+    (
+        Role::Variable,
+        "variable.parameter, variable.other.member, variable.other.readwrite, variable.other.object, variable.other.property, meta.function.parameters variable",
+    ),
+    (
+        Role::Plain,
+        "keyword.operator, punctuation.separator, punctuation.terminator, punctuation.accessor, punctuation.section, meta.brace",
+    ),
+    (
+        Role::Markup,
+        "markup.list punctuation.definition.list, punctuation.definition.list_item, punctuation.definition.list.begin, markup.bold, markup.italic, punctuation.definition.bold, punctuation.definition.italic",
     ),
 ];
 
@@ -132,4 +150,38 @@ pub(crate) fn highlight(path: &str, lines: &[String]) -> Option<Vec<Spans>> {
         );
     }
     Some(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn role(path: &str, text: &str, token: &str) -> Option<Role> {
+        let lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        let spans = highlight(path, &lines).expect("grammar");
+        let (line, column) = lines
+            .iter()
+            .enumerate()
+            .find_map(|(index, line)| line.find(token).map(|column| (index, column)))
+            .expect("token");
+        spans[line]
+            .iter()
+            .find(|(range, _)| range.contains(&column))
+            .map(|(_, role)| *role)
+    }
+
+    #[test]
+    fn types_operators_parameters_and_markup_get_their_own_roles() {
+        let rust = "fn add(count: u32) -> u32 {\n    count += 1;\n}\n";
+        let markdown = "# Title\n\nSome **bold** text.\n\n- one\n";
+        for (path, text, token, expected) in [
+            ("a.rs", rust, "u32", Some(Role::Type)),
+            ("a.rs", rust, "+=", Some(Role::Plain)),
+            ("a.rs", rust, "fn", Some(Role::Keyword)),
+            ("a.md", markdown, "**", Some(Role::Markup)),
+            ("a.md", markdown, "- ", Some(Role::Markup)),
+        ] {
+            assert_eq!(role(path, text, token), expected, "{token} in {path}");
+        }
+    }
 }

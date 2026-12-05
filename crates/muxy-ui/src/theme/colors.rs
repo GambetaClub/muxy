@@ -26,7 +26,22 @@ pub struct Theme {
     pub diff_add: Hsla,
     pub diff_remove: Hsla,
     pub diff_hunk: Hsla,
+    pub diff: DiffColors,
+    pub list_selected: Hsla,
     pub syntax: SyntaxColors,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct DiffColors {
+    pub added_line: Hsla,
+    pub removed_line: Hsla,
+    pub added_word: Hsla,
+    pub removed_word: Hsla,
+    pub hatch: Hsla,
+    pub modified: Hsla,
+    pub added: Hsla,
+    pub removed: Hsla,
+    pub renamed: Hsla,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -39,6 +54,7 @@ pub struct SyntaxColors {
     pub type_name: Hsla,
     pub tag: Hsla,
     pub attribute: Hsla,
+    pub variable: Hsla,
 }
 
 const FALLBACK_BACKGROUND: u32 = 0x19_17_1f;
@@ -54,6 +70,40 @@ impl Theme {
         let danger = theme.palette_color(1).unwrap_or(rgb(0xec_48_99));
         let diff_add = theme.palette_color(2).unwrap_or(rgb(0x22_c5_5e));
         let diff_hunk = theme.palette_color(6).unwrap_or(accent);
+        let light = Hsla::from(bg).l > 0.5;
+        let over = |color: Rgba, alpha: f32, under: Hsla| {
+            let mut alpha = alpha;
+            while alpha > 0.06
+                && contrast(fg.into(), blend(with_alpha(color, alpha).into(), under)) < 4.5
+            {
+                alpha -= 0.02;
+            }
+            blend(with_alpha(color, alpha).into(), under)
+        };
+        let added_line = over(diff_add, 0.13, bg.into());
+        let removed_line = over(danger, 0.13, bg.into());
+        let code_backgrounds = [
+            bg.into(),
+            added_line,
+            removed_line,
+            over(diff_add, 0.28, added_line),
+            over(danger, 0.28, removed_line),
+        ];
+        let code = |color: Hsla| readable(color, &code_backgrounds);
+        let on_bg = [warning, diff_add, danger, diff_hunk]
+            .map(|color| readable(color.into(), &[bg.into()]));
+        let fill = |alpha: f32| blend(with_alpha(accent, alpha).into(), bg.into());
+        let mut alpha = if light { 0.16 } else { 0.24 };
+        while alpha > 0.06
+            && on_bg
+                .iter()
+                .chain([&fg.into()])
+                .any(|color| contrast(*color, fill(alpha)) < 4.5)
+        {
+            alpha -= 0.02;
+        }
+        let list_selected = fill(alpha);
+        let listed = |color: Rgba| readable(color.into(), &[bg.into(), list_selected]);
 
         Self {
             bg: bg.into(),
@@ -72,15 +122,28 @@ impl Theme {
             diff_add: diff_add.into(),
             diff_remove: danger.into(),
             diff_hunk: diff_hunk.into(),
+            diff: DiffColors {
+                added_line,
+                removed_line,
+                added_word: code_backgrounds[3],
+                removed_word: code_backgrounds[4],
+                hatch: with_alpha(fg, if light { 0.22 } else { 0.32 }).into(),
+                modified: listed(warning),
+                added: listed(diff_add),
+                removed: listed(danger),
+                renamed: listed(diff_hunk),
+            },
+            list_selected,
             syntax: SyntaxColors {
-                comment: readable(blend(with_alpha(fg, 0.55).into(), bg.into()), bg),
-                string: readable(diff_add.into(), bg),
-                constant: readable(warning.into(), bg),
-                keyword: readable(theme.palette_color(5).unwrap_or(accent).into(), bg),
-                function: readable(accent.into(), bg),
-                type_name: readable(diff_hunk.into(), bg),
-                tag: readable(danger.into(), bg),
-                attribute: readable(theme.palette_color(11).unwrap_or(warning).into(), bg),
+                comment: code(blend(with_alpha(fg, 0.55).into(), bg.into())),
+                string: code(diff_add.into()),
+                constant: code(warning.into()),
+                keyword: code(theme.palette_color(5).unwrap_or(accent).into()),
+                function: code(accent.into()),
+                type_name: code(diff_hunk.into()),
+                tag: code(danger.into()),
+                attribute: code(theme.palette_color(11).unwrap_or(warning).into()),
+                variable: code(theme.palette_color(14).unwrap_or(diff_hunk).into()),
             },
         }
     }
@@ -137,14 +200,28 @@ fn contrast(color: Hsla, background: Hsla) -> f32 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-fn readable(color: Hsla, background: Rgba) -> Hsla {
-    let background: Hsla = background.into();
-    let step = if background.l > 0.5 { -0.01 } else { 0.01 };
-    let mut shown = color;
-    while contrast(shown, background) < 4.5 && (0.0..=1.0).contains(&(shown.l + step)) {
-        shown.l += step;
+fn readable(color: Hsla, backgrounds: &[Hsla]) -> Hsla {
+    let worst = |shown: Hsla| {
+        backgrounds
+            .iter()
+            .map(|background| contrast(shown, *background))
+            .fold(f32::MAX, f32::min)
+    };
+    let toward = if backgrounds[0].l > 0.5 { -0.01 } else { 0.01 };
+    let mut best = color;
+    for step in [toward, -toward] {
+        let mut shown = color;
+        while worst(shown) < 4.5 && (0.0..=1.0).contains(&(shown.l + step)) {
+            shown.l += step;
+        }
+        if worst(shown) >= 4.5 {
+            return shown;
+        }
+        if worst(shown) > worst(best) {
+            best = shown;
+        }
     }
-    shown
+    best
 }
 
 pub fn contrasting_foreground(color: Rgba) -> Rgba {
@@ -175,10 +252,10 @@ mod tests {
     }
 
     #[test]
-    fn every_bundled_theme_keeps_syntax_colors_readable_and_coloured() {
+    fn every_bundled_theme_keeps_code_and_file_status_colors_readable_and_coloured() {
         for (name, source) in crate::assets::Assets::themes() {
             let theme = Theme::from_scheme(&ColorScheme::parse(source));
-            let syntax = theme.syntax;
+            let (syntax, diff) = (theme.syntax, theme.diff);
             let colored = [
                 syntax.string,
                 syntax.constant,
@@ -187,10 +264,32 @@ mod tests {
                 syntax.type_name,
                 syntax.tag,
                 syntax.attribute,
+                syntax.variable,
+            ];
+            let code_backgrounds = [
+                theme.bg,
+                diff.added_line,
+                diff.removed_line,
+                diff.added_word,
+                diff.removed_word,
             ];
             for color in colored.iter().chain([&syntax.comment]) {
-                let ratio = contrast(*color, theme.bg);
-                assert!(ratio >= 4.5, "{name}: {color:?} has contrast {ratio}");
+                for background in code_backgrounds {
+                    let ratio = contrast(*color, background);
+                    assert!(
+                        ratio >= 4.5,
+                        "{name}: {color:?} on {background:?} has contrast {ratio}"
+                    );
+                }
+            }
+            for status in [diff.modified, diff.added, diff.removed, diff.renamed] {
+                for background in [theme.bg, theme.list_selected] {
+                    let ratio = contrast(status, background);
+                    assert!(
+                        ratio >= 4.5,
+                        "{name}: {status:?} on {background:?} has contrast {ratio}"
+                    );
+                }
             }
             if ["Dark Modern", "Brogrammer", "Atom One Light"].contains(&name) {
                 for color in colored {

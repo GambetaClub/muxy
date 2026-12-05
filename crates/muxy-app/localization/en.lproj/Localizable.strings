@@ -112,6 +112,7 @@
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
 "5 min ago" = "5 min ago";
+"? of %lld" = "? of %lld";
 "A Git action is already pending" = "A Git action is already pending";
 "A Unicode range, such as U+E000-U+F8FF." = "A Unicode range, such as U+E000-U+F8FF.";
 "A color, cell-foreground, or cell-background. Leave empty to use the theme." = "A color, cell-foreground, or cell-background. Leave empty to use the theme.";
@@ -147,6 +148,7 @@
 "Active pane" = "Active pane";
 "Active sidebar" = "Active sidebar";
 "Active system-wide" = "Active system-wide";
+"Actual Size" = "Actual Size";
 "Add %@?" = "Add %@?";
 "Add Binding" = "Add Binding";
 "Add Command" = "Add Command";
@@ -322,7 +324,6 @@
 "Bell Fill" = "Bell Fill";
 "Beta" = "Beta";
 "Binary file" = "Binary file";
-"Binary file. %@" = "Binary file. %@";
 "Block" = "Block";
 "Block all auto-run terminal commands from this extension" = "Block all auto-run terminal commands from this extension";
 "Block all clipboard reads from this extension" = "Block all clipboard reads from this extension";
@@ -544,6 +545,7 @@
 "Composer line height" = "Composer line height";
 "Composer target changed; sending stopped." = "Composer target changed; sending stopped.";
 "Composer text exceeds the 1 MiB submission limit" = "Composer text exceeds the 1 MiB submission limit";
+"Compute Exactly" = "Compute Exactly";
 "Computer" = "Computer";
 "Cone" = "Cone";
 "Cone Fill" = "Cone Fill";
@@ -576,6 +578,7 @@
 "Connection" = "Connection";
 "Connection lost. Its terminals keep running." = "Connection lost. Its terminals keep running.";
 "Connection succeeded · Gambeterm %@" = "Connection succeeded · Gambeterm %@";
+"Content changed, still %@" = "Content changed, still %@";
 "Continue" = "Continue";
 "Continue with Agent…" = "Continue with Agent…";
 "Controls the scale of the app interface." = "Controls the scale of the app interface.";
@@ -681,6 +684,7 @@
 "Create a pull request from \"%@\"?" = "Create a pull request from \"%@\"?";
 "Create an extension with…" = "Create an extension with…";
 "Create new branch" = "Create new branch";
+"Create one of those branches to see what %@ changes." = "Create one of those branches to see what %@ changes.";
 "Created branch %@" = "Created branch %@";
 "Creating branch" = "Creating branch";
 "Creating worktree" = "Creating worktree";
@@ -723,6 +727,7 @@
 "Delete Workspace…" = "Delete Workspace…";
 "Delete “%@”? Its projects will not be removed." = "Delete “%@”? Its projects will not be removed.";
 "Delete “%@”? Its servers will not be removed." = "Delete “%@”? Its servers will not be removed.";
+"Deleted" = "Deleted";
 "Deleted, %@" = "Deleted, %@";
 "Deny & Remember" = "Deny & Remember";
 "Desktop" = "Desktop";
@@ -973,9 +978,8 @@
 "Hidden" = "Hidden";
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
+"Hide Changed Files" = "Hide Changed Files";
 "Hide Changes" = "Hide Changes";
-"Hide Leading/Trailing Whitespace Differences" = "Hide Leading/Trailing Whitespace Differences";
-"Hide Moves" = "Hide Moves";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
 "Hide projects without tabs" = "Hide projects without tabs";
@@ -1002,7 +1006,6 @@
 "Identity file (automatic)" = "Identity file (automatic)";
 "Idle" = "Idle";
 "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again." = "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again.";
-"Ignore Case" = "Ignore Case";
 "Ignore key" = "Ignore key";
 "Image submission" = "Image submission";
 "Import cancelled." = "Import cancelled.";
@@ -1162,6 +1165,8 @@
 "Mark each agent with the color of the project it runs in." = "Mark each agent with the color of the project it runs in.";
 "Marketplace repository" = "Marketplace repository";
 "Marketplaces" = "Marketplaces";
+"Match Case" = "Match Case";
+"Match Whole Word" = "Match Whole Word";
 "Maximize" = "Maximize";
 "Maximize Pane" = "Maximize Pane";
 "Memory" = "Memory";
@@ -1297,6 +1302,7 @@
 "No proxy for" = "No proxy for";
 "No remote servers yet" = "No remote servers yet";
 "No remote servers yet." = "No remote servers yet.";
+"No results" = "No results";
 "No saved rules. When you choose to remember an answer to a permission request, it appears here." = "No saved rules. When you choose to remember an answer to a permission request, it appears here.";
 "No settings found. Try another search." = "No settings found. Try another search.";
 "No shortcut assigned" = "No shortcut assigned";
@@ -1573,6 +1579,7 @@
 "Rename Workspace" = "Rename Workspace";
 "Rename Workspace…" = "Rename Workspace…";
 "Rename Worktree…" = "Rename Worktree…";
+"Renamed without changes" = "Renamed without changes";
 "Rename…" = "Rename…";
 "Replace" = "Replace";
 "Replaces the 16 ANSI colors. Leave a color empty to use the theme." = "Replaces the 16 ANSI colors. Leave a color empty to use the theme.";
@@ -1617,6 +1624,7 @@
 "Resume in a new terminal" = "Resume in a new terminal";
 "Resume programs after a restart" = "Resume programs after a restart";
 "Retained terminal history, from 0 to 65536 MiB. Saved-history changes take effect at the next server start." = "Retained terminal history, from 0 to 65536 MiB. Saved-history changes take effect at the next server start.";
+"Retry" = "Retry";
 "Retry Pull Request Status" = "Retry Pull Request Status";
 "Retry connection" = "Retry connection";
 "Retry server update" = "Retry server update";
@@ -1757,19 +1765,19 @@
 "Show 20 More Lines Below" = "Show 20 More Lines Below";
 "Show All" = "Show All";
 "Show All Projects" = "Show All Projects";
+"Show Changed Files" = "Show Changed Files";
 "Show Changes" = "Show Changes";
 "Show Floating Terminal Only in Its Project" = "Show Floating Terminal Only in Its Project";
 "Show Floating Terminal in All Projects" = "Show Floating Terminal in All Projects";
 "Show Gambeterm Tip" = "Show Gambeterm Tip";
 "Show Inline" = "Show Inline";
 "Show Leading/Trailing Whitespace Differences" = "Show Leading/Trailing Whitespace Differences";
-"Show Moves" = "Show Moves";
+"Show Moved Code" = "Show Moved Code";
 "Show Only in %@" = "Show Only in %@";
 "Show Open in App button" = "Show Open in App button";
 "Show Pairing Code" = "Show Pairing Code";
 "Show Project in File Manager" = "Show Project in File Manager";
 "Show Side by Side" = "Show Side by Side";
-"Show Unchanged Regions" = "Show Unchanged Regions";
 "Show Welcome Tour" = "Show Welcome Tour";
 "Show Worktrees" = "Show Worktrees";
 "Show a Gambeterm tip from time to time in the bottom-right corner of the window." = "Show a Gambeterm tip from time to time in the bottom-right corner of the window.";
@@ -1911,6 +1919,7 @@
 "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions." = "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions.";
 "The backup does not contain settings.toml" = "The backup does not contain settings.toml";
 "The branch changed. Try again." = "The branch changed. Try again.";
+"The changes could not be loaded" = "The changes could not be loaded";
 "The client disconnects now and must be paired again to reconnect." = "The client disconnects now and must be paired again to reconnect.";
 "The command path changed during installation; try again." = "The command path changed during installation; try again.";
 "The composer is empty. Write a prompt, then try again." = "The composer is empty. Write a prompt, then try again.";
@@ -1996,8 +2005,10 @@
 "This computer's server" = "This computer's server";
 "This computer's server is from an older Gambeterm and starts terminals without the proxy. Restart the server to update it." = "This computer's server is from an older Gambeterm and starts terminals without the proxy. Restart the server to update it.";
 "This desktop has no file chooser service. Install xdg-desktop-portal and its backend for your desktop." = "This desktop has no file chooser service. Install xdg-desktop-portal and its backend for your desktop.";
+"This diff is large, so line pairing and moved code were approximated." = "This diff is large, so line pairing and moved code were approximated.";
 "This extension is up to date." = "This extension is up to date.";
 "This extension isn't in the marketplace." = "This extension isn't in the marketplace.";
+"This file could not be read" = "This file could not be read";
 "This folder is not in a Git repository" = "This folder is not in a Git repository";
 "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again." = "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again.";
 "This link has expired or was already used. Copy a new one from the other computer." = "This link has expired or was already used. Copy a new one from the other computer.";
@@ -2042,8 +2053,6 @@
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
 "Try another category or a different search." = "Try another category or a different search.";
-"Turn Off Word Wrap" = "Turn Off Word Wrap";
-"Turn On Word Wrap" = "Turn On Word Wrap";
 "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours." = "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours.";
 "Turn on Allow clients in Settings → Servers to copy a pairing link." = "Turn on Allow clients in Settings → Servers to copy a pairing link.";
 "Type" = "Type";
@@ -2104,6 +2113,7 @@
 "Use Default for %@" = "Use Default for %@";
 "Use Floating Composer" = "Use Floating Composer";
 "Use Global Prompt" = "Use Global Prompt";
+"Use Regular Expression" = "Use Regular Expression";
 "Use SSH config or agent" = "Use SSH config or agent";
 "Use Save to keep command edits. Shortcut changes apply immediately." = "Use Save to keep command edits. Shortcut changes apply immediately.";
 "Use Theme" = "Use Theme";
@@ -2162,6 +2172,7 @@
 "Window size" = "Window size";
 "Windows refused a notification: %@" = "Windows refused a notification: %@";
 "Windows refused to set up notifications: %@" = "Windows refused to set up notifications: %@";
+"Word Wrap" = "Word Wrap";
 "Word selection characters" = "Word selection characters";
 "Work finished and is ready to review." = "Work finished and is ready to review.";
 "Work is in progress." = "Work is in progress.";

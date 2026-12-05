@@ -425,11 +425,17 @@ pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option
             input: &find.input,
             counter: find.results.counter(),
             ignore_case: find.results.ignore_case,
+            whole_word: None,
+            regex: None,
+            floating: false,
             theme: &find.theme,
             metrics: find.metrics,
         },
         |pane: &mut TerminalPane, previous, _, cx| pane.step_find(previous, cx),
-        |pane, cx| {
+        |pane, option, cx| {
+            if option != FindOption::Case {
+                return;
+            }
             if let Some(find) = &mut pane.find {
                 find.results.ignore_case = !find.results.ignore_case;
             }
@@ -446,14 +452,28 @@ pub(crate) struct FindBar<'a> {
     pub(crate) input: &'a Entity<TextInput>,
     pub(crate) counter: String,
     pub(crate) ignore_case: bool,
+    pub(crate) whole_word: Option<bool>,
+    pub(crate) regex: Option<bool>,
+    pub(crate) floating: bool,
     pub(crate) theme: &'a Theme,
     pub(crate) metrics: Metrics,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FindOption {
+    Case,
+    Word,
+    Regex,
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "The bar's input, options and buttons read together"
+)]
 pub(crate) fn find_bar<V: 'static>(
     bar: FindBar<'_>,
     step: impl Fn(&mut V, bool, &mut Window, &mut Context<V>) + Clone + 'static,
-    toggle_case: impl Fn(&mut V, &mut Context<V>) + 'static,
+    toggle: impl Fn(&mut V, FindOption, &mut Context<V>) + Clone + 'static,
     close: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
     cx: &mut Context<V>,
 ) -> gpui::AnyElement {
@@ -472,7 +492,28 @@ pub(crate) fn find_bar<V: 'static>(
         .tooltip(theme)
     };
     let id = bar.id;
+    let bar_floating = bar.floating;
     let previous = step.clone();
+    let option = |on: bool,
+                  option: FindOption,
+                  icon,
+                  name: gpui::SharedString,
+                  id: &'static str,
+                  cx: &mut Context<V>| {
+        let toggle = toggle.clone();
+        IconButton::new(
+            id,
+            name,
+            icon,
+            metrics.icon_sm(),
+            metrics.control_medium(),
+            if on { theme.accent } else { theme.fg_muted },
+            theme.fg,
+        )
+        .tooltip(theme)
+        .selected(on, theme.accent_soft, metrics.radius_sm())
+        .on_click(cx.listener(move |view, _, _, cx| toggle(view, option, cx)))
+    };
     div()
         .id(id)
         .role(gpui::Role::Group)
@@ -484,9 +525,19 @@ pub(crate) fn find_bar<V: 'static>(
         .items_center()
         .gap(metrics.spacing2())
         .p(metrics.spacing2())
-        .bg(theme.surface)
-        .border_b_1()
-        .border_color(theme.border)
+        .map(|bar| {
+            if bar_floating {
+                bar.bg(theme.raised())
+                    .border_1()
+                    .border_color(theme.border)
+                    .rounded(metrics.radius_md())
+                    .shadow_md()
+            } else {
+                bar.bg(theme.surface)
+                    .border_b_1()
+                    .border_color(theme.border)
+            }
+        })
         .map(|mut bar| {
             for button in gpui::MouseButton::all() {
                 bar = bar
@@ -501,8 +552,40 @@ pub(crate) fn find_bar<V: 'static>(
                 .flex_1()
                 .min_w(px(0.0))
                 .px(metrics.spacing2())
+                .rounded(metrics.radius_sm())
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.bg)
                 .child(bar.input.clone()),
         )
+        .child(option(
+            !bar.ignore_case,
+            FindOption::Case,
+            Icon::CaseSensitive,
+            tr!("Match Case"),
+            "find-match-case",
+            cx,
+        ))
+        .children(bar.whole_word.map(|on| {
+            option(
+                on,
+                FindOption::Word,
+                Icon::WholeWord,
+                tr!("Match Whole Word"),
+                "find-whole-word",
+                cx,
+            )
+        }))
+        .children(bar.regex.map(|on| {
+            option(
+                on,
+                FindOption::Regex,
+                Icon::Regex,
+                tr!("Use Regular Expression"),
+                "find-regex",
+                cx,
+            )
+        }))
         .child(
             div()
                 .max_w(metrics.scaled(140.0))
@@ -521,47 +604,10 @@ pub(crate) fn find_bar<V: 'static>(
                 .shortcut(key_for(&FindNext, cx))
                 .on_click(cx.listener(move |view, _, window, cx| step(view, false, window, cx))),
         )
-        .child(ignore_case_switch(
-            bar.ignore_case,
-            theme,
-            metrics,
-            toggle_case,
-            cx,
-        ))
         .child(
             button("find-close", Icon::X, tr!("Close search"))
                 .shortcut(key_for(&super::pane::CloseFind, cx))
                 .on_click(cx.listener(move |view, _, window, cx| close(view, window, cx))),
         )
         .into_any_element()
-}
-
-fn ignore_case_switch<V: 'static>(
-    ignore_case: bool,
-    theme: &Theme,
-    metrics: Metrics,
-    toggle: impl Fn(&mut V, &mut Context<V>) + 'static,
-    cx: &mut Context<V>,
-) -> impl IntoElement {
-    div()
-        .id("find-ignore-case")
-        .role(gpui::Role::Switch)
-        .accessibility_id("find-ignore-case")
-        .aria_label(tr!("Ignore Case"))
-        .aria_toggled(if ignore_case {
-            gpui::Toggled::True
-        } else {
-            gpui::Toggled::False
-        })
-        .debug_selector(|| "find-ignore-case".into())
-        .cursor_pointer()
-        .px(metrics.spacing2())
-        .text_size(metrics.font_body())
-        .text_color(if ignore_case {
-            theme.accent
-        } else {
-            theme.fg_muted
-        })
-        .on_click(cx.listener(move |view, _, _, cx| toggle(view, cx)))
-        .child("Aa")
 }

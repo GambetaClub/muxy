@@ -4,7 +4,7 @@ bin="${DIFF_PANEL_BIN:-$bin}"
 out="${1:-$root/target/diff-panel}"
 only="${2:-}"
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/dfx.XXXXXX")
-trap 'cleanup; rm -rf "$fixture"' EXIT
+trap 'cleanup; chmod -R u+rwX "$fixture" 2>/dev/null; rm -rf "$fixture"' EXIT
 state="$MUXY_DIR/desktop-state.json"
 
 launch() {
@@ -29,7 +29,7 @@ import json, sys
 path, project, settings = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 with open(path) as file:
     data = json.load(file)
-target = next(p for p in data["projects"] if p["name"] == project)
+target = next(p for p in data["projects"] if p["name"] == project and p["tabs"])
 data["window"]["current_project"] = target["id"]
 data["window"]["bounds"] = {"x": 80.0, "y": 60.0, "width": settings.pop("width", 1500.0), "height": 900.0}
 tab = target["tabs"][0]
@@ -65,9 +65,10 @@ rm -rf "$out" && mkdir -p "$out"
 "$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
 theme "Dark Modern"
 launch
-for project in feature clean plain many; do
-  "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
-  session=$("$bin/muxy" session create "$project") || die "session create $project failed"
+for project in feature clean plain many orphan locked; do
+  id=$("$bin/muxy" project add "$fixture/r/$project" --name "$project" | awk 'NR == 1 {print $1}')
+  [ -n "$id" ] || die "project add $project failed"
+  session=$("$bin/muxy" session create "$id") || die "session create $project failed"
   "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
 done
 for _ in $(seq 40); do
@@ -90,6 +91,9 @@ shoot selection feature '{"file":"src/lib.rs","selection":{"anchor":[10,8],"head
 shoot moves-bottom feature '{"file":"src/lib.rs","change":5}'
 shoot moves-hidden feature '{"file":"src/lib.rs","hide_moves":true}'
 shoot find-open feature '{"file":"src/lib.rs","find":"retries","find_match":1}'
+shoot find-on-changed-word feature '{"file":"src/lib.rs","find":"attempts","find_match":0}'
+shoot find-regex-whole-word feature '{"file":"src/lib.rs","find":"retr\\w+","find_regex":true,"find_word":true}'
+shoot current-change feature '{"file":"web/app.ts","change":1}'
 shoot whitespace-ignored-py feature '{"file":"tools/format.py"}'
 shoot whitespace-shown-py feature '{"file":"tools/format.py","whitespace":true}'
 shoot added feature '{"file":"src/added.rs"}'
@@ -99,6 +103,8 @@ shoot untracked feature '{"file":"notes/todo.txt"}'
 shoot binary-sizes feature '{"file":"assets/data.bin"}'
 shoot image-changed feature '{"file":"assets/logo.png"}'
 shoot image-added feature '{"file":"assets/icon.png"}'
+shoot image-actual-size feature '{"file":"assets/logo.png","image_actual":true}'
+shoot renamed-unchanged feature '{"file":"docs/handbook.md"}'
 shoot long-lines feature '{"file":"web/long.js"}'
 shoot wrap-long-lines feature '{"file":"web/long.js","wrap":true}'
 shoot json feature '{"file":"config.json"}'
@@ -109,11 +115,16 @@ shoot large feature '{"file":"gen/schema.ts"}' 6
 shoot many-files many '{"file":"many/part09/module_199.rs"}'
 shoot empty clean '{}'
 shoot not-a-repo plain '{}'
+shoot no-target orphan '{}'
+shoot error locked '{"file":"secret.txt"}'
+shoot loading feature '{"file":"gen/schema.ts"}' 0
+shoot stopped-early feature '{"file":"gen/routes.ts"}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
 shoot light-moves-bottom feature '{"file":"src/lib.rs","change":5}'
 shoot light-find-open feature '{"file":"src/lib.rs","find":"retries","find_match":1}'
+shoot light-files-selected feature '{"file":"src/utils/strings.rs"}'
 shoot light-selection feature '{"file":"src/lib.rs","selection":{"anchor":[10,8],"head":[13,12]}}'
 shoot light-image-changed feature '{"file":"assets/logo.png"}'
 shoot light-narrow-more feature '{"file":"src/utils/strings.rs","ratio":0.8}'

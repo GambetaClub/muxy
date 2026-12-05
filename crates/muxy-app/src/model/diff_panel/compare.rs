@@ -1,7 +1,7 @@
 use imara_diff::{Algorithm, Diff, InternedInput};
 use std::ops::Range;
 
-const CONTEXT: u32 = 3;
+pub(crate) const CONTEXT: usize = 3;
 const REVEAL: u32 = 20;
 const MIN_HIDDEN: u32 = 3;
 const SIMILAR: usize = 300;
@@ -117,14 +117,16 @@ fn unchanged_pairs(left: &[&str], right: &[&str]) -> Vec<(usize, usize)> {
     pairs
 }
 
-pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Option<Vec<Move>> {
-    let removals: Vec<usize> = (0..changes.len())
-        .filter(|index| changes[*index].old.len() >= MIN_MOVE)
+type Hunk = (Range<u32>, Range<u32>);
+
+fn moves(old: &[String], new: &[String], hunks: &[Hunk], limited: bool) -> Option<Vec<Move>> {
+    let removals: Vec<usize> = (0..hunks.len())
+        .filter(|index| hunks[*index].0.len() >= MIN_MOVE)
         .collect();
-    let additions: Vec<usize> = (0..changes.len())
-        .filter(|index| changes[*index].new.len() >= MIN_MOVE)
+    let additions: Vec<usize> = (0..hunks.len())
+        .filter(|index| hunks[*index].1.len() >= MIN_MOVE)
         .collect();
-    if removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
+    if limited && removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
         return None;
     }
     let text = |lines: &[String], range: &Range<u32>| -> Vec<String> {
@@ -135,10 +137,10 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
     };
     let mut candidates = Vec::new();
     for &removal in &removals {
-        let left = text(old, &changes[removal].old);
+        let left = text(old, &hunks[removal].0);
         let left: Vec<&str> = left.iter().map(String::as_str).collect();
         for &addition in additions.iter().filter(|addition| **addition != removal) {
-            let right = text(new, &changes[addition].new);
+            let right = text(new, &hunks[addition].1);
             let right: Vec<&str> = right.iter().map(String::as_str).collect();
             let pairs: Vec<(usize, usize)> = unchanged_pairs(&left, &right)
                 .into_iter()
@@ -152,8 +154,8 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
                 continue;
             }
             let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
-            let old_start = changes[removal].old.start;
-            let new_start = changes[addition].new.start;
+            let old_start = hunks[removal].0.start;
+            let new_start = hunks[addition].1.start;
             let moved = Move {
                 old: old_start + index(first.0)..old_start + index(last.0 + 1),
                 new: new_start + index(first.1)..new_start + index(last.1 + 1),
@@ -175,6 +177,56 @@ pub(crate) fn moves(old: &[String], new: &[String], changes: &[Change]) -> Optio
     Some(found)
 }
 
+fn slide(
+    hunks: &mut Vec<Hunk>,
+    old: &[String],
+    new: &[String],
+    moved: &Move,
+    on_old: bool,
+) -> bool {
+    let flip = |(before, after): Hunk| {
+        if on_old {
+            (after, before)
+        } else {
+            (before, after)
+        }
+    };
+    let (moved_other, moved_here) = flip((moved.old.clone(), moved.new.clone()));
+    let (other, here) = if on_old { (new, old) } else { (old, new) };
+    let Some(at) = hunks
+        .iter()
+        .position(|hunk| flip(hunk.clone()).1.end == moved_here.end)
+    else {
+        return false;
+    };
+    let (before, after) = flip(hunks[at].clone());
+    let (end, partner) = (after.end as usize, before.end);
+    let next_free = hunks
+        .get(at + 1)
+        .is_none_or(|hunk| flip(hunk.clone()).0.start > partner);
+    let continues = hunks
+        .iter()
+        .any(|hunk| flip(hunk.clone()).0.contains(&moved_other.end))
+        && other.get(moved_other.end as usize) == here.get(end);
+    let Some(split) = (after.start..moved_here.start)
+        .rev()
+        .find(|line| here.get(*line as usize) == other.get(partner as usize))
+    else {
+        return false;
+    };
+    if !next_free || !continues || here.get(end) != other.get(partner as usize) {
+        return false;
+    }
+    let first = flip((before.clone(), after.start..split));
+    let second = flip((partner + 1..partner + 1, split + 1..after.end + 1));
+    let keep_first = !(first.0.is_empty() && first.1.is_empty());
+    hunks.splice(
+        at..=at,
+        keep_first.then_some(first).into_iter().chain([second]),
+    );
+    true
+}
+
 impl Comparison {
     pub(crate) fn moved(&self, old: Option<u32>, new: Option<u32>) -> Option<usize> {
         self.moves.iter().position(|moved| {
@@ -184,48 +236,71 @@ impl Comparison {
     }
 }
 
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "A position on a ruler a few hundred pixels tall"
-)]
-pub(crate) fn fraction(line: u32, total: u32) -> f32 {
-    (line as f32 / total.max(1) as f32).min(1.0)
-}
-
-pub(crate) fn ruler_marks(
-    changes: &[Change],
-    moves: &[Move],
-    total: u32,
-) -> Vec<(Mark, Range<f32>)> {
-    let mut marks = Vec::new();
-    for change in changes {
-        let at = change.new.start;
-        if !change.old.is_empty() {
-            let end = at + (change.old.end - change.old.start);
-            marks.push((Mark::Removed, fraction(at, total)..fraction(end, total)));
+pub(crate) fn ruler_marks(lines: &[Line], moves: &[Move]) -> Vec<(Mark, Range<usize>)> {
+    let mut marks: Vec<(Mark, Range<usize>)> = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let Line::Row(_, row) = line else {
+            continue;
+        };
+        if row.change.is_none() {
+            continue;
         }
-        if !change.new.is_empty() {
-            marks.push((
-                Mark::Added,
-                fraction(at, total)..fraction(change.new.end, total),
-            ));
+        let shifted = moves.iter().any(|found| {
+            row.old.is_some_and(|old| found.old.contains(&old))
+                || row.new.is_some_and(|new| found.new.contains(&new))
+        });
+        for (mark, on) in [
+            (Mark::Removed, row.old.is_some()),
+            (Mark::Added, row.new.is_some()),
+            (Mark::Moved, shifted),
+        ] {
+            if !on {
+                continue;
+            }
+            match marks.iter_mut().rev().find(|(kind, _)| *kind == mark) {
+                Some((_, span)) if span.end == index => span.end = index + 1,
+                _ => marks.push((mark, index..index + 1)),
+            }
         }
-    }
-    for moved in moves {
-        if let Some(change) = changes
-            .iter()
-            .find(|change| change.old.contains(&moved.old.start))
-        {
-            let at = change.new.start + (moved.old.start - change.old.start);
-            let end = at + (moved.old.end - moved.old.start);
-            marks.push((Mark::Moved, fraction(at, total)..fraction(end, total)));
-        }
-        marks.push((
-            Mark::Moved,
-            fraction(moved.new.start, total)..fraction(moved.new.end, total),
-        ));
     }
     marks
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+fn ruler_total(offsets: &[u32], viewport: f32) -> f32 {
+    (offsets.last().copied().unwrap_or(0) as f32)
+        .max(viewport)
+        .max(1.0)
+}
+
+pub(crate) fn ruler_share(offsets: &[u32], rows: f32, viewport: f32) -> f32 {
+    rows / ruler_total(offsets, viewport)
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+pub(crate) fn ruler_offset(offsets: &[u32], index: usize) -> f32 {
+    offsets[index.min(offsets.len().saturating_sub(1))] as f32
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Row counts on a ruler a few hundred pixels tall"
+)]
+pub(crate) fn ruler_scroll(offsets: &[u32], share: f32, viewport: f32) -> (usize, f32) {
+    let content = offsets.last().copied().unwrap_or(0) as f32;
+    let top = (share.clamp(0.0, 1.0) * ruler_total(offsets, viewport) - viewport / 2.0)
+        .clamp(0.0, (content - viewport).max(0.0));
+    let index = offsets
+        .partition_point(|offset| *offset as f32 <= top)
+        .saturating_sub(1)
+        .min(offsets.len().saturating_sub(2));
+    (index, top - ruler_offset(offsets, index))
 }
 
 pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
@@ -255,12 +330,6 @@ pub(crate) fn file_line(lines: &[Line], index: usize) -> u32 {
             .unwrap_or(region.start),
         None => u32::MAX,
     }
-}
-
-pub(crate) fn index_of_file_line(lines: &[Line], target: u32) -> usize {
-    (0..lines.len())
-        .find(|index| file_line(lines, *index) >= target)
-        .unwrap_or(lines.len().saturating_sub(1))
 }
 
 const SYMBOLS: [&str; 11] = [
@@ -359,11 +428,24 @@ pub(crate) struct Comparison {
     pub(crate) changes: Vec<Change>,
     pub(crate) moves: Vec<Move>,
     pub(crate) moves_capped: bool,
+    pub(crate) align_capped: bool,
     pub(crate) ignore_whitespace: bool,
 }
 
 impl Comparison {
     pub(crate) fn new(old: &str, new: &str, ignore_whitespace: bool) -> Self {
+        Self::compute(old, new, ignore_whitespace, true)
+    }
+
+    pub(crate) fn exhaustive(old: &str, new: &str, ignore_whitespace: bool) -> Self {
+        Self::compute(old, new, ignore_whitespace, false)
+    }
+
+    pub(crate) fn stopped_early(&self) -> bool {
+        self.moves_capped || self.align_capped
+    }
+
+    fn compute(old: &str, new: &str, ignore_whitespace: bool, limited: bool) -> Self {
         let mut input = InternedInput::default();
         input.update_before(old.lines().map(|line| line_key(line, ignore_whitespace)));
         input.update_after(new.lines().map(|line| line_key(line, ignore_whitespace)));
@@ -379,16 +461,32 @@ impl Comparison {
             ignore_whitespace,
             ..Self::default()
         };
+        let mut hunks: Vec<Hunk> = diff.hunks().map(|hunk| (hunk.before, hunk.after)).collect();
+        let key = |line: &String| line_key(line, ignore_whitespace).to_owned();
+        let found = moves(&comparison.old, &comparison.new, &hunks, limited).map(|found| {
+            let old: Vec<String> = comparison.old.iter().map(key).collect();
+            let new: Vec<String> = comparison.new.iter().map(key).collect();
+            let slid = found.iter().fold(false, |slid, moved| {
+                slide(&mut hunks, &old, &new, moved, false)
+                    | slide(&mut hunks, &old, &new, moved, true)
+                    | slid
+            });
+            if slid {
+                moves(&comparison.old, &comparison.new, &hunks, limited).unwrap_or(found)
+            } else {
+                found
+            }
+        });
         let (mut old_line, mut new_line) = (0, 0);
-        for hunk in diff.hunks() {
-            comparison.unchanged(&mut old_line, &mut new_line, hunk.before.start);
-            comparison.change(hunk.before, hunk.after);
+        for (before, after) in hunks {
+            comparison.unchanged(&mut old_line, &mut new_line, before.start);
+            comparison.change(before, after, limited);
             old_line = comparison.changes.last().map_or(0, |change| change.old.end);
             new_line = comparison.changes.last().map_or(0, |change| change.new.end);
         }
         let end = u32::try_from(comparison.old.len()).unwrap_or(u32::MAX);
         comparison.unchanged(&mut old_line, &mut new_line, end);
-        match moves(&comparison.old, &comparison.new, &comparison.changes) {
+        match found {
             Some(found) => comparison.moves = found,
             None => comparison.moves_capped = true,
         }
@@ -409,19 +507,21 @@ impl Comparison {
         }
     }
 
-    fn change(&mut self, old: Range<u32>, new: Range<u32>) {
+    fn change(&mut self, old: Range<u32>, new: Range<u32>, limited: bool) {
         let index = u32::try_from(self.changes.len()).ok();
         let side_by_side = self.side_by_side.len();
         let inline = self.inline.len();
-        let pairs = align(
+        let (pairs, capped) = align(
             &self.old[old.start as usize..old.end as usize],
             &self.new[new.start as usize..new.end as usize],
+            limited,
         );
+        self.align_capped |= capped;
         let (mut left, mut right) = (old.start, new.start);
-        for (paired_left, paired_right) in pairs
+        for (paired_left, paired_right, similar) in pairs
             .into_iter()
-            .map(|(left, right)| (old.start + left, new.start + right))
-            .chain([(old.end, new.end)])
+            .map(|(left, right, similar)| (old.start + left, new.start + right, similar))
+            .chain([(old.end, new.end, false)])
         {
             self.side_by_side
                 .extend((left..paired_left).map(|line| Row {
@@ -438,13 +538,15 @@ impl Comparison {
             if paired_left == old.end {
                 break;
             }
-            let (old_marks, new_marks) = changed_ranges(
-                &self.old[paired_left as usize],
-                &self.new[paired_right as usize],
-                self.ignore_whitespace,
-            );
-            self.old_marks[paired_left as usize] = old_marks;
-            self.new_marks[paired_right as usize] = new_marks;
+            if similar {
+                let (old_marks, new_marks) = changed_ranges(
+                    &self.old[paired_left as usize],
+                    &self.new[paired_right as usize],
+                    self.ignore_whitespace,
+                );
+                self.old_marks[paired_left as usize] = old_marks;
+                self.new_marks[paired_right as usize] = new_marks;
+            }
             self.side_by_side.push(Row {
                 old: Some(paired_left),
                 new: Some(paired_right),
@@ -487,7 +589,7 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
             .iter()
             .position(|row| row.change.is_some())
             .map_or(total, |length| start + length);
-        let context = CONTEXT as usize;
+        let context = CONTEXT;
         let from = if start == 0 { 0 } else { start + context };
         let to = if end == total {
             total
@@ -538,7 +640,7 @@ fn similarity(left: &[(char, char)], right: &[(char, char)]) -> usize {
     2000 * common / (left.len() + right.len())
 }
 
-fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
+fn align(old: &[String], new: &[String], limited: bool) -> (Vec<(u32, u32, bool)>, bool) {
     let old: Vec<_> = old.iter().map(|line| bigrams(line)).collect();
     let new: Vec<_> = new.iter().map(|line| bigrams(line)).collect();
     let score = |left: usize, right: usize| {
@@ -546,11 +648,15 @@ fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
         (score >= SIMILAR).then_some(score)
     };
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
-    if old.len().saturating_mul(new.len()) > ALIGN_CELLS {
-        return (0..old.len().min(new.len()))
-            .filter(|&line| score(line, line).is_some())
-            .map(|line| (index(line), index(line)))
+    let capped = limited && old.len().saturating_mul(new.len()) > ALIGN_CELLS;
+    if old.len() == new.len() || capped {
+        let pairs = (0..old.len().min(new.len()))
+            .filter_map(|line| {
+                let similar = score(line, line).is_some();
+                (similar || old.len() == new.len()).then(|| (index(line), index(line), similar))
+            })
             .collect();
+        return (pairs, capped && old.len() != new.len());
     }
     let width = new.len() + 1;
     let mut best = vec![0_usize; (old.len() + 1) * width];
@@ -571,12 +677,12 @@ fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
         } else if here == best[left * width + right + 1] {
             right += 1;
         } else {
-            pairs.push((index(left), index(right)));
+            pairs.push((index(left), index(right), true));
             left += 1;
             right += 1;
         }
     }
-    pairs
+    (pairs, false)
 }
 
 fn words(line: &str) -> Vec<&str> {
@@ -640,6 +746,13 @@ fn changed_ranges(
             let suffix = common_prefix_rev(&old_part[prefix..], &new_part[prefix..]);
             left = left.start + prefix..left.end - suffix;
             right = right.start + prefix..right.end - suffix;
+            if let (Some(old_word), Some(new_word)) =
+                (word_around(old, &left), word_around(new, &right))
+                && (old_word.len() - left.len() + new_word.len() - right.len()) * 3
+                    < (old_word.len() + new_word.len()) * 2
+            {
+                (left, right) = (old_word, new_word);
+            }
         }
         if !left.is_empty() {
             old_ranges.push(left);
@@ -654,6 +767,26 @@ fn changed_ranges(
         new_ranges.retain(|range| visible(new, range));
     }
     (old_ranges, new_ranges)
+}
+
+fn word_around(line: &str, range: &Range<usize>) -> Option<Range<usize>> {
+    let inside = |character: char| character.is_alphanumeric();
+    if range.is_empty() || !line[range.clone()].chars().all(inside) {
+        return None;
+    }
+    let start = line[..range.start]
+        .char_indices()
+        .rev()
+        .take_while(|(_, character)| inside(*character))
+        .last()
+        .map_or(range.start, |(index, _)| index);
+    let end = range.end
+        + line[range.end..]
+            .chars()
+            .take_while(|character| inside(*character))
+            .map(char::len_utf8)
+            .sum::<usize>();
+    Some(start..end)
 }
 
 fn common_prefix(left: &str, right: &str) -> usize {

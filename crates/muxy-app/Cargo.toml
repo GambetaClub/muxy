@@ -27,6 +27,7 @@ muxy-app-core = { path = "../muxy-app-core" }
 muxy-client = { path = "../muxy-client" }
 muxy-protocol = { path = "../muxy-protocol" }
 pulldown-cmark = { version = "0.13", default-features = false }
+regex = "1"
 imara-diff = { version = "0.2", default-features = false }
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }

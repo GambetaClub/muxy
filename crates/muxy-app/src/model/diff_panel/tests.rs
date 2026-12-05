@@ -142,6 +142,44 @@ fn both_sides_scroll_together_vertically_and_horizontally(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn keys_scroll_the_focused_diff_by_line_page_and_to_either_end(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 150\n", "line one fifty\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let top = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let top = model.diff_panels[&tab].list.logical_scroll_top();
+            (top.item_ix, top.offset_in_item > px(0.0))
+        })
+    };
+    let code = shown(cx, "diff-row-2-old-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    settle(cx);
+    let press = |keys: &str, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+        top(cx)
+    };
+
+    let down = press("down", cx);
+    let page = press("pagedown", cx);
+    let end = press("cmd-down", cx);
+    let home = press("home", cx);
+
+    assert!(down == (1, false) || down == (0, true), "{down:?}");
+    assert!(page.0 > 20, "{page:?}");
+    assert!(end.0 > 250, "{end:?}");
+    assert_eq!(home, (0, false));
+}
+
+#[gpui::test]
 fn the_layout_button_switches_to_inline_with_one_number_per_changed_line(cx: &mut TestAppContext) {
     let (view, tab, cx) = opened(
         cx,
@@ -307,7 +345,8 @@ fn selection_fixture(cx: &mut TestAppContext) -> (Entity<AppModel>, TabId, &mut 
 fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gpui::Point<Pixels> {
     let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
     let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
-    let char_width = number.size.width - muxy_ui::theme::Metrics::new(1.0).spacing5() * 2.0;
+    let metrics = muxy_ui::theme::Metrics::new(1.0);
+    let char_width = number.size.width - metrics.spacing5() * 2.0 - metrics.spacing3();
     point(code.left() + char_width * column, code.center().y)
 }
 
@@ -446,7 +485,7 @@ fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
     cx.simulate_click(button.center(), Modifiers::none());
     let first = next_launch();
     settle(cx);
-    let number = shown(cx, "diff-side-row-3-new").expect("line number");
+    let number = shown(cx, "diff-side-row-2-new").expect("line number");
     cx.simulate_click(number.center(), Modifiers::command());
     let second = next_launch();
 
@@ -458,7 +497,7 @@ fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
             first.1.line,
             first.2.as_str()
         ),
-        (directory.clone(), file.clone(), None, "dev.zed.Zed")
+        (directory.clone(), file.clone(), Some(1), "dev.zed.Zed")
     );
     assert_eq!((second.1.path, second.1.line), (file, Some(3)));
 }
@@ -522,4 +561,29 @@ fn a_refresh_that_leaves_the_shown_file_unchanged_keeps_its_comparison(cx: &mut 
     assert!(Rc::ptr_eq(&first, &kept));
     assert_eq!(tree, "tree2");
     assert_eq!(changed.new, ["one", "THREE"]);
+}
+
+#[gpui::test]
+fn clicking_the_end_of_a_horizontal_scrollbar_scrolls_long_lines_into_view(
+    cx: &mut TestAppContext,
+) {
+    let long = "x".repeat(400);
+    let old = (0..20)
+        .map(|line| format!("line {line} {long}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10 ", "line 10 changed ");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+
+    let left_end = point(lines.center().x - px(30.0), lines.bottom() - px(5.0));
+    cx.simulate_click(left_end, Modifiers::none());
+    settle(cx);
+
+    let scrolled = view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get());
+    assert!(scrolled > px(1000.0), "{scrolled:?}");
 }

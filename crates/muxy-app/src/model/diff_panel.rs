@@ -41,15 +41,15 @@ pub(crate) struct DiffPanel {
     pub(crate) code_focus: Option<gpui::FocusHandle>,
     pub(crate) lines_bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
     pub(crate) dragging: Rc<std::cell::Cell<bool>>,
+    pub(crate) scrolling_x: Rc<std::cell::Cell<Option<usize>>>,
+    pub(crate) image_area: Rc<std::cell::Cell<gpui::Size<Pixels>>>,
     pub(crate) revealed: std::cell::RefCell<Option<String>>,
     pub(crate) find_input: Option<gpui::Entity<muxy_ui::text_input::TextInput>>,
     find_subscription: Option<gpui::Subscription>,
     found: std::cell::RefCell<Option<(FoundKey, Rc<[find::Match]>)>>,
 }
 
-type FoundKey = (*const Comparison, bool, String, bool);
-
-pub(crate) const CONTEXT_ABOVE: usize = 5;
+type FoundKey = (*const Comparison, bool, String, find::Options);
 
 pub(crate) struct Shown {
     pub(crate) inline: bool,
@@ -81,6 +81,7 @@ impl Default for DiffPanel {
             list: ListState::new(0, ListAlignment::Top, px(200.0)),
             shown: std::cell::RefCell::default(),
             scroll_x: Rc::default(),
+            image_area: Rc::default(),
             width: Rc::default(),
             closed: HashSet::new(),
             hidden: Vec::new(),
@@ -91,6 +92,7 @@ impl Default for DiffPanel {
             code_focus: None,
             lines_bounds: Rc::default(),
             dragging: Rc::default(),
+            scrolling_x: Rc::default(),
             find_input: None,
             find_subscription: None,
             found: std::cell::RefCell::default(),
@@ -208,6 +210,7 @@ pub(crate) enum DiffToggle {
     Whitespace,
     Unchanged,
     Inline,
+    ImageSize,
 }
 
 impl AppModel {
@@ -225,6 +228,7 @@ impl AppModel {
                 DiffToggle::Whitespace => settings.whitespace = !settings.whitespace,
                 DiffToggle::Unchanged => settings.expanded = !settings.expanded,
                 DiffToggle::Inline => settings.inline = !settings.inline,
+                DiffToggle::ImageSize => settings.image_actual = !settings.image_actual,
             },
             cx,
         );
@@ -515,11 +519,21 @@ impl AppModel {
         );
     }
 
-    pub(crate) fn toggle_diff_find_case(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_diff_find(
+        &mut self,
+        tab: TabId,
+        option: crate::views::terminal::find::FindOption,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::views::terminal::find::FindOption;
         self.edit_diff_settings(
             tab,
             |settings| {
-                settings.find_case = !settings.find_case;
+                match option {
+                    FindOption::Case => settings.find_case = !settings.find_case,
+                    FindOption::Word => settings.find_word = !settings.find_word,
+                    FindOption::Regex => settings.find_regex = !settings.find_regex,
+                }
                 settings.find_match = None;
             },
             cx,
@@ -531,12 +545,12 @@ impl AppModel {
         let query = settings.find.clone().filter(|query| !query.is_empty())?;
         let (comparison, inline) = self.shown_diff(tab)?;
         let panel = self.diff_panels.get(&tab)?;
-        let key = (
-            Rc::as_ptr(&comparison),
-            inline,
-            query.clone(),
-            settings.find_case,
-        );
+        let options = find::Options {
+            case: settings.find_case,
+            word: settings.find_word,
+            regex: settings.find_regex,
+        };
+        let key = (Rc::as_ptr(&comparison), inline, query.clone(), options);
         if let Some((cached, found)) = &*panel.found.borrow()
             && *cached == key
         {
@@ -548,7 +562,7 @@ impl AppModel {
             &comparison.side_by_side
         };
         let found: Rc<[find::Match]> =
-            find::matches(&comparison, rows, inline, &query, settings.find_case).into();
+            find::matches(&comparison, rows, inline, &query, options).into();
         panel.found.replace(Some((key, Rc::clone(&found))));
         Some(found)
     }
@@ -683,6 +697,68 @@ impl AppModel {
         Some(directory.join(path.to_path_buf().ok()?))
     }
 
+    pub(crate) fn retry_diff(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        if matches!(panel.content, DiffContent::Ready(_)) {
+            panel.requested = None;
+            panel.file = FileContent::Loading;
+            self.sync_diff_file(tab, cx);
+        } else {
+            panel.source = None;
+            panel.content = DiffContent::Loading;
+            self.sync_diff_panels(cx);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn compute_diff_anyway(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(FileContent::Ready(view)) = self.diff_panels.get(&tab).map(|panel| &panel.file)
+        else {
+            return;
+        };
+        let request = view.request.clone();
+        let comparison = Rc::clone(&view.comparison);
+        let (old, new, ignore_whitespace) = (
+            comparison.old.join("\n"),
+            comparison.new.join("\n"),
+            comparison.ignore_whitespace,
+        );
+        let computed = cx
+            .background_spawn(async move { Comparison::exhaustive(&old, &new, ignore_whitespace) });
+        cx.spawn(async move |model, cx| {
+            let full = Rc::new(computed.await);
+            let _ = model.update(cx, |model, cx| {
+                let expanded = model.tab(tab).is_some_and(|tab| tab.diff.expanded);
+                if let Some(panel) = model.diff_panels.get_mut(&tab)
+                    && let FileContent::Ready(view) = &mut panel.file
+                    && view.request == request
+                    && Rc::ptr_eq(&view.comparison, &comparison)
+                {
+                    view.comparison = full;
+                    panel.shown.replace(None);
+                    panel.collapse(expanded);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(crate) fn diff_reading_line(&self, tab: TabId) -> Option<u32> {
+        let panel = self.diff_panels.get(&tab)?;
+        let shown = panel.shown.borrow();
+        let lines = &shown.as_ref()?.lines;
+        let selected = self.tab(tab)?.diff.selection.and_then(|selection| {
+            lines
+                .iter()
+                .position(|line| matches!(line, Line::Row(row, _) if *row == selection.head[0]))
+        });
+        let index = selected.unwrap_or_else(|| panel.list.logical_scroll_top().item_ix);
+        Some(compare::file_line(lines, index)).filter(|line| *line != u32::MAX)
+    }
+
     pub(crate) fn open_diff_file(&mut self, tab: TabId, line: Option<u32>, cx: &mut Context<Self>) {
         let Some(path) = self.diff_file_location(tab) else {
             return;
@@ -760,7 +836,7 @@ impl AppModel {
             };
             if let Some(start) = change_start(&shown.lines, next) {
                 panel.list.scroll_to(gpui::ListOffset {
-                    item_ix: start.saturating_sub(CONTEXT_ABOVE),
+                    item_ix: start.saturating_sub(compare::CONTEXT),
                     offset_in_item: px(0.0),
                 });
             }

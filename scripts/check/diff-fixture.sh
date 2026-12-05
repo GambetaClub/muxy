@@ -104,6 +104,8 @@ long_new = long_old.replace("'item-2-17'", "'changed-2-17'").replace("'item-4-3'
 
 gen_old = "".join(f"export const OLD_{n} = {n};\n" for n in range(10000))
 gen_new = "".join(f"export const NEW_{n} = {n * 2};\n" for n in range(10000))
+routes_old = "".join(f"export const route{n} = '/old/{n}';\n" for n in range(600))
+routes_new = "".join(f"export const path{n} = '/new/{n * 7}';\n" for n in range(700))
 
 if stage == "many":
     for n in range(200):
@@ -122,6 +124,8 @@ if stage == "base":
     put("config.json", '{\n  "name": "fixture",\n  "version": "1.0.0",\n  "private": true\n}\n')
     put("README.md", "# Fixture\n\nA repository for the diff panel check.\n\n- one\n- two\n")
     put("gen/schema.ts", gen_old)
+    put("gen/routes.ts", routes_old)
+    put("docs/guide.md", "# Guide\n\nRead the README first.\n")
     for n in range(200):
         put(f"many/part{n // 20:02}/module_{n:03}.rs", f"pub fn value_{n}() -> u32 {{\n    {n}\n}}\n")
 else:
@@ -137,6 +141,7 @@ else:
     put("config.json", '{\n  "name": "fixture",\n  "version": "1.1.0",\n  "private": true,\n  "license": "MIT"\n}\n')
     put("README.md", "# Fixture\n\nA repository for the **diff panel** check.\n\n- one\n- two\n- three\n")
     put("gen/schema.ts", gen_new)
+    put("gen/routes.ts", routes_new)
 PY
 }
 
@@ -147,13 +152,21 @@ git -C "$dir/repo" commit -qm "base"
 git -C "$dir/repo" worktree add -q -b feature "$dir/feature"
 git -C "$dir/repo" worktree add -q -b clean "$dir/clean"
 git -C "$dir/repo" worktree add -q -b many "$dir/many"
+git -C "$dir/repo" worktree add -q -b locked "$dir/locked"
 write many "$dir/many"
 git -C "$dir/many" commit -qam "many"
 write feature "$dir/feature"
 git -C "$dir/feature" rm -q src/old_module.rs src/utils/helpers.rs
+git -C "$dir/feature" mv docs/guide.md docs/handbook.md
 git -C "$dir/feature" add -A
 git -C "$dir/feature" commit -qm "feature"
 mkdir -p "$dir/feature/notes" "$dir/plain"
 printf 'an untracked note\nwith two lines\n' >"$dir/feature/notes/todo.txt"
 printf 'not a repository\n' >"$dir/plain/file.txt"
+printf 'unreadable\n' >"$dir/locked/secret.txt"
+chmod 000 "$dir/locked/secret.txt"
+git init -q -b work "$dir/orphan"
+printf 'no branch to compare with\n' >"$dir/orphan/file.txt"
+git -C "$dir/orphan" add -A
+git -C "$dir/orphan" commit -qm "work"
 echo "$dir"
