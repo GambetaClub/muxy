@@ -86,6 +86,7 @@ pub(crate) enum Command {
     Composer(gpui::EntityId, super::composer::menu::Command),
     OpenProjectIn(usize),
     DiffWorktree(muxy_app_core::TabId, Option<usize>),
+    DiffToggle(muxy_app_core::TabId, crate::model::diff_panel::DiffToggle),
     CreateExtension,
     ManageExtensions,
 }
@@ -637,6 +638,7 @@ impl AppModel {
                 self.toggle_worktree_visibility(id, cx);
             }
             Command::DiffWorktree(tab, index) => self.select_diff_worktree(tab, index, cx),
+            Command::DiffToggle(tab, toggle) => self.toggle_diff_setting(tab, toggle, cx),
             Command::RemoveWorktree(id) => {
                 self.git_request(id, muxy_protocol::GitAction::InspectRemoval, cx);
             }

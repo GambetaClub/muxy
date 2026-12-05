@@ -18,7 +18,7 @@ use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
 use crate::model::diff_panel::{
-    CONTEXT_ABOVE, change_start, compare, lines as compare_lines, selection,
+    CONTEXT_ABOVE, DiffToggle, change_start, compare, lines as compare_lines, selection,
 };
 use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
@@ -27,6 +27,7 @@ use crate::model::diff_panel::{
 use muxy_app_core::DiffSelection;
 
 const INLINE_BELOW: f32 = 640.0;
+const MORE_BELOW: f32 = 420.0;
 const RULER: f32 = 14.0;
 
 pub(crate) fn wrap(
@@ -383,17 +384,6 @@ fn status_color(status: GitChangeStatus, theme: &Theme) -> Hsla {
         GitChangeStatus::Deleted => theme.diff_remove,
         GitChangeStatus::Renamed => theme.diff_hunk,
         _ => theme.warning,
-    }
-}
-
-fn file_label(file: &GitChangedFile) -> String {
-    match (&file.old_path, &file.new_path) {
-        (Some(old), Some(new)) if old != new => format!(
-            "{} → {}",
-            String::from_utf8_lossy(&old.0),
-            String::from_utf8_lossy(&new.0)
-        ),
-        _ => display_path(file),
     }
 }
 
@@ -786,6 +776,16 @@ fn file_row(
 fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
+    let path = display_path(file);
+    let (folder, name) = path
+        .rsplit_once('/')
+        .map_or((None, path.as_str()), |(folder, name)| {
+            (Some(folder.to_owned()), name)
+        });
+    let renamed = match (&file.old_path, &file.new_path) {
+        (Some(old), Some(new)) if old != new => Some(String::from_utf8_lossy(&old.0).into_owned()),
+        _ => None,
+    };
     div()
         .flex()
         .min_w_0()
@@ -800,11 +800,37 @@ fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
         )
         .child(
             div()
+                .flex()
                 .min_w_0()
-                .truncate()
-                .text_color(theme.fg)
-                .child(file_label(file)),
+                .when_some(folder, |path, folder| {
+                    path.child(
+                        div()
+                            .min_w_0()
+                            .flex_shrink()
+                            .truncate()
+                            .text_color(theme.fg_muted)
+                            .child(format!("{folder}/")),
+                    )
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w_full()
+                        .truncate()
+                        .text_color(theme.fg)
+                        .child(name.to_owned()),
+                ),
         )
+        .when_some(renamed, |title, old| {
+            title.child(
+                div()
+                    .min_w_0()
+                    .flex_shrink()
+                    .truncate()
+                    .text_color(theme.fg_dim)
+                    .child(format!("← {old}")),
+            )
+        })
         .into_any_element()
 }
 
@@ -832,6 +858,7 @@ fn file_body(
         _ => None,
     };
     let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
+    let compact = measured > 0.0 && measured < MORE_BELOW;
     let toolbar = bar(model)
         .child(file_title(file, model))
         .child(div().flex_1())
@@ -846,6 +873,17 @@ fn file_body(
                         div()
                             .debug_selector(|| "diff-panel-counter".into())
                             .flex_none()
+                            .min_w(counter_width(count, model.metrics))
+                            .text_right()
+                            .map(|mut counter| {
+                                counter
+                                    .text_style()
+                                    .get_or_insert_with(Default::default)
+                                    .font_features = Some(gpui::FontFeatures(std::sync::Arc::new(
+                                    vec![("tnum".into(), 1)],
+                                )));
+                                counter
+                            })
                             .text_color(model.theme.fg_muted)
                             .child(
                                 match tab.diff.change.filter(|change| (*change as usize) < count) {
@@ -876,8 +914,9 @@ fn file_body(
             },
         )
         .when(!file.binary, |toolbar| {
-            toolbar
-                .child(tool_button(
+            let toggles = [
+                (
+                    DiffToggle::Wrap,
                     "diff-panel-wrap",
                     Icon::Quote,
                     if tab.diff.wrap {
@@ -886,13 +925,9 @@ fn file_body(
                         tr!("Turn On Word Wrap")
                     },
                     tab.diff.wrap,
-                    model,
-                    move |model, _, cx| {
-                        model.edit_diff_settings(id, |settings| settings.wrap = !settings.wrap, cx);
-                    },
-                    cx,
-                ))
-                .child(tool_button(
+                ),
+                (
+                    DiffToggle::Moves,
                     "diff-panel-moves",
                     Icon::Move,
                     if moves_capped {
@@ -903,17 +938,9 @@ fn file_body(
                         tr!("Hide Moves")
                     },
                     !tab.diff.hide_moves,
-                    model,
-                    move |model, _, cx| {
-                        model.edit_diff_settings(
-                            id,
-                            |settings| settings.hide_moves = !settings.hide_moves,
-                            cx,
-                        );
-                    },
-                    cx,
-                ))
-                .child(tool_button(
+                ),
+                (
+                    DiffToggle::Whitespace,
                     "diff-panel-whitespace",
                     Icon::Eye,
                     if tab.diff.whitespace {
@@ -922,17 +949,9 @@ fn file_body(
                         tr!("Show Leading/Trailing Whitespace Differences")
                     },
                     tab.diff.whitespace,
-                    model,
-                    move |model, _, cx| {
-                        model.edit_diff_settings(
-                            id,
-                            |settings| settings.whitespace = !settings.whitespace,
-                            cx,
-                        );
-                    },
-                    cx,
-                ))
-                .child(tool_button(
+                ),
+                (
+                    DiffToggle::Unchanged,
                     "diff-panel-unchanged",
                     Icon::ChevronsUpDown,
                     if tab.diff.expanded {
@@ -941,17 +960,9 @@ fn file_body(
                         tr!("Show Unchanged Regions")
                     },
                     tab.diff.expanded,
-                    model,
-                    move |model, _, cx| {
-                        model.edit_diff_settings(
-                            id,
-                            |settings| settings.expanded = !settings.expanded,
-                            cx,
-                        );
-                    },
-                    cx,
-                ))
-                .child(tool_button(
+                ),
+                (
+                    DiffToggle::Inline,
                     "diff-panel-layout",
                     if inline { Icon::Rows } else { Icon::Columns },
                     if narrow {
@@ -962,16 +973,32 @@ fn file_body(
                         tr!("Show Inline")
                     },
                     false,
-                    model,
-                    move |model, _, cx| {
-                        model.edit_diff_settings(
-                            id,
-                            |settings| settings.inline = !settings.inline,
+                ),
+            ];
+            if compact {
+                let items = toggles
+                    .into_iter()
+                    .map(|(toggle, _, _, label, active)| {
+                        Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active)
+                    })
+                    .collect();
+                return toolbar.child(more_button(items, model, cx));
+            }
+            toolbar.children(
+                toggles
+                    .into_iter()
+                    .map(|(toggle, name, icon, label, active)| {
+                        tool_button(
+                            name,
+                            icon,
+                            label,
+                            active,
+                            model,
+                            move |model, _, cx| model.toggle_diff_setting(id, toggle, cx),
                             cx,
-                        );
-                    },
-                    cx,
-                ))
+                        )
+                    }),
+            )
         })
         .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
@@ -1179,6 +1206,54 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
                 .child(summary)
         }))
         .into_any_element()
+}
+
+fn counter_width(count: usize, m: Metrics) -> Pixels {
+    let longest = tr!("%lld of %lld", count, count)
+        .len()
+        .max(tr!("%lld changes", count).len());
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "A label is a few dozen characters"
+    )]
+    let characters = longest as f32;
+    m.font_body() * 0.55 * characters
+}
+
+fn more_button(items: Vec<Item>, model: &AppModel, cx: &mut Context<AppModel>) -> AnyElement {
+    let m = model.metrics;
+    let label = tr!("View Options");
+    super::titlebar::with_tooltip(
+        div()
+            .id("diff-panel-more")
+            .debug_selector(|| "diff-panel-more".into())
+            .role(AriaRole::Button)
+            .aria_label(label.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(m.control_small())
+            .rounded(m.radius_sm())
+            .cursor_pointer()
+            .hover(|button| button.bg(model.theme.hover))
+            .child(
+                svg()
+                    .path(Icon::Ellipsis.path())
+                    .size(m.icon_md())
+                    .text_color(model.theme.fg_muted),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    model.open_menu(items.clone(), event.position, window, cx);
+                }),
+            ),
+        label,
+        model,
+    )
+    .into_any_element()
 }
 
 fn open_file_button(

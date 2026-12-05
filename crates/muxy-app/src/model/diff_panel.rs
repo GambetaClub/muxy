@@ -201,7 +201,35 @@ fn outdated(error: &muxy_client::ClientError) -> bool {
     matches!(error, muxy_client::ClientError::Server(error) if error.code == ErrorCode::Unsupported)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DiffToggle {
+    Wrap,
+    Moves,
+    Whitespace,
+    Unchanged,
+    Inline,
+}
+
 impl AppModel {
+    pub(crate) fn toggle_diff_setting(
+        &mut self,
+        tab: TabId,
+        toggle: DiffToggle,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit_diff_settings(
+            tab,
+            |settings| match toggle {
+                DiffToggle::Wrap => settings.wrap = !settings.wrap,
+                DiffToggle::Moves => settings.hide_moves = !settings.hide_moves,
+                DiffToggle::Whitespace => settings.whitespace = !settings.whitespace,
+                DiffToggle::Unchanged => settings.expanded = !settings.expanded,
+                DiffToggle::Inline => settings.inline = !settings.inline,
+            },
+            cx,
+        );
+    }
+
     pub(crate) fn toggle_diff_panel(&mut self, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else {
             return;
