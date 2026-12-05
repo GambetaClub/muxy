@@ -1336,16 +1336,12 @@ impl Style {
     }
 
     fn number_width(&self, char_width: Pixels) -> Pixels {
-        columns(char_width, self.digits) + self.metrics.spacing5() * 2.0
-    }
-
-    fn gutter(&self, char_width: Pixels) -> Pixels {
-        char_width * 2.0 + self.metrics.spacing2()
+        columns(char_width, self.digits) + self.metrics.spacing5() * 2.0 + self.metrics.spacing3()
     }
 
     fn code_extent(&self, side: Pixels, inline: bool, char_width: Pixels) -> Pixels {
         let numbers = self.number_width(char_width) * if inline { 2.0 } else { 1.0 };
-        side - numbers - self.gutter(char_width) - self.metrics.spacing5()
+        side - numbers - gutter(char_width) - self.metrics.spacing5()
     }
 
     fn scroll_limit(&self, width: f32, ratio: f32, inline: bool, window: &Window) -> Pixels {
@@ -1359,6 +1355,10 @@ impl Style {
         let visible = self.code_extent(shown, inline, char_width);
         (columns(char_width, self.widest) - visible).max(px(0.0))
     }
+}
+
+fn gutter(char_width: Pixels) -> Pixels {
+    char_width * 3.0
 }
 
 fn columns(char_width: Pixels, count: usize) -> Pixels {
@@ -1613,7 +1613,7 @@ fn compared(
                 ratio,
                 window.scale_factor(),
             )))
-            .child(div().flex_none().w(px(1.0)))
+            .child(div().flex_none().w(px(1.0)).bg(item_style.theme.border))
             .child(half(Some(Side::New)).flex_1())
             .into_any_element()
     })
@@ -1631,6 +1631,8 @@ fn compared(
         scroll_x,
     };
     let ruler_strip = ruler(&hit, tab.diff.change, cx);
+    let bars = scrollbars(&hit, panel, cx);
+    let key_hit = hit.clone();
     let focus = panel.code_focus.clone();
     let down_hit = hit.clone();
     let dragging = Rc::clone(&panel.dragging);
@@ -1741,6 +1743,32 @@ fn compared(
                 model,
             )))
         })
+        .child(bars)
+        .on_action({
+            let list = panel.list.clone();
+            cx.listener(move |_, _: &super::workspace::PreviousPrompt, _, cx| {
+                list.scroll_to(ListOffset::default());
+                cx.notify();
+            })
+        })
+        .on_action({
+            let list = panel.list.clone();
+            let bottom = lines_for_ruler.len().saturating_sub(1);
+            cx.listener(move |_, _: &super::workspace::NextPrompt, _, cx| {
+                list.scroll_to(ListOffset {
+                    item_ix: bottom,
+                    offset_in_item: px(0.0),
+                });
+                cx.notify();
+            })
+        })
+        .on_key_down(
+            cx.listener(move |model, event: &gpui::KeyDownEvent, window, cx| {
+                if model.scroll_diff_by_key(id, &event.keystroke, &key_hit, window, cx) {
+                    cx.stop_propagation();
+                }
+            }),
+        )
         .on_scroll_wheel(
             cx.listener(move |model, event: &ScrollWheelEvent, window, cx| {
                 let delta = event.delta.pixel_delta(style.height).x;
@@ -1769,6 +1797,151 @@ fn compared(
         .into_any_element()
 }
 
+fn scrollbars(hit: &Hit, panel: &DiffPanel, cx: &mut Context<AppModel>) -> AnyElement {
+    let hit = hit.clone();
+    let entity = cx.entity().downgrade();
+    let scroll_x = Rc::clone(&panel.scroll_x);
+    let held = Rc::clone(&panel.scrolling_x);
+    canvas(
+        {
+            let hit = hit.clone();
+            move |area, window, _| hit.tracks(area, window)
+        },
+        move |_, tracks, window, _| {
+            let style = &hit.style;
+            let content = columns(style.char_width(window), style.widest);
+            let limit = style.scroll_limit(hit.width.get() - RULER, hit.ratio, hit.inline, window);
+            if style.wrap || limit <= px(0.0) {
+                return;
+            }
+            let shown_x = Rc::clone(&scroll_x);
+            let thumb = move |track: &gpui::Bounds<Pixels>| {
+                let width =
+                    (track.size.width * (track.size.width / content).min(1.0)).max(px(24.0));
+                let left = track.left() + (track.size.width - width) * (shown_x.get() / limit);
+                gpui::Bounds::new(
+                    gpui::point(left, track.top()),
+                    gpui::size(width, track.size.height),
+                )
+            };
+            for track in &tracks {
+                if track.size.width <= px(0.0) || track.size.width >= content {
+                    continue;
+                }
+                window.paint_quad(
+                    gpui::fill(thumb(track), style.theme.fg.opacity(0.25))
+                        .corner_radii(track.size.height / 2.0),
+                );
+            }
+            let set = {
+                let scroll_x = Rc::clone(&scroll_x);
+                let entity = entity.clone();
+                let thumb = thumb.clone();
+                move |x: Pixels, track: &gpui::Bounds<Pixels>, cx: &mut gpui::App| {
+                    let width = thumb(track).size.width;
+                    let share =
+                        (x - track.left() - width / 2.0) / (track.size.width - width).max(px(1.0));
+                    scroll_x.set((limit * share).clamp(px(0.0), limit));
+                    let _ = entity.update(cx, |_, cx| cx.notify());
+                }
+            };
+            let down = set.clone();
+            let down_held = Rc::clone(&held);
+            let pressed = tracks;
+            window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, _, cx| {
+                if phase != gpui::DispatchPhase::Bubble || event.button != MouseButton::Left {
+                    return;
+                }
+                if let Some(index) = pressed.iter().position(|track| {
+                    let mut target = *track;
+                    target.origin.y -= px(4.0);
+                    target.size.height += px(4.0);
+                    track.size.width > px(0.0) && target.contains(&event.position)
+                }) {
+                    cx.stop_propagation();
+                    down_held.set(Some(index));
+                    down(event.position.x, &pressed[index], cx);
+                }
+            });
+            let move_held = Rc::clone(&held);
+            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
+                if phase == gpui::DispatchPhase::Bubble
+                    && event.pressed_button == Some(MouseButton::Left)
+                    && let Some(index) = move_held.get()
+                {
+                    set(event.position.x, &tracks[index], cx);
+                }
+            });
+            let up_held = Rc::clone(&held);
+            window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| up_held.set(None));
+        },
+    )
+    .absolute()
+    .size_full()
+    .into_any_element()
+}
+
+impl AppModel {
+    fn scroll_diff_by_key(
+        &mut self,
+        tab: TabId,
+        keystroke: &gpui::Keystroke,
+        hit: &Hit,
+        window: &Window,
+        cx: &mut Context<AppModel>,
+    ) -> bool {
+        let modifiers = keystroke.modifiers;
+        let list = &hit.list;
+        let row = hit.style.height;
+        let page = (list.viewport_bounds().size.height - row).max(row);
+        let bottom = hit.lines.len().saturating_sub(1);
+        let to = |item_ix| {
+            list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(0.0),
+            });
+        };
+        if modifiers.shift
+            && let Some(selection) = self.tab(tab).and_then(|tab| tab.diff.selection)
+        {
+            let [row_index, column] = selection.head;
+            let head = match keystroke.key.as_str() {
+                "up" => [row_index.saturating_sub(1), column],
+                "down" => [row_index + 1, column],
+                "left" => [row_index, column.saturating_sub(1)],
+                "right" => [row_index, column + 1],
+                _ => return false,
+            };
+            self.drag_diff_selection(tab, head[0], head[1], cx);
+            return true;
+        }
+        let step = hit.style.char_width(window) * 4.0;
+        match (keystroke.key.as_str(), modifiers.platform) {
+            ("up", false) => list.scroll_by(-row),
+            ("down", false) => list.scroll_by(row),
+            ("pageup", _) => list.scroll_by(-page),
+            ("pagedown", _) => list.scroll_by(page),
+            ("home", _) => to(0),
+            ("end", _) => to(bottom),
+            ("left" | "right", false) if !hit.style.wrap => {
+                let Some(panel) = self.diff_panels.get(&tab) else {
+                    return false;
+                };
+                let limit =
+                    hit.style
+                        .scroll_limit(hit.width.get() - RULER, hit.ratio, hit.inline, window);
+                let delta = if keystroke.key == "left" { -step } else { step };
+                panel
+                    .scroll_x
+                    .set((panel.scroll_x.get() + delta).clamp(px(0.0), limit));
+            }
+            _ => return false,
+        }
+        cx.notify();
+        true
+    }
+}
+
 #[derive(Clone)]
 struct Hit {
     view: FileView,
@@ -1783,6 +1956,37 @@ struct Hit {
 }
 
 impl Hit {
+    fn tracks(&self, area: gpui::Bounds<Pixels>, window: &Window) -> [gpui::Bounds<Pixels>; 2] {
+        let style = &self.style;
+        let char_width = style.char_width(window);
+        let height = px(6.0);
+        let track = |left: Pixels, side: Pixels| {
+            let start = left + side
+                - style.metrics.spacing5()
+                - style.code_extent(side, self.inline, char_width);
+            gpui::Bounds::new(
+                gpui::point(start, area.bottom() - height - px(2.0)),
+                gpui::size(
+                    style
+                        .code_extent(side, self.inline, char_width)
+                        .max(px(0.0)),
+                    height,
+                ),
+            )
+        };
+        if self.inline {
+            return [track(area.left(), area.size.width), gpui::Bounds::default()];
+        }
+        let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
+        [
+            track(area.left(), left),
+            track(
+                area.left() + left + px(1.0),
+                area.size.width - left - px(1.0),
+            ),
+        ]
+    }
+
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -1891,7 +2095,7 @@ impl Hit {
             )
         };
         let numbers = style.number_width(char_width) * if self.inline { 2.0 } else { 1.0 };
-        let code = origin + numbers + style.gutter(char_width);
+        let code = origin + numbers + gutter(char_width);
         let along = if style.wrap {
             let per_line = (f32::from(style.code_extent(extent, self.inline, char_width))
                 / f32::from(char_width))
@@ -2245,7 +2449,8 @@ fn half(
         div()
             .flex_none()
             .w(number_width)
-            .px(m.spacing5())
+            .pl(m.spacing5() + m.spacing3())
+            .pr(m.spacing5())
             .flex()
             .justify_end()
             .text_color(theme.fg_dim)
@@ -2332,27 +2537,32 @@ fn half(
     .child(
         div()
             .flex_none()
-            .w(style.gutter(char_width))
+            .w(gutter(char_width))
             .flex()
             .justify_center()
             .text_color(mark_color)
             .child(mark),
     )
     .child(
-        div().flex_1().min_w_0().overflow_hidden().child(
-            div()
-                .debug_selector(move || {
-                    let name = match side {
-                        Some(Side::Old) => "old",
-                        Some(Side::New) => "new",
-                        None => "inline",
-                    };
-                    format!("diff-row-{index}-{name}-code")
-                })
-                .when(style.wrap, Styled::w_full)
-                .when(!style.wrap, |code| code.ml(-scroll_x))
-                .children(code),
-        ),
+        div()
+            .flex_1()
+            .min_w_0()
+            .mr(m.spacing5())
+            .overflow_hidden()
+            .child(
+                div()
+                    .debug_selector(move || {
+                        let name = match side {
+                            Some(Side::Old) => "old",
+                            Some(Side::New) => "new",
+                            None => "inline",
+                        };
+                        format!("diff-row-{index}-{name}-code")
+                    })
+                    .when(style.wrap, Styled::w_full)
+                    .when(!style.wrap, |code| code.ml(-scroll_x))
+                    .children(code),
+            ),
     )
 }
 
