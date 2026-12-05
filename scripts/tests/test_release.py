@@ -133,8 +133,7 @@ elif sys.argv[1:3] == ["release", "view"]:
                 with self.subTest(version=version):
                     artifacts = root / version
                     artifacts.mkdir()
-                    names = ["install-muxy.sh", "install-desktop-linux.py", "muxy-desktop.apparmor",
-                             f"muxy-mobile-{version}-ios.zip", f"muxy-mobile-{version}-android.zip", f"muxy-mobile-{version}.json"]
+                    names = ["install-muxy.sh", "install-desktop-linux.py", "muxy-desktop.apparmor"]
                     stable = release.channel(version) == "stable"
                     for arch, deb_arch in (("arm64", "arm64"), ("x86_64", "amd64")):
                         names += [f"muxy-{version}-linux-{arch}.tar.gz", f"muxy-desktop-{version}-linux-{arch}.tar.gz",

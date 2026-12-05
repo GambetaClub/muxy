@@ -5,7 +5,7 @@
 <h1 align="center">Muxy</h1>
 
 <p align="center">Lightweight and Memory efficient terminal multiplexer built with Rust, GPUI and libghostty.</p>
-<p align="center"><a href="#install">Mac</a> | <a href="docs/user-guide/getting-started.md#windows-desktop-app">Windows</a> | <a href="docs/user-guide/getting-started.md#linux-desktop-app">Linux</a> | <a href="https://apps.apple.com/de/app/muxy/id6762464046?l=en-GB">iOS</a> | <a href="https://play.google.com/store/apps/details?id=com.muxy.app">Android</a> | <a href="https://discord.gg/4eMXAmJQ2n">Discord</a></p>
+<p align="center"><a href="#install">Mac</a> | <a href="docs/user-guide/getting-started.md#windows-desktop-app">Windows</a> | <a href="docs/user-guide/getting-started.md#linux-desktop-app">Linux</a> | <a href="https://discord.gg/4eMXAmJQ2n">Discord</a></p>
 
 ## Screenshots
 
@@ -18,7 +18,6 @@
 - Split panes
 - Git worktrees
 - Extensions
-- Mobile companion apps (iOS & Android)
 - AI coding agent integrations
 - 490+ themes
 - TUI

@@ -109,7 +109,6 @@
 "A few keys to remember" = "A few keys to remember";
 "A marketplace extension named %@ is installed. Choose another package name." = "A marketplace extension named %@ is installed. Choose another package name.";
 "A message can include at most %lld images." = "A message can include at most %lld images.";
-"A phone beside the code that pairs it." = "A phone beside the code that pairs it.";
 "A process is still running in these tabs.\nAre you sure you want to close them?" = "A process is still running in these tabs.\nAre you sure you want to close them?";
 "A process is still running in this pane.\nAre you sure you want to close it?" = "A process is still running in this pane.\nAre you sure you want to close it?";
 "A process is still running in this pane.\nRestarting the terminal ends it." = "A process is still running in this pane.\nRestarting the terminal ends it.";
@@ -119,7 +118,7 @@
 "A prompt is already being rewritten." = "A prompt is already being rewritten.";
 "A sidebar of projects with their worktrees." = "A sidebar of projects with their worktrees.";
 "A single-line shell command, such as cargo test or npm run dev." = "A single-line shell command, such as cargo test or npm run dev.";
-"A small background program, muxy-server, runs every terminal. This app, the muxy command, and your phone are all clients of it." = "A small background program, muxy-server, runs every terminal. This app, the muxy command, and your phone are all clients of it.";
+"A small background program, muxy-server, runs every terminal. This app and the muxy command are both clients of it." = "A small background program, muxy-server, runs every terminal. This app and the muxy command are both clients of it.";
 "AI" = "AI";
 "AI CLI that drafts commit messages. Auto uses the first installed provider." = "AI CLI that drafts commit messages. Auto uses the first installed provider.";
 "AI CLI that drafts pull requests. Auto uses the first installed provider." = "AI CLI that drafts pull requests. Auto uses the first installed provider.";
@@ -201,7 +200,6 @@
 "Allow clients" = "Allow clients";
 "Allow it to run the test suite?" = "Allow it to run the test suite?";
 "Allow programs to use the mouse" = "Allow programs to use the mouse";
-"Allowed" = "Allowed";
 "Also make backgrounds drawn by terminal programs translucent." = "Also make backgrounds drawn by terminal programs translucent.";
 "Always Allow" = "Always Allow";
 "Always Allow This Extension…" = "Always Allow This Extension…";
@@ -226,7 +224,6 @@
 "App Badge" = "App Badge";
 "App Badge Fill" = "App Badge Fill";
 "App Fill" = "App Fill";
-"App Store" = "App Store";
 "App Window" = "App Window";
 "App closed. Your terminals keep running." = "App closed. Your terminals keep running.";
 "App language" = "App language";
@@ -285,7 +282,7 @@
 "Background color" = "Background color";
 "Background script" = "Background script";
 "Background tab" = "Background tab";
-"Background terminals, AI agents, remote servers, and your phone." = "Background terminals, AI agents, remote servers, and your phone.";
+"Background terminals, AI agents, and remote servers." = "Background terminals, AI agents, and remote servers.";
 "Background vibrancy" = "Background vibrancy";
 "Backpack" = "Backpack";
 "Backpack Fill" = "Backpack Fill";
@@ -905,7 +902,6 @@
 "General" = "General";
 "Get Started" = "Get Started";
 "Get a notification when an agent needs you or finishes. Click it to jump right there." = "Get a notification when an agent needs you or finishes. Click it to jump right there.";
-"Get the app" = "Get the app";
 "Getting the workspace ready…" = "Getting the workspace ready…";
 "Git" = "Git";
 "Git Changes: %@" = "Git Changes: %@";
@@ -921,7 +917,6 @@
 "Go Backward" = "Go Backward";
 "Go Forward" = "Go Forward";
 "Go to step %lld of %lld" = "Go to step %lld of %lld";
-"Google Play" = "Google Play";
 "Got It" = "Got It";
 "Green" = "Green";
 "Grid" = "Grid";
@@ -1116,7 +1111,7 @@
 "Manage Servers" = "Manage Servers";
 "Manage Servers…" = "Manage Servers…";
 "Manage extensions marketplace installed unpacked" = "Manage extensions marketplace installed unpacked";
-"Manage servers clients remote ssh pairing paired mobile phones computers port qr" = "Manage servers clients remote ssh pairing paired mobile phones computers port qr";
+"Manage servers clients remote ssh pairing paired mobile phones computers port" = "Manage servers clients remote ssh pairing paired mobile phones computers port";
 "Manual Order" = "Manual Order";
 "Mark each agent with the color of the project it runs in." = "Mark each agent with the color of the project it runs in.";
 "Marketplace repository" = "Marketplace repository";
@@ -1230,7 +1225,6 @@
 "No agent sessions in this project" = "No agent sessions in this project";
 "No agents running" = "No agents running";
 "No clients paired yet." = "No clients paired yet.";
-"No cloud, no account" = "No cloud, no account";
 "No commit was created" = "No commit was created";
 "No custom commands yet." = "No custom commands yet.";
 "No custom key bindings yet." = "No custom key bindings yet.";
@@ -1283,17 +1277,12 @@
 "Nothing to manage" = "Nothing to manage";
 "Notifications are turned off for Muxy in System Settings." = "Notifications are turned off for Muxy in System Settings.";
 "Notifications are turned off for Muxy in Windows Settings." = "Notifications are turned off for Muxy in Windows Settings.";
-"Notifications on" = "Notifications on";
-"Notifications paused" = "Notifications paused";
-"Notifications pending" = "Notifications pending";
-"Notifications refused" = "Notifications refused";
 "OK" = "OK";
 "Off" = "Off";
-"Off. Nothing is sent to muxy.app. Paused phones resume when you turn this on, for %lld more days." = "Off. Nothing is sent to muxy.app. Paused phones resume when you turn this on, for %lld more days.";
-"Off. Nothing is sent to muxy.app. Turn this on so paired phones can hear when an agent needs attention or finishes, through the Muxy relay, which sees only encrypted content." = "Off. Nothing is sent to muxy.app. Turn this on so paired phones can hear when an agent needs attention or finishes, through the Muxy relay, which sees only encrypted content.";
 "Official" = "Official";
 "Older sessions" = "Older sessions";
 "On" = "On";
+"On another computer, choose Pair with Link… in Settings → Servers and paste the link. It works once and expires in 5 minutes." = "On another computer, choose Pair with Link… in Settings → Servers and paste the link. It works once and expires in 5 minutes.";
 "On the other computer, open Settings → Servers, turn on Allow clients, and copy its pairing link. Both computers must reach each other on the network or through a VPN." = "On the other computer, open Settings → Servers, turn on Allow clients, and copy its pairing link. Both computers must reach each other on the network or through a VPN.";
 "One terminal, any client" = "One terminal, any client";
 "Only hidden files. Type . to list them." = "Only hidden files. Type . to list them.";
@@ -1341,21 +1330,12 @@
 "Padding color" = "Padding color";
 "Paintpalette" = "Paintpalette";
 "Pair" = "Pair";
-"Pair Another Phone" = "Pair Another Phone";
-"Pair a Phone" = "Pair a Phone";
 "Pair a client" = "Pair a client";
 "Pair with Another Computer" = "Pair with Another Computer";
 "Pair with Link…" = "Pair with Link…";
 "Pair with another computer, or add one you reach over SSH, to work with its projects here." = "Pair with another computer, or add one you reach over SSH, to work with its projects here.";
-"Pair your phone" = "Pair your phone";
-"Paired" = "Paired";
-"Paired phones stop getting notifications, and muxy.app forgets them. This computer keeps their registrations for 90 days, so turning this back on resumes them without reconnecting." = "Paired phones stop getting notifications, and muxy.app forgets them. This computer keeps their registrations for 90 days, so turning this back on resumes them without reconnecting.";
-"Paired phones that turn on notifications in the Muxy app hear when an agent needs attention or finishes. They go through the muxy.app relay, which sees only encrypted content." = "Paired phones that turn on notifications in the Muxy app hear when an agent needs attention or finishes. They go through the muxy.app relay, which sees only encrypted content.";
-"Paired phones that turn on notifications in the Muxy app hear when an agent needs attention or finishes. This computer encrypts each notification with a key only it and the phone have, then sends it through the Muxy relay at muxy.app to Apple or Google. The relay can't read it: it sees only that a notification was sent, and stores each phone's push token encrypted. Terminal output, prompts, and code are never sent." = "Paired phones that turn on notifications in the Muxy app hear when an agent needs attention or finishes. This computer encrypts each notification with a key only it and the phone have, then sends it through the Muxy relay at muxy.app to Apple or Google. The relay can't read it: it sees only that a notification was sent, and stores each phone's push token encrypted. Terminal output, prompts, and code are never sent.";
-"Paired with %@" = "Paired with %@";
 "Paired with the other computer." = "Paired with the other computer.";
 "Pairing Link" = "Pairing Link";
-"Pairing code" = "Pairing code";
 "Pairing link copied" = "Pairing link copied";
 "Pairing… It is saved when it finishes, even if you close this form." = "Pairing… It is saved when it finishes, even if you close this form.";
 "Palette color %@" = "Palette color %@";
@@ -1371,8 +1351,6 @@
 "Paste this into the agent: %@" = "Paste this into the agent: %@";
 "Path template is required." = "Path template is required.";
 "Patterns declared by enabled extensions. The project app in the topbar only opens the project when clicked." = "Patterns declared by enabled extensions. The project app in the topbar only opens the project when clicked.";
-"Pause" = "Pause";
-"Pause Push Notifications?" = "Pause Push Notifications?";
 "Pencil" = "Pencil";
 "Pencil and Ruler" = "Pencil and Ruler";
 "Pending import must use the current backup format" = "Pending import must use the current backup format";
@@ -1454,7 +1432,6 @@
 "Pull request status is unavailable. Click to retry. GitHub pull requests require an installed and authenticated gh CLI." = "Pull request status is unavailable. Click to retry. GitHub pull requests require an installed and authenticated gh CLI.";
 "Pull request: %@" = "Pull request: %@";
 "Push after committing" = "Push after committing";
-"Push notifications" = "Push notifications";
 "Pushing" = "Pushing";
 "Put the user and port either in the host or in their own fields" = "Put the user and port either in the host or in their own fields";
 "Pyramid" = "Pyramid";
@@ -1557,14 +1534,11 @@
 "Reset %@" = "Reset %@";
 "Reset Composer Size" = "Reset Composer Size";
 "Reset Font Size" = "Reset Font Size";
-"Reset Notifications" = "Reset Notifications";
-"Reset Notifications for %@?" = "Reset Notifications for %@?";
 "Reset Tab Title" = "Reset Tab Title";
 "Reset Terminal Settings?" = "Reset Terminal Settings?";
 "Reset Title" = "Reset Title";
 "Reset filters" = "Reset filters";
 "Reset font size" = "Reset font size";
-"Reset notifications for %@" = "Reset notifications for %@";
 "Reset terminal settings" = "Reset terminal settings";
 "Resize Pane Down" = "Resize Pane Down";
 "Resize Pane Left" = "Resize Pane Left";
@@ -1623,7 +1597,6 @@
 "Run a saved shell command in a new tab in the selected project. Assign a direct shortcut or find it in the command palette." = "Run a saved shell command in a new tab in the selected project. Assign a direct shortcut or find it in the command palette.";
 "Run muxy --help in your terminal." = "Run muxy --help in your terminal.";
 "Run the teardown commands shown above" = "Run the teardown commands shown above";
-"Run the test suite?" = "Run the test suite?";
 "Run these commands after creating the worktree" = "Run these commands after creating the worktree";
 "Running" = "Running";
 "Runs a local program with Muxy's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Muxy's PATH." = "Runs a local program with Muxy's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Muxy's PATH.";
@@ -1635,9 +1608,6 @@
 "Save" = "Save";
 "Save settings, themes, extension preferences, projects, workspaces, and terminal layouts to a .muxy file." = "Save settings, themes, extension preferences, projects, workspaces, and terminal layouts to a .muxy file.";
 "Saving…" = "Saving…";
-"Scan it with the Muxy phone app, or on another computer choose Pair with Link… in Settings → Servers and paste the link. The code works once and expires in 5 minutes." = "Scan it with the Muxy phone app, or on another computer choose Pair with Link… in Settings → Servers and paste the link. The code works once and expires in 5 minutes.";
-"Scan the code with the Muxy app. It works once and expires in 5 minutes." = "Scan the code with the Muxy app. It works once and expires in 5 minutes.";
-"Scan with the Muxy app" = "Scan with the Muxy app";
 "Screenshot %@" = "Screenshot %@";
 "Screwdriver" = "Screwdriver";
 "Screwdriver Fill" = "Screwdriver Fill";
@@ -1744,7 +1714,7 @@
 "Show Worktrees" = "Show Worktrees";
 "Show a Muxy tip from time to time in the bottom-right corner of the window." = "Show a Muxy tip from time to time in the bottom-right corner of the window.";
 "Show a chooser for supported files, even with one matching extension or a saved default." = "Show a chooser for supported files, even with one matching extension or a saved default.";
-"Show a one-time code to scan with the Muxy phone app, or a link to paste on another computer." = "Show a one-time code to scan with the Muxy phone app, or a link to paste on another computer.";
+"Show a one-time link to paste on another computer." = "Show a one-time link to paste on another computer.";
 "Show a persistent home-directory shell with a shortcut." = "Show a persistent home-directory shell with a shortcut.";
 "Show agents panel" = "Show agents panel";
 "Show an enabled extension's sidebar in place of the built-in one." = "Show an enabled extension's sidebar in place of the built-in one.";
@@ -1846,7 +1816,6 @@
 "Tabs in %@" = "Tabs in %@";
 "Tag" = "Tag";
 "Tag Fill" = "Tag Fill";
-"Take your terminals with you" = "Take your terminals with you";
 "Teal" = "Teal";
 "Teardown hooks could not be loaded: %@\nContinuing will remove without hooks." = "Teardown hooks could not be loaded: %@\nContinuing will remove without hooks.";
 "Template" = "Template";
@@ -1915,7 +1884,6 @@
 "The marketplace icon must be an SVG, or a square PNG of at least 256×256." = "The marketplace icon must be an SVG, or a square PNG of at least 256×256.";
 "The other computer accepted the pairing, but it couldn't be saved: %@. Fix that and pair again with the same link." = "The other computer accepted the pairing, but it couldn't be saved: %@. Fix that and pair again with the same link.";
 "The package name must start with a-z or 0-9, and may only use a-z, 0-9, dots and dashes." = "The package name must start with a-z or 0-9, and may only use a-z, 0-9, dots and dashes.";
-"The pairing code is too long to show." = "The pairing code is too long to show.";
 "The project directory isn't available on this Mac" = "The project directory isn't available on this Mac";
 "The project or home directory could not be found." = "The project or home directory could not be found.";
 "The project's tabs changed. Choose the layout again to confirm replacement." = "The project's tabs changed. Choose the layout again to confirm replacement.";
@@ -1963,7 +1931,6 @@
 "This backup format is not supported by this version of Muxy" = "This backup format is not supported by this version of Muxy";
 "This branch already has a pull request" = "This branch already has a pull request";
 "This computer connected to remote servers over SSH." = "This computer connected to remote servers over SSH.";
-"This computer forgets the phone's notification key and stops notifying it. The phone stays paired, and gets a new key the next time it connects." = "This computer forgets the phone's notification key and stops notifying it. The phone stays paired, and gets a new key the next time it connects.";
 "This computer has no pairing for it. Pair again with a new link." = "This computer has no pairing for it. Pair again with a new link.";
 "This computer isn't listening for clients yet. Try again in a moment." = "This computer isn't listening for clients yet. Try again in a moment.";
 "This computer's server" = "This computer's server";
@@ -1985,12 +1952,11 @@
 "This session is no longer available. Refresh the session list." = "This session is no longer available. Refresh the session list.";
 "This terminal's folder isn't known yet." = "This terminal's folder isn't known yet.";
 "This terminal's shell can't be sent file paths safely." = "This terminal's shell can't be sent file paths safely.";
-"This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers." = "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers.";
 "This version is already what the store has. Nothing to publish." = "This version is already what the store has. Nothing to publish.";
 "This version of Muxy can't read the marketplace. Update Muxy and try again." = "This version of Muxy can't read the marketplace. Update Muxy and try again.";
 "Timer" = "Timer";
 "Tips turned off" = "Tips turned off";
-"To pair a phone or another computer, open Settings → Servers, turn on Allow clients, and click Show Pairing Code, or run muxy mobile enable and then muxy mobile pair." = "To pair a phone or another computer, open Settings → Servers, turn on Allow clients, and click Show Pairing Code, or run muxy mobile enable and then muxy mobile pair.";
+"To pair another computer, open Settings → Servers, turn on Allow clients, and click Show Pairing Code, or run muxy mobile enable and then muxy mobile pair." = "To pair another computer, open Settings → Servers, turn on Allow clients, and click Show Pairing Code, or run muxy mobile enable and then muxy mobile pair.";
 "Toggle Agent Sessions" = "Toggle Agent Sessions";
 "Toggle Agents Panel" = "Toggle Agents Panel";
 "Toggle Composer" = "Toggle Composer";
@@ -2013,8 +1979,6 @@
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
 "Try another category or a different search." = "Try another category or a different search.";
-"Turn On" = "Turn On";
-"Turn On Push Notifications?" = "Turn On Push Notifications?";
 "Turn off Muxy's built-in terminal keys, such as Command-K to clear the screen, and keep only yours." = "Turn off Muxy's built-in terminal keys, such as Command-K to clear the screen, and keep only yours.";
 "Turn on Allow clients in Settings → Servers to copy a pairing link." = "Turn on Allow clients in Settings → Servers to copy a pairing link.";
 "Type" = "Type";
@@ -2114,10 +2078,8 @@
 "Wait for the terminal to start before moving it to another project." = "Wait for the terminal to start before moving it to another project.";
 "Wait for this terminal’s last move to finish, then try again." = "Wait for this terminal’s last move to finish, then try again.";
 "Waiting" = "Waiting";
-"Waiting for you" = "Waiting for you";
 "Waiting…" = "Waiting…";
 "Wand and Stars" = "Wand and Stars";
-"Watch agents, answer their questions, and type from your phone. It connects straight to your computer, with no cloud and no account." = "Watch agents, answer their questions, and type from your phone. It connects straight to your computer, with no cloud and no account.";
 "Waveform" = "Waveform";
 "Waveform Path" = "Waveform Path";
 "Web content process terminated" = "Web content process terminated";
@@ -2154,7 +2116,6 @@
 "X11 returned an empty keyboard map." = "X11 returned an empty keyboard map.";
 "Yellow" = "Yellow";
 "You can show tips again in Settings → Appearance → Interface by turning on Show tips." = "You can show tips again in Settings → Appearance → Interface by turning on Show tips.";
-"Your code appears here" = "Your code appears here";
 "Your draft stays" = "Your draft stays";
 "Your extensions are ready." = "Your extensions are ready.";
 "Your fork already has too many branches named %@." = "Your fork already has too many branches named %@.";

@@ -1,41 +1,29 @@
-use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Role,
-    SharedString, StatefulInteractiveElement, Styled, canvas, div, point, px, size,
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    StatefulInteractiveElement, Styled, div, px,
 };
-use muxy_app_core::qr::{QUIET_ZONE, QrCode};
 use muxy_protocol::{
-    DeviceKind, ListenerStatus, PairedDevice, PairingOffer, PushStatus, RemoteAccessState,
+    DeviceKind, ListenerStatus, PairedDevice, PairingOffer, RemoteAccessState,
 };
 use muxy_ui::accessibility;
 use muxy_ui::controls;
-use muxy_ui::theme::Metrics;
 use muxy_ui::tr;
 
 use super::servers_page::{card, style};
 use crate::model::AppModel;
 
-pub(crate) const CODE_SIZE: f32 = 196.0;
-
 #[derive(Clone)]
 pub(crate) struct Pairing {
     link: String,
-    code: Option<Arc<QrCode>>,
 }
 
 impl Pairing {
-    pub(crate) fn qr(&self) -> Option<Arc<QrCode>> {
-        self.code.clone()
-    }
-
     pub(crate) fn new(offer: &PairingOffer) -> Self {
-        let link = offer.invite.to_link();
         Self {
-            code: QrCode::encode(&link).map(Arc::new),
-            link,
+            link: offer.invite.to_link(),
         }
     }
 
@@ -93,14 +81,10 @@ pub(crate) fn this_computer(model: &AppModel, cx: &Context<AppModel>) -> AnyElem
                 false,
                 model,
             )))
-            .when(
-                state.settings.enabled && model.push_notifications_available(),
-                |card| card.child(push_row(state, model, cx)),
-            )
             .when(state.settings.enabled, |card| card.child(stacked(
                 "clients-pair",
                 tr!("Pair a client"),
-                tr!("Show a one-time code to scan with the Muxy phone app, or a link to paste on another computer."),
+                tr!("Show a one-time link to paste on another computer."),
                 pairing(state, model, cx),
                 model,
             )))
@@ -134,44 +118,6 @@ pub(crate) fn this_computer(model: &AppModel, cx: &Context<AppModel>) -> AnyElem
         )
         .child(body)
         .into_any_element()
-}
-
-fn push_row(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) -> AnyElement {
-    let on = state.push_notifications;
-    row(
-        "clients-push",
-        tr!("Push notifications"),
-        Some(push_description(state, now())),
-        controls::toggle(
-            style(model),
-            "clients-push",
-            &tr!("Push notifications"),
-            on,
-            cx.listener(move |model, _, window, cx| {
-                model.set_push_notifications(!on, window.window_handle(), cx);
-            }),
-        )
-        .into_any_element(),
-        false,
-        model,
-    )
-}
-
-pub(crate) fn push_description(state: &RemoteAccessState, now: u64) -> SharedString {
-    if state.push_notifications {
-        return tr!(
-            "Paired phones that turn on notifications in the Muxy app hear when an agent needs attention or finishes. They go through the muxy.app relay, which sees only encrypted content."
-        );
-    }
-    match state.push_kept_until {
-        Some(until) => tr!(
-            "Off. Nothing is sent to muxy.app. Paused phones resume when you turn this on, for %lld more days.",
-            until.saturating_sub(now).div_ceil(86_400)
-        ),
-        None => tr!(
-            "Off. Nothing is sent to muxy.app. Turn this on so paired phones can hear when an agent needs attention or finishes, through the Muxy relay, which sees only encrypted content."
-        ),
-    }
 }
 
 fn note(text: &str, error: bool, model: &AppModel) -> AnyElement {
@@ -290,7 +236,7 @@ fn status(state: &RemoteAccessState, model: &AppModel) -> AnyElement {
 
 fn pairing(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) -> AnyElement {
     let access = model.client_access();
-    let Some(pairing) = &access.pairing else {
+    if access.pairing.is_none() {
         return div()
             .flex()
             .child(controls::button(
@@ -301,17 +247,16 @@ fn pairing(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) 
                 cx.listener(|model, _, _, cx| model.show_pairing_code(cx)),
             ))
             .into_any_element();
-    };
+    }
     div()
         .min_w(px(0.0))
         .flex()
         .flex_col()
         .gap(model.servers_page.metrics.scaled(10.0))
-        .child(code(pairing.code.clone(), model.servers_page.metrics))
         .child(div().min_w(px(0.0)).text_color(model.theme.fg_muted).child(accessibility::label(
             "clients-code-hint",
             tr!(
-                "Scan it with the Muxy phone app, or on another computer choose Pair with Link… in Settings → Servers and paste the link. The code works once and expires in 5 minutes."
+                "On another computer, choose Pair with Link… in Settings → Servers and paste the link. It works once and expires in 5 minutes."
             ),
         )))
         .child(
@@ -332,59 +277,6 @@ fn pairing(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) 
                 )),
         )
         .into_any_element()
-}
-
-pub(crate) fn code(code: Option<Arc<QrCode>>, metrics: Metrics) -> AnyElement {
-    let Some(code) = code else {
-        return div()
-            .child(accessibility::label(
-                "clients-code-too-long",
-                tr!("The pairing code is too long to show."),
-            ))
-            .into_any_element();
-    };
-    let painted = qr(code).size(metrics.scaled(CODE_SIZE));
-    div()
-        .id("clients-code")
-        .role(Role::Image)
-        .accessibility_id("clients-code")
-        .aria_label(tr!("Pairing code"))
-        .debug_selector(|| "clients-code".into())
-        .child(painted)
-        .into_any_element()
-}
-
-pub(crate) fn qr(code: Arc<QrCode>) -> gpui::Canvas<()> {
-    canvas(
-        |_, _, _| {},
-        move |bounds, (), window, _| {
-            window.paint_quad(gpui::fill(bounds, gpui::white()));
-            let span = code.size() + 2 * QUIET_ZONE;
-            let module = (bounds.size.width / units(span)).floor();
-            let inset = (bounds.size.width - module * units(span)) / 2.0;
-            let at = |x: usize, y: usize| {
-                point(
-                    bounds.origin.x + inset + module * units(x + QUIET_ZONE),
-                    bounds.origin.y + inset + module * units(y + QUIET_ZONE),
-                )
-            };
-            for y in 0..code.size() {
-                let mut x = 0;
-                while x < code.size() {
-                    if !code.dark(x, y) {
-                        x += 1;
-                        continue;
-                    }
-                    let start = x;
-                    while code.dark(x, y) {
-                        x += 1;
-                    }
-                    let run = size(module * units(x - start), module);
-                    window.paint_quad(gpui::fill(Bounds::new(at(start, y), run), gpui::black()));
-                }
-            }
-        },
-    )
 }
 
 fn clients(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) -> AnyElement {
@@ -426,16 +318,7 @@ fn clients(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) 
                         .child(div().truncate().text_color(model.theme.fg_muted).child(
                             accessibility::label(
                                 SharedString::from(format!("clients-paired-state-{id}")),
-                                notifications(device).map_or_else(
-                                    || format!("{} · {}", kind(device.kind), presence(device, now)),
-                                    |notifications| {
-                                        format!(
-                                            "{} · {} · {notifications}",
-                                            kind(device.kind),
-                                            presence(device, now)
-                                        )
-                                    },
-                                ),
+                                format!("{} · {}", kind(device.kind), presence(device, now)),
                             ),
                         )),
                 )
@@ -444,24 +327,6 @@ fn clients(state: &RemoteAccessState, model: &AppModel, cx: &Context<AppModel>) 
                         .flex_none()
                         .flex()
                         .gap(model.servers_page.metrics.scaled(8.0))
-                        .when(
-                            device.push.is_some() && model.push_notifications_available(),
-                            |buttons| {
-                                buttons.child(controls::button(
-                                    style(model),
-                                    &format!("clients-reset-push-{id}"),
-                                    controls::Button::secondary(&tr!("Reset Notifications"))
-                                        .named(&tr!(
-                                            "Reset notifications for %@",
-                                            device.name.as_str()
-                                        ))
-                                        .enabled(!busy),
-                                    cx.listener(move |model, _, window, cx| {
-                                        model.confirm_reset_push(id, window.window_handle(), cx);
-                                    }),
-                                ))
-                            },
-                        )
                         .child(controls::button(
                             style(model),
                             &format!("clients-revoke-{id}"),
@@ -491,16 +356,6 @@ fn kind(kind: DeviceKind) -> SharedString {
     }
 }
 
-fn notifications(device: &PairedDevice) -> Option<SharedString> {
-    Some(match device.push? {
-        PushStatus::Active => tr!("Notifications on"),
-        PushStatus::Pending => tr!("Notifications pending"),
-        PushStatus::Refused => tr!("Notifications refused"),
-        PushStatus::Disabled => tr!("Notifications paused"),
-        PushStatus::Unrecognized(_) => return None,
-    })
-}
-
 fn presence(device: &PairedDevice, now: u64) -> SharedString {
     if device.connected {
         return tr!("Connected");
@@ -514,8 +369,4 @@ fn presence(device: &PairedDevice, now: u64) -> SharedString {
         seconds @ 3_600..86_400 => tr!("Last seen %lld h ago", seconds / 3_600),
         seconds => tr!("Last seen %lld d ago", seconds / 86_400),
     }
-}
-
-fn units(value: usize) -> f32 {
-    f32::from(u16::try_from(value).unwrap_or(u16::MAX))
 }

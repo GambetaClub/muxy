@@ -26,7 +26,7 @@ Server and automation:
   settings        Read or update server settings
   exec            Execute a program in a project, without a shell
   git / files     Run advanced server actions using protocol JSON
-  mobile          Enable phone access, pair devices and manage notifications
+  mobile          Enable phone access and pair devices
   status          Report program status to this terminal (OSC 7501)
   stdio           Bridge stdin/stdout to the server; used over SSH
 
@@ -66,7 +66,7 @@ Commands start their server if needed, except server status/stop. --host takes
 user@host, an SSH alias or ssh://user@host:port; remote paths must be absolute.
 MUXY_DIR selects the local profile. NO_COLOR disables help and table colors.";
 
-pub(crate) const MOBILE: &str = "Manage phone access and push notifications.
+pub(crate) const MOBILE: &str = "Manage phone access.
 
 Usage: muxy mobile [command]
 
@@ -74,22 +74,12 @@ Commands:
   (no action)               Mobile access status and paired devices
   enable [--port N]         Let phones connect; --port changes the port (7419)
   disable                   Turn mobile access off
-  pair [--address HOST]...  Show a pairing code and wait for the phone
+  pair [--address HOST]...  Show a pairing link and wait for a device
   revoke <device>           Revoke a device by the start of its ID
-  push on|off               Turn push notifications to paired phones on or off
-  push reset <device>       Forget a phone's push registration and key
 
 Pairing codes list the server's own addresses. --address puts a DNS name or
 IPv4 address first, for a server that phones reach by another name, such as a
-cloud server's public name. Repeat it for more, up to 8 addresses in all.
-
-Push notifications are off on a new computer until `muxy mobile push on`.
-Then they reach a paired phone that turned them on in the Muxy app, through
-the Muxy relay at muxy.app, which sees only encrypted content. Turning them off
-pauses every phone: muxy.app forgets them at once, and this computer keeps
-their registrations for 90 days, so turning them on again resumes those phones
-without reconnecting. Reset gives one phone a new key the next time it
-connects, without unpairing it.";
+cloud server's public name. Repeat it for more, up to 8 addresses in all.";
 pub(crate) const EXTENSION: &str = "Manage extensions in the local desktop app.
 
 Usage: muxy extension <command>

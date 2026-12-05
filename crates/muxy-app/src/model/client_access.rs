@@ -27,7 +27,6 @@ pub(crate) struct ClientAccess {
     stale: bool,
     cancel: bool,
     copy_link: bool,
-    pub(super) restore_off: bool,
     pub(crate) error: Option<String>,
     expiry: Option<Task<()>>,
 }
@@ -44,7 +43,6 @@ impl ClientAccess {
     pub(super) fn after_disconnect(&self) -> Self {
         Self {
             page_open: self.page_open,
-            restore_off: self.restore_off,
             ..Self::default()
         }
     }
@@ -75,15 +73,11 @@ impl AppModel {
         }
     }
 
-    fn client_access_shown(&self) -> bool {
-        self.servers_page_open() || self.onboarding_pairing_shown()
-    }
-
     pub(crate) fn sync_servers_page(&mut self, opened: bool, cx: &mut Context<Self>) {
         let page = self.servers_page_open();
         let returned = page && !self.client_access.page_shown;
         self.client_access.page_shown = page;
-        if !self.client_access_shown() {
+        if !page {
             self.withdraw_pairing(cx);
         } else if opened || returned {
             self.read_remote_access(cx);
@@ -103,7 +97,7 @@ impl AppModel {
     }
 
     pub(super) fn remote_access_changed(&mut self, cx: &mut Context<Self>) {
-        if self.client_access_shown() {
+        if self.servers_page_open() {
             self.read_remote_access(cx);
         }
     }
@@ -117,126 +111,6 @@ impl AppModel {
             cx,
         );
         self.finish_access_change(result, cx);
-    }
-
-    pub(crate) fn push_notifications_available(&self) -> bool {
-        self.client_access_available()
-            && self.server_supports(
-                ServerId::local(),
-                muxy_protocol::Feature::PUSH_NOTIFICATIONS,
-            )
-    }
-
-    pub(crate) fn set_push_notifications(
-        &mut self,
-        on: bool,
-        window: AnyWindowHandle,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(state) = self.client_access.state.as_ref() else {
-            self.switch_push_notifications(on, cx);
-            return;
-        };
-        let affected = state.push_notifications
-            && !on
-            && state.devices.iter().any(|device| device.push.is_some());
-        let enabling = on && !state.push_notifications;
-        if !affected && !enabling {
-            self.switch_push_notifications(on, cx);
-            return;
-        }
-        let generation = self.servers.local.generation;
-        let question = if on {
-            super::dialogs::Question::EnablePush
-        } else {
-            super::dialogs::Question::PausePush
-        };
-        self.ask_once(
-            question,
-            window,
-            async move |parent, cx| {
-                if on {
-                    crate::views::confirm::prompt_enable_push(parent, cx).await
-                } else {
-                    crate::views::confirm::prompt_pause_push(parent, cx).await
-                }
-            },
-            move |model, response, cx| match response {
-                Ok(true) if generation == model.servers.local.generation => {
-                    model.switch_push_notifications(on, cx);
-                }
-                Err(error) => model.client_access.error = Some(error),
-                Ok(_) => {}
-            },
-            cx,
-        );
-    }
-
-    pub(crate) fn switch_push_notifications(&mut self, on: bool, cx: &mut Context<Self>) {
-        let result = if !self.push_notifications_available() {
-            Err(tr!("Connect to the server before changing client access").to_string())
-        } else if self.client_access.busy {
-            Err(tr!("Wait for the current client access change to finish").to_string())
-        } else if self
-            .client_access
-            .state
-            .as_ref()
-            .is_some_and(|state| state.push_notifications != on)
-        {
-            self.client_access.busy =
-                self.send(ServerId::local(), Work::SetPushNotifications(on), cx);
-            if self.client_access.busy {
-                Ok(())
-            } else {
-                Err(tr!("Could not send the change to the server").to_string())
-            }
-        } else {
-            Ok(())
-        };
-        self.finish_access_change(result, cx);
-    }
-
-    pub(crate) fn confirm_reset_push(
-        &mut self,
-        device: DeviceId,
-        window: AnyWindowHandle,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(name) = self.client_access.state.as_ref().and_then(|state| {
-            state
-                .devices
-                .iter()
-                .find(|paired| paired.id == device)
-                .map(|paired| paired.name.clone())
-        }) else {
-            return;
-        };
-        let generation = self.servers.local.generation;
-        self.ask_once(
-            super::dialogs::Question::ResetPush(device),
-            window,
-            async move |parent, cx| {
-                crate::views::confirm::prompt_reset_push(parent, &name, cx).await
-            },
-            move |model, response, cx| match response {
-                Ok(true)
-                    if generation == model.servers.local.generation
-                        && model.push_notifications_available() =>
-                {
-                    if model.client_access.busy {
-                        model.client_access.error = Some(
-                            tr!("Wait for the current client access change to finish").to_string(),
-                        );
-                    } else {
-                        model.client_access.busy =
-                            model.send(ServerId::local(), Work::ResetPush(device), cx);
-                    }
-                }
-                Err(error) => model.client_access.error = Some(error),
-                Ok(_) => {}
-            },
-            cx,
-        );
     }
 
     pub(crate) fn set_client_port(&mut self, port: &str, cx: &mut Context<Self>) {
@@ -433,7 +307,7 @@ impl AppModel {
         match result {
             Ok(_)
                 if self.client_access.cancel
-                    || !(self.client_access_shown() || self.client_access.copy_link) =>
+                    || !(self.servers_page_open() || self.client_access.copy_link) =>
             {
                 self.client_access.cancel = true;
             }
@@ -481,33 +355,6 @@ impl AppModel {
             self.fail(error, cx);
         }
         self.continue_link_copy(cx);
-        self.settle_restored_access(cx);
-        self.continue_onboarding_pairing(cx);
         cx.notify();
-    }
-
-    pub(super) fn settle_restored_access(&mut self, cx: &mut Context<Self>) {
-        if !self.client_access.restore_off
-            || self.client_access.busy
-            || !self.client_access_available()
-        {
-            return;
-        }
-        let Some(enabled) = self
-            .client_access
-            .state
-            .as_ref()
-            .map(|state| state.settings.enabled)
-        else {
-            if self.client_access.error.is_none() {
-                self.read_remote_access(cx);
-            }
-            return;
-        };
-        if !enabled {
-            self.client_access.restore_off = false;
-        } else if self.client_access.error.is_none() {
-            self.set_client_access(false, cx);
-        }
     }
 }

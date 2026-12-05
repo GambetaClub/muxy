@@ -1,29 +1,20 @@
-use std::sync::Arc;
-
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, ClickEvent, Context, Div, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    ParentElement, SharedString, Styled, Window, div, px,
 };
-use muxy_app_core::qr::{QUIET_ZONE, QrCode};
 use muxy_core::shortcuts::ShortcutId;
 use muxy_ui::accessibility;
-use muxy_ui::components::{ButtonInteraction, IconGlyph};
+use muxy_ui::components::IconGlyph;
 use muxy_ui::controls::{self, Style};
 use muxy_ui::icon::Icon;
 use muxy_ui::tr;
 
-use super::art::kit::units;
-use super::art::{STORE_QR_MODULE, chord_text, key_caps};
+use super::art::{chord_text, key_caps};
 use crate::model::AppModel;
-use crate::model::onboarding::{APP_STORE_URL, Offer, OfferState, PLAY_STORE_URL, Step};
+use crate::model::onboarding::{Offer, OfferState, Step};
 
-pub(super) fn body(
-    step: Step,
-    art_shown: bool,
-    model: &AppModel,
-    cx: &mut Context<AppModel>,
-) -> Div {
+pub(super) fn body(step: Step, model: &AppModel, cx: &mut Context<AppModel>) -> Div {
     match step {
         Step::Welcome => welcome(model),
         Step::Server => server(model),
@@ -32,7 +23,6 @@ pub(super) fn body(
         Step::Agents => agents(model),
         Step::Composer => composer(model),
         Step::Remote => remote(model, cx),
-        Step::Mobile => mobile(art_shown, model, cx),
         Step::Shortcuts => shortcuts(model),
     }
 }
@@ -189,7 +179,7 @@ fn welcome(model: &AppModel) -> Div {
                 point(
                     Icon::Sparkles,
                     tr!("See what makes it different"),
-                    tr!("Background terminals, AI agents, remote servers, and your phone."),
+                    tr!("Background terminals, AI agents, and remote servers."),
                     model,
                 ),
                 point(
@@ -208,7 +198,7 @@ fn server(model: &AppModel) -> Div {
         .child(intro(
             tr!("Your terminals live on a server"),
             tr!(
-                "A small background program, muxy-server, runs every terminal. This app, the muxy command, and your phone are all clients of it."
+                "A small background program, muxy-server, runs every terminal. This app and the muxy command are both clients of it."
             ),
             model,
         ))
@@ -608,186 +598,6 @@ fn remote(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
             ],
             model,
         ))
-}
-
-fn mobile(art_shown: bool, model: &AppModel, cx: &mut Context<AppModel>) -> Div {
-    let m = model.metrics;
-    let tour = model.onboarding.tour.as_ref();
-    let access = model.client_access();
-    column(model)
-        .gap(m.spacing7())
-        .child(intro(
-            tr!("Take your terminals with you"),
-            tr!(
-                "Watch agents, answer their questions, and type from your phone. It connects straight to your computer, with no cloud and no account."
-            ),
-            model,
-        ))
-        .child(numbered("1", tr!("Get the app"), model))
-        .child(
-            div()
-                .flex()
-                .gap(m.spacing6())
-                .child(store_code(
-                    "onboarding-app-store",
-                    tr!("App Store"),
-                    APP_STORE_URL,
-                    tour.and_then(|tour| tour.store_codes[0].clone()),
-                    model,
-                    cx,
-                ))
-                .child(store_code(
-                    "onboarding-google-play",
-                    tr!("Google Play"),
-                    PLAY_STORE_URL,
-                    tour.and_then(|tour| tour.store_codes[1].clone()),
-                    model,
-                    cx,
-                )),
-        )
-        .child(numbered("2", tr!("Pair your phone"), model))
-        .child(pairing_controls(model, cx))
-        .children(access.error.clone().map(|error| problem(error.into(), model)))
-        .children(
-            access
-                .pairing
-                .as_ref()
-                .filter(|pairing| !art_shown || pairing.qr().is_none())
-                .map(|pairing| crate::views::clients::code(pairing.qr(), m)),
-        )
-}
-
-fn pairing_controls(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
-    let m = model.metrics;
-    let theme = &model.theme;
-    let tour = model.onboarding.tour.as_ref();
-    let access = model.client_access();
-    let column = div().flex().flex_col().gap(m.spacing4());
-    if access.pairing.is_some() {
-        return column
-            .child(
-                div()
-                    .text_size(m.font_footnote())
-                    .line_height(m.scaled(15.0))
-                    .text_color(theme.fg_muted)
-                    .child(tr!(
-                        "Scan the code with the Muxy app. It works once and expires in 5 minutes."
-                    )),
-            )
-            .child(div().flex().child(action(
-                "onboarding-cancel-pairing",
-                controls::Button::secondary(&tr!("Cancel")),
-                model,
-                cx.listener(|model, _, _, cx| model.cancel_onboarding_pairing(cx)),
-            )));
-    }
-    let paired = tour.and_then(|tour| tour.pair.paired.clone());
-    let wanted = tour.is_some_and(|tour| tour.pair.wanted);
-    let ready = model.client_access_available() && !access.busy && !wanted;
-    let label = if paired.is_some() {
-        tr!("Pair Another Phone")
-    } else {
-        tr!("Pair a Phone")
-    };
-    column
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(m.spacing6())
-                .child(action(
-                    "onboarding-pair",
-                    controls::Button::secondary(&label).enabled(ready),
-                    model,
-                    cx.listener(|model, _, _, cx| model.pair_phone_in_onboarding(cx)),
-                ))
-                .children(paired.map(|name| confirmation(tr!("Paired with %@", name), model))),
-        )
-        .child(
-            div()
-                .text_size(m.font_caption())
-                .line_height(m.scaled(14.0))
-                .text_color(theme.fg_muted)
-                .child(if model.client_access_available() {
-                    tr!(
-                        "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers."
-                    )
-                } else {
-                    tr!("Connect to this computer's server to manage its clients.")
-                }),
-        )
-}
-
-fn numbered(number: &'static str, title: SharedString, model: &AppModel) -> Div {
-    let m = model.metrics;
-    let theme = &model.theme;
-    div()
-        .flex()
-        .items_center()
-        .gap(m.spacing4())
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .size(m.scaled(16.0))
-                .rounded_full()
-                .bg(theme.accent_soft)
-                .text_size(m.font_caption())
-                .font_weight(FontWeight::BOLD)
-                .text_color(theme.accent)
-                .child(number),
-        )
-        .child(
-            div()
-                .text_size(m.font_body())
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.fg)
-                .child(title),
-        )
-}
-
-fn store_code(
-    id: &'static str,
-    name: SharedString,
-    url: &'static str,
-    code: Option<Arc<QrCode>>,
-    model: &AppModel,
-    cx: &mut Context<AppModel>,
-) -> impl IntoElement {
-    let m = model.metrics;
-    let theme = &model.theme;
-    div()
-        .id(id)
-        .debug_selector(move || id.into())
-        .accessibility_id(id)
-        .role(gpui::Role::Link)
-        .aria_label(name.clone())
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(m.spacing3())
-        .p(m.spacing4())
-        .rounded(m.radius_lg())
-        .border_1()
-        .border_color(theme.border)
-        .cursor_pointer()
-        .hover(|style| style.bg(theme.hover))
-        .focus(|style| style.border_color(theme.accent))
-        .button_interaction(cx.listener(move |_, _, _, cx| cx.open_url(url)))
-        .children(code.map(|code| {
-            let side = units(code.size() + 2 * QUIET_ZONE) * STORE_QR_MODULE;
-            crate::views::clients::qr(code)
-                .flex_none()
-                .size(m.scaled(side))
-        }))
-        .child(
-            div()
-                .text_size(m.font_caption())
-                .text_color(theme.fg_muted)
-                .child(name),
-        )
 }
 
 fn shortcuts(model: &AppModel) -> Div {

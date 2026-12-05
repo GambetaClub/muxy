@@ -70,7 +70,6 @@ if [[ "$CHANNEL" == stable ]]; then
     fi
     ASSETS+=(appcast.xml)
 fi
-ASSETS+=("muxy-mobile-${VERSION}-ios.zip" "muxy-mobile-${VERSION}-android.zip" "muxy-mobile-${VERSION}.json")
 for ASSET in "${ASSETS[@]}"; do
     if [[ ! -f "$ASSET" || ! -s "$ASSET" || -L "$ASSET" ]]; then
         echo "Error: missing regular release asset: $ASSET" >&2

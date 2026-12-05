@@ -4,14 +4,13 @@ use std::time::Duration;
 use muxy_protocol::transport::{ByteStream, tls};
 use muxy_protocol::{
     DeviceCredential, DeviceId, DeviceKind, ErrorCode, ErrorReply, Feature, PairRequest, Paired,
-    PairingInvite, PairingOffer, PushRegistration, PushToken, RemoteAccessSettings,
+    PairingInvite, PairingOffer, RemoteAccessSettings,
     RemoteAccessState, ReplyBody, RequestBody,
 };
 
 use crate::{Client, ClientError};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
-const REGISTER_PUSH_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RemoteEndpoint {
@@ -125,28 +124,6 @@ impl Client {
         remote_access(self.request(RequestBody::RevokeDevice(device))?)
     }
 
-    pub fn register_push(&self, token: PushToken) -> Result<PushRegistration, ClientError> {
-        token.validate().map_err(ClientError::Invalid)?;
-        match self.request_with_timeout(RequestBody::RegisterPush(token), REGISTER_PUSH_TIMEOUT)? {
-            ReplyBody::PushRegistered(registration) => Ok(registration),
-            body => Err(ClientError::UnexpectedReply(Box::new(body))),
-        }
-    }
-
-    pub fn unregister_push(&self) -> Result<(), ClientError> {
-        match self.request(RequestBody::UnregisterPush)? {
-            ReplyBody::PushUnregistered => Ok(()),
-            body => Err(ClientError::UnexpectedReply(Box::new(body))),
-        }
-    }
-
-    pub fn set_push_notifications(&self, on: bool) -> Result<RemoteAccessState, ClientError> {
-        remote_access(self.request(RequestBody::SetPushNotifications(on))?)
-    }
-
-    pub fn reset_push(&self, device: DeviceId) -> Result<RemoteAccessState, ClientError> {
-        remote_access(self.request(RequestBody::ResetPush(device))?)
-    }
 }
 
 fn remote_access(body: ReplyBody) -> Result<RemoteAccessState, ClientError> {

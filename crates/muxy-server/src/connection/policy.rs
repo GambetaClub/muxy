@@ -18,10 +18,14 @@ pub(super) fn permit(device: Option<DeviceKind>, body: &RequestBody) -> Result<(
         | RequestBody::StartPairingWithHosts(_)
         | RequestBody::CancelPairing
         | RequestBody::RevokeDevice(_)
-        | RequestBody::SetPushNotifications(_)
-        | RequestBody::ResetPush(_)
         | RequestBody::ShareImages => local_only(device),
-        RequestBody::RegisterPush(_) | RequestBody::UnregisterPush => phone_only(device),
+        RequestBody::RegisterPush(_)
+        | RequestBody::UnregisterPush
+        | RequestBody::SetPushNotifications(_)
+        | RequestBody::ResetPush(_) => Err(ServerError::new(
+            ErrorCode::Unsupported,
+            "this server doesn't send push notifications",
+        )),
         RequestBody::StopServer
         | RequestBody::StopServerIfIdle
         | RequestBody::WriteServerSettings(_)
@@ -82,16 +86,6 @@ fn local_only(device: Option<DeviceKind>) -> Result<(), ServerError> {
     }
 }
 
-fn phone_only(device: Option<DeviceKind>) -> Result<(), ServerError> {
-    match device {
-        Some(DeviceKind::Phone) => Ok(()),
-        None | Some(DeviceKind::Computer | DeviceKind::Unrecognized(_)) => Err(ServerError::new(
-            ErrorCode::Unauthorized,
-            "push notifications are only for paired phones",
-        )),
-    }
-}
-
 fn desktop_only(device: Option<DeviceKind>) -> Result<(), ServerError> {
     match device {
         None | Some(DeviceKind::Computer) => Ok(()),
@@ -104,45 +98,16 @@ fn desktop_only(device: Option<DeviceKind>) -> Result<(), ServerError> {
 
 #[cfg(test)]
 mod tests {
-    use muxy_protocol::{
-        ClientKind, DeviceId, DeviceKind, PushEnvironment, PushPlatform, PushToken, RequestBody,
-    };
+    use muxy_protocol::{ClientKind, DeviceId, DeviceKind, RequestBody};
 
     use super::permit;
 
-    fn managing_access() -> [RequestBody; 5] {
+    fn managing_access() -> [RequestBody; 3] {
         [
             RequestBody::ReadRemoteAccess,
             RequestBody::StartPairing,
             RequestBody::RevokeDevice(DeviceId::new()),
-            RequestBody::SetPushNotifications(false),
-            RequestBody::ResetPush(DeviceId::new()),
         ]
-    }
-
-    fn push_registration() -> [RequestBody; 2] {
-        [
-            RequestBody::RegisterPush(PushToken {
-                platform: PushPlatform::Apns,
-                token: "a".repeat(64),
-                environment: Some(PushEnvironment::Production),
-            }),
-            RequestBody::UnregisterPush,
-        ]
-    }
-
-    #[test]
-    fn only_paired_phones_register_for_push_notifications() {
-        for body in push_registration() {
-            assert!(permit(Some(DeviceKind::Phone), &body).is_ok(), "{body:?}");
-            for device in [
-                None,
-                Some(DeviceKind::Computer),
-                Some(DeviceKind::Unrecognized(9)),
-            ] {
-                assert!(permit(device, &body).is_err(), "{device:?} {body:?}");
-            }
-        }
     }
 
     fn desktop_work() -> [RequestBody; 3] {

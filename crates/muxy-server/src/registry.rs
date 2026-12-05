@@ -60,7 +60,6 @@ pub struct Registry {
     archive: Archive,
     resumes: crate::resume::Store,
     pub(crate) remote: crate::RemoteAccess,
-    pub(crate) push: crate::push::Push,
 }
 
 impl Registry {
@@ -86,7 +85,6 @@ impl Registry {
             sessions: Sessions::default(),
             completed: Arc::default(),
             remote,
-            push: crate::push::Push::default(),
         }
     }
 
@@ -336,8 +334,7 @@ impl Registry {
         &self,
         device: muxy_protocol::DeviceId,
     ) -> Result<muxy_protocol::RemoteAccessState, ServerError> {
-        let push = self.remote.revoke(device)?;
-        self.forget_push(push);
+        self.remote.revoke(device)?;
         self.close_devices(Some(device));
         Ok(self.remote_access_state())
     }

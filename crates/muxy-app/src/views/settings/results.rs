@@ -340,7 +340,7 @@ impl SettingsView {
                     rows.extend(self.servers.clone().map(IntoElement::into_any_element));
                 } else if self.matches(
                     Category::Servers,
-                    tr_key!("Manage servers clients remote ssh pairing paired mobile phones computers port qr"),
+                    tr_key!("Manage servers clients remote ssh pairing paired mobile phones computers port"),
                 ) {
                     rows.push(
                         muxy_ui::controls::button(

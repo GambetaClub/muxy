@@ -1698,7 +1698,6 @@ impl AppModel {
         if self.quitting != Quitting::Idle || !self.preferences_before_quit(cx) {
             return;
         }
-        self.restore_client_access_before_quit(cx);
         self.quitting = Quitting::Preserve;
         if !self.flush_servers(cx) {
             self.quitting = Quitting::Idle;
@@ -1717,7 +1716,6 @@ impl AppModel {
             );
             return;
         }
-        self.restore_client_access_before_quit(cx);
         let mut sessions = self.state.session_references(local);
         sessions.extend(self.state.pending_discards(local));
         self.quitting = Quitting::EndAll;
@@ -2489,7 +2487,6 @@ impl AppModel {
         }
         if server.is_local() {
             self.sync_servers_page(true, cx);
-            self.settle_restored_access(cx);
         }
         cx.notify();
     }

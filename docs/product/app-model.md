@@ -50,10 +50,8 @@ servers and their clients lives:
   for its sessions.
 - **Clients** lets phones and other computers connect to this computer's
   server: **Allow clients** turns access on. While it is on, **Pair a client**
-  shows a pairing code and link, and **Push notifications** pauses or resumes
-  notifications to paired phones, asking first when phones would stop getting
-  them. **Clients** lists the paired ones to revoke, or to reset a phone's
-  notifications. A code that wasn't copied is withdrawn once the page leaves the
+  shows a pairing link. **Clients** lists the paired ones to revoke. A code that
+  wasn't copied is withdrawn once the page leaves the
   screen; a copied link stays valid until it is used or expires. `muxy mobile`
   does the same without the desktop app.
 - **Other Servers** lists every remote server by group, and connects,
@@ -175,9 +173,9 @@ windows are on screen.
 ## Welcome tour
 
 On launch, a short tour opens until it has been finished or skipped, on new and
-existing installs alike. Its nine steps cover how the server and apps fit
-together, projects, extensions, AI agents, the composer, remote servers, the
-phone app, and shortcuts.
+existing installs alike. Its eight steps cover how the server and apps fit
+together, projects, extensions, AI agents, the composer, remote servers, and
+shortcuts.
 
 - **Skip Tour** or Escape ends it on any step. Clicking outside does not, and
   quitting partway shows it again from the start on the next launch.
@@ -185,9 +183,6 @@ phone app, and shortcuts.
   open the usual dialogs, and the tour returns when they close. **Install &
   Enable** installs and enables the ticked extensions, Files and Git by default,
   after listing what each one asks for. They finish even if the tour closes first.
-- **Pair a Phone** turns on **Allow clients** if it is off and shows a
-  pairing code in the tour. Leaving the step withdraws the code, and turns access
-  back off if the tour turned it on and nothing paired.
 - Dragging the dimmed area, the art, or the tour's top bar moves the window.
 - **Welcome Tour** at the top of Settings, or **Show Welcome Tour** in the command
   palette, replays it.
@@ -328,9 +323,8 @@ one is working, waiting for you, or done.
 
 - Tabs, worktrees, and projects show the state of their agents, and "waiting
   for you" comes first.
-- The desktop app notifies you about agents in the background, and the server
-  notifies paired phones. Looking at the terminal clears the alert in every
-  app.
+- The desktop app notifies you about agents in the background. Looking at the
+  terminal clears the alert in every app.
 - Detached terminals show no alerts, and no notification history is kept.
 
 ## Accessibility

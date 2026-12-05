@@ -81,10 +81,6 @@ impl OverlayView for OnboardingModal {
     fn on_dismiss(&self, _: &mut AppModel, _: &mut Context<AppModel>) -> Dismissal {
         Dismissal::Stay
     }
-
-    fn on_close(&self, model: &mut AppModel, cx: &mut Context<AppModel>) {
-        model.onboarding_hidden(cx);
-    }
 }
 
 fn render(model: &AppModel, window: &Window, cx: &mut Context<AppModel>) -> AnyElement {
@@ -145,7 +141,7 @@ fn render(model: &AppModel, window: &Window, cx: &mut Context<AppModel>) -> AnyE
                 .child(tour.art.clone()),
         )
     })
-    .child(column(step, layout.art.is_some(), model, cx));
+    .child(column(step, model, cx));
     let card = if model.quick.reduce_motion() {
         card.into_any_element()
     } else {
@@ -183,9 +179,9 @@ fn window_mover(id: &'static str, cx: &mut Context<AppModel>) -> gpui::Stateful<
     )
 }
 
-fn column(step: Step, art_shown: bool, model: &AppModel, cx: &mut Context<AppModel>) -> Div {
+fn column(step: Step, model: &AppModel, cx: &mut Context<AppModel>) -> Div {
     let m = model.metrics;
-    let body = steps::body(step, art_shown, model, cx);
+    let body = steps::body(step, model, cx);
     let body = if model.quick.reduce_motion() {
         body.into_any_element()
     } else {
