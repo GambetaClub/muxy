@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontStyle, FontWeight, HighlightStyle, InteractiveElement,
+    AnyElement, Context, FontFallbacks, FontStyle, FontWeight, HighlightStyle, InteractiveElement,
     InteractiveText, IntoElement, ParentElement, SharedString, StrikethroughStyle, Styled,
     StyledText, UnderlineStyle, div, list, px, relative,
 };
@@ -24,6 +24,11 @@ pub(crate) fn wrap(
     }
     let m = model.metrics;
     let theme = &model.theme;
+    let fonts = model.terminal_fonts();
+    let mono = fonts
+        .first()
+        .cloned()
+        .unwrap_or_else(muxy_ui::font::monospace);
     let reader = model.readers.get(&tab.id);
     let shown = reader.and_then(|reader| Some((reader, reader.document.as_ref()?)));
     let body = match shown {
@@ -40,7 +45,7 @@ pub(crate) fn wrap(
                             model.update(cx, |model, cx| model.open_reader_link(pane, &url, cx));
                     }
                 };
-                item(&document, index, &theme, m, open)
+                item(&document, index, &mono, &theme, m, open)
             })
             .size_full()
             .into_any_element()
@@ -48,22 +53,26 @@ pub(crate) fn wrap(
         Some(_) => message(tr!("Nothing to read yet"), model),
         None => message(tr!("Loading the reader…"), model),
     };
+    let mut overlay = div()
+        .id("reader")
+        .occlude()
+        .absolute()
+        .inset_0()
+        .bg(theme.bg)
+        .text_color(theme.fg)
+        .text_size(m.font_headline())
+        .line_height(relative(1.5));
+    overlay
+        .text_style()
+        .get_or_insert_with(Default::default)
+        .font_fallbacks = Some(FontFallbacks::from_fonts(
+        fonts.iter().map(ToString::to_string).collect(),
+    ));
     div()
         .relative()
         .size_full()
         .child(content)
-        .child(
-            div()
-                .id("reader")
-                .occlude()
-                .absolute()
-                .inset_0()
-                .bg(theme.bg)
-                .text_color(theme.fg)
-                .text_size(m.font_headline())
-                .line_height(relative(1.5))
-                .child(body),
-        )
+        .child(overlay.child(body))
         .into_any_element()
 }
 
@@ -78,6 +87,7 @@ fn message(text: SharedString, model: &AppModel) -> AnyElement {
 fn item(
     document: &Document,
     index: usize,
+    mono: &SharedString,
     theme: &Theme,
     m: Metrics,
     open: impl Fn(SharedString, &mut gpui::App) + 'static,
@@ -110,6 +120,10 @@ fn item(
                 .child(
                     div()
                         .pl(indent)
+                        .when(
+                            matches!(block.kind, Kind::Code | Kind::Table | Kind::Plain),
+                            |lines| lines.font_family(mono.clone()),
+                        )
                         .when(block.quote, |quote| {
                             quote
                                 .border_l_2()
@@ -185,7 +199,6 @@ fn body(
                 })
                 .px(m.spacing6())
                 .bg(theme.surface)
-                .font_family(muxy_ui::font::monospace())
                 .text_size(m.font_emphasis())
                 .child(block.text.clone())
         }
@@ -194,7 +207,6 @@ fn body(
                 previous.is_none_or(|previous| previous.kind != block.kind),
                 |lines| lines.pt(m.spacing6()),
             )
-            .font_family(muxy_ui::font::monospace())
             .text_size(m.font_emphasis())
             .text_color(if block.kind == Kind::Plain {
                 theme.fg_muted

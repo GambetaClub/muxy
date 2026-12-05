@@ -6,6 +6,7 @@ use muxy_app_core::{PaneId, ServerId, TabId};
 use muxy_client::ClientError;
 use muxy_protocol::{ChannelId, HistoryCursor, HistoryPage, Row, Run};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use std::borrow::Cow;
 use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
@@ -17,7 +18,8 @@ const REFRESH_DELAY: Duration = Duration::from_millis(250);
 pub(crate) struct Reader {
     pub(crate) pane: Option<PaneId>,
     request: Option<HistoryRequest>,
-    pages: Vec<Vec<Row>>,
+    pages: Vec<Vec<Line>>,
+    screen: Option<(u16, Vec<Line>)>,
     busy: bool,
     stale: bool,
     scheduled: bool,
@@ -31,6 +33,7 @@ impl Default for Reader {
             pane: None,
             request: None,
             pages: Vec::new(),
+            screen: None,
             busy: false,
             stale: false,
             scheduled: false,
@@ -77,13 +80,39 @@ pub(crate) struct Block {
     pub(crate) links: Vec<(Range<usize>, SharedString)>,
 }
 
-pub(crate) fn document(history: &[Row], screen: &[Vec<Run>], capped: bool) -> Document {
-    let mut lines: Vec<String> = history
+pub(crate) type Line = (Vec<Run>, bool);
+
+fn lines(rows: Vec<Row>, continued: Option<&[u16]>, offset: usize) -> Vec<Line> {
+    rows.into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let index = u16::try_from(index + offset).unwrap_or(u16::MAX);
+            let joined = continued.is_some_and(|rows| rows.contains(&index));
+            (row.runs, joined)
+        })
+        .collect()
+}
+
+pub(crate) fn document(rows: &[Line], cols: u16, capped: bool) -> Document {
+    let mut joined: Vec<String> = Vec::new();
+    let mut width = 0;
+    for (runs, continued) in rows {
+        let text: String = runs.iter().map(|run| run.text.as_str()).collect();
+        match joined.last_mut() {
+            Some(last) if *continued => {
+                last.extend(std::iter::repeat_n(
+                    ' ',
+                    usize::from(cols).saturating_sub(width),
+                ));
+                last.push_str(&text);
+            }
+            _ => joined.push(text),
+        }
+        width = runs.iter().map(|run| usize::from(run.width)).sum();
+    }
+    let mut lines: Vec<String> = joined
         .iter()
-        .map(|row| row.runs.as_slice())
-        .chain(screen.iter().map(Vec::as_slice))
-        .map(|runs| {
-            let line: String = runs.iter().map(|run| run.text.as_str()).collect();
+        .map(|line| {
             let line = line.trim_end();
             line.strip_prefix("⏺ ").unwrap_or(line).to_owned()
         })
@@ -103,8 +132,11 @@ pub(crate) fn document(history: &[Row], screen: &[Vec<Run>], capped: bool) -> Do
             builder.parse(&markdown);
             markdown.clear();
             builder.line(Kind::Plain, line);
-        } else {
+        } else if fenced || line.starts_with("    ") {
             markdown.push_str(line);
+            markdown.push('\n');
+        } else {
+            markdown.push_str(&literal_emphasis(line));
             markdown.push('\n');
         }
     }
@@ -113,6 +145,82 @@ pub(crate) fn document(history: &[Row], screen: &[Vec<Run>], capped: bool) -> Do
         capped,
         blocks: builder.blocks,
     }
+}
+
+fn literal_emphasis(line: &str) -> Cow<'_, str> {
+    let trimmed = line.trim();
+    if !line.contains(['*', '_'])
+        || (trimmed.len() >= 3 && trimmed.chars().all(|c| matches!(c, '*' | '-' | '_' | ' ')))
+    {
+        return Cow::Borrowed(line);
+    }
+    let chars: Vec<char> = line.chars().collect();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    let mut code = false;
+    let mut at = 0;
+    while at < chars.len() {
+        match chars[at] {
+            '`' => code = !code,
+            '\\' => at += 1,
+            c @ ('*' | '_') if !code => {
+                let start = at;
+                while chars.get(at + 1) == Some(&c) {
+                    at += 1;
+                }
+                runs.push((start, at + 1 - start));
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    let before = |at: usize| at.checked_sub(1).map(|at| chars[at]);
+    let after = |at: usize| chars.get(at).copied();
+    let opens = |(start, length): (usize, usize)| {
+        after(start + length).is_some_and(|c| !c.is_whitespace() && !")/.,".contains(c))
+            && before(start).is_none_or(|c| !c.is_alphanumeric() && !"/\\".contains(c))
+    };
+    let closes = |(start, length): (usize, usize)| {
+        before(start).is_some_and(|c| !c.is_whitespace() && !"(/".contains(c))
+            && after(start + length).is_none_or(|c| !c.is_alphanumeric())
+    };
+    let first = chars.iter().position(|c| !c.is_whitespace());
+    let mut keep: Vec<bool> = runs
+        .iter()
+        .map(|&(start, length)| {
+            Some(start) == first && length == 1 && after(1 + start) == Some(' ')
+        })
+        .collect();
+    for opener in 0..runs.len() {
+        if keep[opener] || !opens(runs[opener]) {
+            continue;
+        }
+        let (start, length) = runs[opener];
+        if let Some(closer) = (opener + 1..runs.len()).find(|&closer| {
+            !keep[closer]
+                && runs[closer].1 == length
+                && chars[runs[closer].0] == chars[start]
+                && closes(runs[closer])
+        }) {
+            keep[opener] = true;
+            keep[closer] = true;
+        }
+    }
+    let mut escaped = String::with_capacity(line.len() + runs.len());
+    let mut run = runs.iter().zip(&keep).peekable();
+    for (at, c) in chars.iter().enumerate() {
+        while run
+            .next_if(|((start, length), _)| start + length <= at)
+            .is_some()
+        {}
+        if run
+            .peek()
+            .is_some_and(|((start, _), kept)| *start <= at && !**kept)
+        {
+            escaped.push('\\');
+        }
+        escaped.push(*c);
+    }
+    Cow::Owned(escaped)
 }
 
 #[derive(Default)]
@@ -389,6 +497,7 @@ impl AppModel {
         };
         if before.is_none() {
             reader.pages.clear();
+            reader.screen = None;
         }
         let request = HistoryRequest {
             before: before.unwrap_or(HistoryCursor(0)),
@@ -430,7 +539,13 @@ impl AppModel {
         reader.request = None;
         match result {
             Ok(page) => {
-                reader.pages.push(page.rows);
+                let continued = page.continued.as_deref();
+                let above = page.rows.len();
+                if let Some(screen) = page.screen {
+                    let rows = screen.rows;
+                    reader.screen = Some((screen.size.cols, lines(rows, continued, above)));
+                }
+                reader.pages.push(lines(page.rows, continued, 0));
                 let collected: usize = reader.pages.iter().map(Vec::len).sum();
                 match page.next {
                     Some(next) if collected < HISTORY_LIMIT => {
@@ -453,18 +568,16 @@ impl AppModel {
             return;
         };
         let pane = reader.pane;
-        let history: Vec<Row> = reader.pages.drain(..).rev().flatten().collect();
-        let screen = pane
-            .and_then(|pane| self.grids.get(&pane))
-            .and_then(|view| {
-                view.view
-                    .read(cx)
-                    .grid
-                    .as_ref()
-                    .map(|grid| grid.rows.clone())
-            })
-            .unwrap_or_default();
-        let parsed = cx.background_spawn(async move { document(&history, &screen, capped) });
+        let mut rows: Vec<Line> = reader.pages.drain(..).rev().flatten().collect();
+        let screen = reader.screen.take().or_else(|| {
+            let view = self.grids.get(&pane?)?.view.read(cx);
+            let grid = view.grid.as_ref()?;
+            let rows = grid.rows.iter().map(|runs| (runs.clone(), false)).collect();
+            Some((grid.size.cols, rows))
+        });
+        let cols = screen.as_ref().map_or(0, |(cols, _)| *cols);
+        rows.extend(screen.into_iter().flat_map(|(_, rows)| rows));
+        let parsed = cx.background_spawn(async move { document(&rows, cols, capped) });
         cx.spawn(async move |model, cx| {
             let parsed = parsed.await;
             let _ = model.update(cx, |model, cx| model.show_reader(tab, pane, parsed, cx));
@@ -544,6 +657,14 @@ impl AppModel {
         .detach();
     }
 
+    pub(crate) fn terminal_fonts(&self) -> Vec<SharedString> {
+        self.terminal
+            .font_families
+            .iter()
+            .map(|family| muxy_ui::font::family(family))
+            .collect()
+    }
+
     pub(crate) fn open_reader_link(&mut self, pane: PaneId, url: &str, cx: &mut Context<Self>) {
         self.open_terminal_link(pane, Target::Url(url.to_owned()), cx);
     }
@@ -569,8 +690,12 @@ mod tests {
     fn a_history_page_renders_as_markdown_blocks() {
         let lines = [
             "## Result",
-            "This paragraph was wrapped",
-            "by the program at the terminal width.",
+            "This paragraph was w",
+            "rapped by the termin",
+            "al, then a new line.",
+            "",
+            "Wrapped near a spot",
+            "here.",
             "",
             "- first",
             "  - nested",
@@ -580,6 +705,7 @@ mod tests {
             "fn main() {}",
             "```",
             "╭────╮",
+            "Rule \"Glob(*)\" adds nothing; \"Glob\" alone allows every path, *.rs too.",
         ];
         let mut rows: Vec<Row> = lines
             .iter()
@@ -587,7 +713,7 @@ mod tests {
             .map(|(line, index)| row(index, line))
             .collect();
         rows.push(Row {
-            index: 12,
+            index: 17,
             runs: vec![
                 Run {
                     text: "error".into(),
@@ -599,24 +725,25 @@ mod tests {
                     },
                 },
                 Run {
-                    text: ": **failed**".into(),
-                    width: 12,
+                    text: ": **failed** and *again*".into(),
+                    width: 24,
                     style: Style::default(),
                 },
             ],
         });
         let page = HistoryPage {
-            continued: None,
+            continued: Some(vec![2, 3, 6]),
             prompts: Vec::new(),
             rows,
             next: None,
-            total_rows: 13,
+            total_rows: 18,
             screen: None,
             links: None,
             graphics: None,
         };
 
-        let parsed = document(&page.rows, &[], false);
+        let rows = lines_of(page);
+        let parsed = document(&rows, 20, false);
 
         let shown: Vec<(Kind, usize, &str)> = parsed
             .blocks
@@ -630,26 +757,42 @@ mod tests {
                 (
                     Kind::Text,
                     0,
-                    "This paragraph was wrapped by the program at the terminal width."
+                    "This paragraph was wrapped by the terminal, then a new line."
                 ),
+                (Kind::Text, 0, "Wrapped near a spot here."),
                 (Kind::Item("•".into()), 1, "first"),
                 (Kind::Item("•".into()), 2, "nested"),
                 (Kind::Item("•".into()), 1, "second"),
                 (Kind::Code, 0, "fn main() {}"),
                 (Kind::Plain, 0, "╭────╮"),
-                (Kind::Text, 0, "error: failed"),
+                (
+                    Kind::Text,
+                    0,
+                    "Rule \"Glob(*)\" adds nothing; \"Glob\" alone allows every path, *.rs too. error: failed and again"
+                ),
             ]
         );
-        let bold = &parsed.blocks[7].marks;
+        let marked: Vec<_> = parsed.blocks[8]
+            .marks
+            .iter()
+            .map(|(_, mark)| *mark)
+            .collect();
         assert_eq!(
-            bold,
-            &[(
-                7..13,
+            marked,
+            [
                 Mark {
                     bold: true,
                     ..Mark::default()
-                }
-            )]
+                },
+                Mark {
+                    italic: true,
+                    ..Mark::default()
+                },
+            ]
         );
+    }
+
+    fn lines_of(page: HistoryPage) -> Vec<Line> {
+        lines(page.rows, page.continued.as_deref(), 0)
     }
 }
