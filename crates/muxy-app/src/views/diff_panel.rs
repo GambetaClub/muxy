@@ -111,7 +111,11 @@ fn ready(
                     .flex()
                     .gap(m.spacing3())
                     .text_color(theme.fg_muted)
-                    .child(tr!("%lld files", view.files.len()))
+                    .child(if view.files.len() == 1 {
+                        tr!("1 file")
+                    } else {
+                        tr!("%lld files", view.files.len())
+                    })
                     .child(
                         div()
                             .text_color(theme.diff_add)
