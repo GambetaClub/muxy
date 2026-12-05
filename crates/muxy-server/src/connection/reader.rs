@@ -41,6 +41,7 @@ pub(super) fn run(
         git_workers: WorkerPool::new("connection-git", 1, 16)?,
         git_readers: WorkerPool::new("connection-git-read", 4, 32)?,
         git_watch: Arc::new(Mutex::new(None)),
+        worktree_watches: Arc::default(),
         files_workers: WorkerPool::new("connection-files", 1, 16)?,
         files_readers: WorkerPool::new("connection-files-read", 4, 32)?,
         push_workers: WorkerPool::new("connection-push", 1, 4)?,
@@ -155,9 +156,15 @@ struct Requests {
     push_workers: WorkerPool,
     files_watch: Arc<Mutex<crate::files::watch::Subscriptions>>,
     git_watch: Arc<Mutex<Option<crate::watch::Subscription>>>,
+    worktree_watches: Arc<Mutex<WorktreeWatches>>,
     search_cache: Arc<Mutex<SearchCache>>,
     last_channel: Arc<AtomicU32>,
 }
+
+type WorktreeWatches = std::collections::HashMap<
+    muxy_protocol::ProjectId,
+    Vec<crate::watch::Subscription<(muxy_protocol::ProjectId, std::path::PathBuf)>>,
+>;
 
 impl Requests {
     #[allow(
@@ -234,6 +241,7 @@ impl Requests {
             }
             RequestBody::Git(request) => {
                 let watch = Arc::clone(&self.git_watch);
+                let worktree_watches = Arc::clone(&self.worktree_watches);
                 let registry = Arc::clone(&self.registry);
                 let output = Arc::clone(connection);
                 let workers = if crate::git::is_read(&request.action) {
@@ -246,7 +254,23 @@ impl Requests {
                         if output.is_closed() {
                             return;
                         }
-                        let result = if request.action == muxy_protocol::GitAction::Watch {
+                        let result = if let muxy_protocol::GitAction::WatchWorktrees(directories) =
+                            &request.action
+                        {
+                            registry
+                                .watch_worktrees(request.project, directories, &output)
+                                .map(|subscriptions| {
+                                    let mut watches = worktree_watches
+                                        .lock()
+                                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                                    if subscriptions.is_empty() {
+                                        watches.remove(&request.project);
+                                    } else {
+                                        watches.insert(request.project, subscriptions);
+                                    }
+                                    muxy_protocol::GitReply::Done
+                                })
+                        } else if request.action == muxy_protocol::GitAction::Watch {
                             let mut watch = watch
                                 .lock()
                                 .unwrap_or_else(std::sync::PoisonError::into_inner);

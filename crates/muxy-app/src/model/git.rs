@@ -329,9 +329,10 @@ impl AppModel {
         result: Result<GitReply, muxy_client::ClientError>,
         cx: &mut Context<Self>,
     ) {
-        if matches!(request.action, GitAction::TargetDiff { .. }) {
-            self.receive_diff(request, result, cx);
-            return;
+        match request.action {
+            GitAction::TargetDiff { .. } => return self.receive_diff(request, result, cx),
+            GitAction::WatchWorktrees(_) => return,
+            _ => {}
         }
         let creation = self.take_creation(request);
         let repository = self.git.projects.entry(request.project).or_default();

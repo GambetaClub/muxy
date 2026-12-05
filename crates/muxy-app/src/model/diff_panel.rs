@@ -5,6 +5,7 @@ use muxy_protocol::{
     GitAction, GitPreviewFile, GitReply, GitRequest, GitTargetDiff, GitWorktree, ProjectId,
     ServerPath,
 };
+use std::collections::HashMap;
 use std::rc::Rc;
 
 pub(crate) const LINE_LIMIT: u32 = 20_000;
@@ -224,6 +225,73 @@ impl AppModel {
                 panel.source = Some(source.clone());
                 panel.content = DiffContent::Loading;
                 self.request_diff(&source, cx);
+            }
+        }
+        self.sync_diff_watches(cx);
+    }
+
+    fn sync_diff_watches(&mut self, cx: &mut Context<Self>) {
+        let mut wanted: HashMap<ProjectId, Vec<ServerPath>> = HashMap::new();
+        for panel in self.diff_panels.values() {
+            if let (Some((project, _)), DiffContent::Ready(view)) = (&panel.source, &panel.content)
+            {
+                let directories = wanted.entry(*project).or_default();
+                if !directories.contains(&view.worktree) {
+                    directories.push(view.worktree.clone());
+                }
+            }
+        }
+        let mut projects: Vec<ProjectId> = wanted
+            .keys()
+            .chain(self.diff_watches.keys())
+            .copied()
+            .collect();
+        projects.sort_unstable();
+        projects.dedup();
+        for project in projects {
+            let mut directories = wanted.remove(&project).unwrap_or_default();
+            directories.sort_by(|left, right| left.0.cmp(&right.0));
+            if self
+                .diff_watches
+                .get(&project)
+                .map_or(directories.is_empty(), |watched| *watched == directories)
+            {
+                continue;
+            }
+            let server = self.project_server_or_local(project);
+            if !self.ready(server)
+                || !self.send(
+                    server,
+                    Work::Git(GitRequest {
+                        project,
+                        action: GitAction::WatchWorktrees(directories.clone()),
+                    }),
+                    cx,
+                )
+            {
+                continue;
+            }
+            if directories.is_empty() {
+                self.diff_watches.remove(&project);
+            } else {
+                self.diff_watches.insert(project, directories);
+            }
+        }
+    }
+
+    pub(super) fn forget_diff_panels(&mut self, server: muxy_app_core::ServerId) {
+        let state = &self.state;
+        self.diff_watches
+            .retain(|project, _| state.project_server(*project) != Some(server));
+        for panel in self.diff_panels.values_mut() {
+            if panel
+                .source
+                .as_ref()
+                .is_some_and(|(project, _)| state.project_server(*project) == Some(server))
+            {
+                panel.source = None;
+                panel.pending = false;
+                panel.stale = false;
             }
         }
     }

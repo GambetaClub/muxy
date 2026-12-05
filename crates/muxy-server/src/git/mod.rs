@@ -58,6 +58,7 @@ pub(crate) struct Git {
     hook_config: Option<PathBuf>,
     pub(crate) operations: operations::Operations,
     pub(crate) watches: crate::watch::Shared,
+    pub(crate) worktree_watches: crate::watch::Shared<(ProjectId, PathBuf)>,
 }
 impl Git {
     fn lock_for(&self, path: &Path) -> Result<Arc<RwLock<()>>> {
@@ -325,7 +326,9 @@ impl Registry {
             | GitAction::Status { .. }
             | GitAction::TargetDiff { .. }
             | GitAction::RemoteBranches => unreachable!(),
-            GitAction::Watch => Err(error("Git watches require a client connection")),
+            GitAction::Watch | GitAction::WatchWorktrees(_) => {
+                Err(error("Git watches require a client connection"))
+            }
         }
     }
 }

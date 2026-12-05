@@ -163,6 +163,8 @@ pub enum GitAction {
         #[n(1)]
         line_limit: Option<u32>,
     },
+    #[n(38)]
+    WatchWorktrees(#[n(0)] Vec<ServerPath>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -521,6 +523,12 @@ impl GitRequest {
             } => {
                 validate_line_limit(*line_limit)?;
                 directory.as_ref().map_or(Ok(()), validate_absolute_path)
+            }
+            GitAction::WatchWorktrees(directories) => {
+                if directories.len() > 64 {
+                    return Err(ErrorCode::BadRequest);
+                }
+                directories.iter().try_for_each(validate_absolute_path)
             }
             GitAction::CommitAll {
                 message,

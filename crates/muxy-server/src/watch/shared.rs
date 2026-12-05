@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use muxy_protocol::{Message, ProjectId};
@@ -7,8 +8,14 @@ use super::DebouncedWatch;
 use crate::ServerError;
 use crate::connection::Connection;
 
-#[derive(Clone, Default)]
-pub(crate) struct Shared(Arc<Mutex<HashMap<ProjectId, Arc<Slot>>>>);
+#[derive(Clone)]
+pub(crate) struct Shared<K: Clone + Eq + Hash = ProjectId>(Arc<Mutex<HashMap<K, Arc<Slot>>>>);
+
+impl<K: Clone + Eq + Hash> Default for Shared<K> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
 
 #[derive(Default)]
 struct Slot {
@@ -51,41 +58,41 @@ impl Subscribers {
     }
 }
 
-pub(crate) struct Subscription {
-    shared: Shared,
-    project: ProjectId,
+pub(crate) struct Subscription<K: Clone + Eq + Hash = ProjectId> {
+    shared: Shared<K>,
+    key: K,
     slot: Arc<Slot>,
     connection: Weak<Connection>,
 }
 
 impl Subscription {
     pub(crate) fn project(&self) -> ProjectId {
-        self.project
+        self.key
     }
 }
 
-impl Shared {
+impl<K: Clone + Eq + Hash> Shared<K> {
     pub(crate) fn subscribe(
         &self,
-        project: ProjectId,
+        key: K,
         connection: &Arc<Connection>,
         start: impl FnOnce(Subscribers) -> Result<Option<DebouncedWatch>, ServerError>,
-    ) -> Result<Option<Subscription>, ServerError> {
+    ) -> Result<Option<Subscription<K>>, ServerError> {
         loop {
-            let slot = Arc::clone(self.slots().entry(project).or_default());
+            let slot = Arc::clone(self.slots().entry(key.clone()).or_default());
             let mut watch = slot.watch.lock().unwrap_or_else(PoisonError::into_inner);
-            if !self.holds(project, &slot) {
+            if !self.holds(&key, &slot) {
                 continue;
             }
             if watch.is_none() {
                 match start(slot.subscribers.clone()) {
                     Ok(Some(started)) => *watch = Some(started),
                     Ok(None) => {
-                        self.forget(project, &slot);
+                        self.forget(&key, &slot);
                         return Ok(None);
                     }
                     Err(error) => {
-                        self.forget(project, &slot);
+                        self.forget(&key, &slot);
                         return Err(error);
                     }
                 }
@@ -95,30 +102,27 @@ impl Shared {
             drop(watch);
             return Ok(Some(Subscription {
                 shared: self.clone(),
-                project,
+                key,
                 slot,
                 connection,
             }));
         }
     }
 
-    fn slots(&self) -> std::sync::MutexGuard<'_, HashMap<ProjectId, Arc<Slot>>> {
+    fn slots(&self) -> std::sync::MutexGuard<'_, HashMap<K, Arc<Slot>>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn holds(&self, project: ProjectId, slot: &Arc<Slot>) -> bool {
+    fn holds(&self, key: &K, slot: &Arc<Slot>) -> bool {
         self.slots()
-            .get(&project)
+            .get(key)
             .is_some_and(|held| Arc::ptr_eq(held, slot))
     }
 
-    fn forget(&self, project: ProjectId, slot: &Arc<Slot>) {
+    fn forget(&self, key: &K, slot: &Arc<Slot>) {
         let mut slots = self.slots();
-        if slots
-            .get(&project)
-            .is_some_and(|held| Arc::ptr_eq(held, slot))
-        {
-            slots.remove(&project);
+        if slots.get(key).is_some_and(|held| Arc::ptr_eq(held, slot)) {
+            slots.remove(key);
         }
     }
 
@@ -128,7 +132,7 @@ impl Shared {
     }
 }
 
-impl Drop for Subscription {
+impl<K: Clone + Eq + Hash> Drop for Subscription<K> {
     fn drop(&mut self) {
         let stopped_watch = {
             let mut watch = self
@@ -139,7 +143,7 @@ impl Drop for Subscription {
             if self.slot.subscribers.remove(&self.connection) {
                 None
             } else {
-                self.shared.forget(self.project, &self.slot);
+                self.shared.forget(&self.key, &self.slot);
                 watch.take()
             }
         };
@@ -147,7 +151,7 @@ impl Drop for Subscription {
     }
 }
 
-impl std::fmt::Debug for Shared {
+impl<K: Clone + Eq + Hash> std::fmt::Debug for Shared<K> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Shared")
