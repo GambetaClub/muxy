@@ -280,6 +280,8 @@ pub enum ShortcutId {
     ResetFontSize,
     BrowserOpenExternally,
     InsertPath,
+    NewWindow,
+    CloseWindow,
 }
 
 impl ShortcutId {
@@ -618,7 +620,7 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "new_tab_in_project",
-        keys: platform_keys!(&["cmd-shift-n"], &["ctrl-alt-n"]),
+        keys: platform_keys!(&["cmd-ctrl-alt-n"], &["ctrl-alt-n"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
@@ -1793,6 +1795,18 @@ pub const ALL: &[Shortcut] = &[
         keys: platform_keys!(&["cmd-ctrl-i"], &["ctrl-alt-i"]),
         contexts: &[Some("WorkspaceTabs"), Some("QuickTerminal")],
         key_contexts: &[&[Some("WorkspaceTabs"), Some("QuickTerminal")]],
+    },
+    Shortcut {
+        id: "new_window",
+        keys: platform_keys!(&["cmd-shift-n"], &[]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "close_window",
+        keys: platform_keys!(&["cmd-ctrl-w"], &[]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
     },
 ];
 

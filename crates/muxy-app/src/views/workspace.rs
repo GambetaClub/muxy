@@ -132,7 +132,9 @@ actions!(
         ClearScreen,
         SelectAllInTerminal,
         ScrollToTop,
-        ResetFontSize
+        ResetFontSize,
+        NewWindow,
+        CloseWindow
     ]
 );
 

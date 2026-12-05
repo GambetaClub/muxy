@@ -439,6 +439,7 @@ fn menus() -> Vec<Menu> {
         Menu {
             name: tr!("File"),
             items: vec![
+                menu_item(views::workspace::NewWindow),
                 menu_item(NewTab),
                 menu_item(NewBrowserTab),
                 menu_item(NewHomeTab),
@@ -448,6 +449,7 @@ fn menus() -> Vec<Menu> {
                 menu_item(AddProject),
                 MenuItem::separator(),
                 menu_item(CloseTab),
+                menu_item(views::workspace::CloseWindow),
             ],
         },
         Menu {

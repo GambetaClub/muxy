@@ -14,6 +14,8 @@ you can give any of them one.
 | --- | --- |
 | New tab | `Cmd+T` |
 | New tab in Home | `Cmd+N` |
+| New window | `Cmd+Shift+N` |
+| Close window | `Cmd+Ctrl+W` |
 | Close pane | `Cmd+W` |
 | Close tab | `Cmd+Shift+W` |
 | Split right | `Cmd+D` |
@@ -44,6 +46,7 @@ you can give any of them one.
 | New worktree | `Cmd+Opt+N` |
 | Switch worktree | `Cmd+Opt+W` |
 | Next / previous project | `Ctrl+]` / `Ctrl+[` |
+| New tab in a chosen project | `Cmd+Ctrl+Opt+N` |
 | Go to project 1–9 | `Ctrl+1`–`Ctrl+9` |
 | Back / forward | `Cmd+Ctrl+Left` / `Cmd+Ctrl+Right` |
 | Toggle sidebar | `Cmd+B` |
