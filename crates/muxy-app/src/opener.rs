@@ -352,29 +352,25 @@ pub(crate) fn default_project_app<'a, T: AsRef<ProjectApp>>(
         .or_else(|| apps.first())
 }
 
-pub(crate) fn open_project(directory: &Path, app: &str) -> io::Result<()> {
-    open_project_with(directory, app, editors(), launch)
+pub(crate) fn open_project(directory: &Path, target: &FileLocation, app: &str) -> io::Result<()> {
+    open_project_with(directory, target, app, editors(), launch)
 }
 
 fn open_project_with(
     directory: &Path,
+    target: &FileLocation,
     app: &str,
     editors: &[Editor],
     launch: impl FnOnce(&Launch) -> io::Result<()>,
 ) -> io::Result<()> {
     if app == FINDER {
-        return launch(&finder(directory));
+        return launch(&finder(&target.path));
     }
     let editor = editors
         .iter()
         .find(|editor| editor.bundle == app)
         .ok_or_else(|| io::Error::other(tr!("This app is no longer installed").to_string()))?;
-    let folder = FileLocation {
-        path: directory.to_owned(),
-        line: None,
-        column: None,
-    };
-    launch(&editor.command(&folder, directory))
+    launch(&editor.command(target, directory))
 }
 
 impl Editor {

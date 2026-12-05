@@ -1323,6 +1323,10 @@
 "Only hidden files. Type . to list them." = "Only hidden files. Type . to list them.";
 "Open" = "Open";
 "Open %@ with…" = "Open %@ with…";
+"Open File" = "Open File";
+"Open File: no editor found" = "Open File: no editor found";
+"Open File: the file is on another computer" = "Open File: the file is on another computer";
+"Open File: the file was deleted on this branch" = "Open File: the file was deleted on this branch";
 "Open Login Items" = "Open Login Items";
 "Open Project" = "Open Project";
 "Open Project in %@" = "Open Project in %@";

@@ -609,6 +609,47 @@ impl AppModel {
         cx.notify();
     }
 
+    pub(crate) fn diff_file_location(&self, tab: TabId) -> Option<std::path::PathBuf> {
+        let panel = self.diff_panels.get(&tab)?;
+        let (project, _) = panel.source.as_ref()?;
+        if !self.project_server_or_local(*project).is_local() {
+            return None;
+        }
+        let DiffContent::Ready(changes) = &panel.content else {
+            return None;
+        };
+        let settings = &self.tab(tab)?.diff;
+        let path = selected(changes, settings)?.new_path.as_ref()?;
+        let directory = changes.worktree.to_path_buf().ok()?;
+        Some(directory.join(path.to_path_buf().ok()?))
+    }
+
+    pub(crate) fn open_diff_file(&mut self, tab: TabId, line: Option<u32>, cx: &mut Context<Self>) {
+        let Some(path) = self.diff_file_location(tab) else {
+            return;
+        };
+        let Some(app) = self
+            .default_project_app()
+            .map(|listed| listed.app.id.clone())
+        else {
+            return;
+        };
+        let Some(DiffContent::Ready(changes)) =
+            self.diff_panels.get(&tab).map(|panel| &panel.content)
+        else {
+            return;
+        };
+        let Ok(directory) = changes.worktree.to_path_buf() else {
+            return;
+        };
+        let target = muxy_app_core::opener::FileLocation {
+            path,
+            line: line.map(|line| line + 1),
+            column: None,
+        };
+        self.open_location_with(directory, target, app, cx);
+    }
+
     pub(crate) fn step_diff_file(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
         let Some(settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
             return;

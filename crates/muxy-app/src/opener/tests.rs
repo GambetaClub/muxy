@@ -193,14 +193,19 @@ fn projects_open_as_folders_in_the_chosen_app() {
         path: "/Applications/Editor.app".into(),
         rank: 0,
     }];
+    let folder = FileLocation {
+        path: directory.clone(),
+        line: None,
+        column: None,
+    };
     let mut launches = 0;
-    open_project_with(&directory, FINDER, &editors, |command| {
+    open_project_with(&directory, &folder, FINDER, &editors, |command| {
         launches += 1;
         assert_eq!(command, &finder(&directory));
         Ok(())
     })
     .expect("file manager");
-    open_project_with(&directory, "editor", &editors, |command| {
+    open_project_with(&directory, &folder, "editor", &editors, |command| {
         launches += 1;
         #[cfg(target_os = "macos")]
         let expected = Launch::system([
@@ -216,7 +221,7 @@ fn projects_open_as_folders_in_the_chosen_app() {
     .expect("editor");
     assert_eq!(launches, 2);
     assert!(
-        open_project_with(&directory, "uninstalled", &editors, |_| {
+        open_project_with(&directory, &folder, "uninstalled", &editors, |_| {
             panic!("an uninstalled app must not launch")
         })
         .is_err()

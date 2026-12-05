@@ -403,3 +403,62 @@ fn find_in_the_diff_counts_matches_and_reveals_one_in_a_folded_region(cx: &mut T
         assert_eq!(model.focused_diff(window, cx), Some(tab));
     });
 }
+
+#[gpui::test]
+fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
+    cx: &mut TestAppContext,
+) {
+    let old = "one\ntwo\nthree\nfour\n";
+    let new = "one\ntwo\nTHREE\nfour\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, old, new, settings);
+    let (sender, launches) = std::sync::mpsc::channel();
+    let directory = view.update(cx, |model, cx| {
+        model.project_apps.listed = Some(vec![crate::model::project_apps::Listed {
+            app: crate::opener::ProjectApp {
+                id: "dev.zed.Zed".into(),
+                name: "Zed".into(),
+                path: "/Applications/Zed.app".into(),
+            },
+            icon: None,
+        }]);
+        model.project_apps.open = std::sync::Arc::new(move |directory, target, app| {
+            let _ = sender.send((directory.to_owned(), target.clone(), app.to_owned()));
+            Ok(())
+        });
+        cx.notify();
+        let DiffContent::Ready(changes) = &model.diff_panels[&tab].content else {
+            panic!("changes");
+        };
+        changes.worktree.to_path_buf().expect("directory")
+    });
+    settle(cx);
+    let next_launch = || {
+        launches
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("opened")
+    };
+
+    let button = shown(cx, "diff-panel-open-file").expect("open file");
+    cx.simulate_click(button.center(), Modifiers::none());
+    let first = next_launch();
+    settle(cx);
+    let number = shown(cx, "diff-side-row-3-new").expect("line number");
+    cx.simulate_click(number.center(), Modifiers::command());
+    let second = next_launch();
+
+    let file = directory.join("notes.txt");
+    assert_eq!(
+        (
+            first.0.clone(),
+            first.1.path.clone(),
+            first.1.line,
+            first.2.as_str()
+        ),
+        (directory.clone(), file.clone(), None, "dev.zed.Zed")
+    );
+    assert_eq!((second.1.path, second.1.line), (file, Some(3)));
+}

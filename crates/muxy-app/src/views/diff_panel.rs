@@ -950,7 +950,8 @@ fn file_body(
                     },
                     cx,
                 ))
-        });
+        })
+        .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
         binary_body(panel, file, model)
     } else if measured == 0.0 {
@@ -1156,6 +1157,56 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
                 .child(summary)
         }))
         .into_any_element()
+}
+
+fn open_file_button(
+    id: TabId,
+    file: &GitChangedFile,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let reason = if file.new_path.is_none() {
+        Some(tr!("Open File: the file was deleted on this branch"))
+    } else if model.diff_file_location(id).is_none() {
+        Some(tr!("Open File: the file is on another computer"))
+    } else if model.default_project_app().is_none() {
+        Some(tr!("Open File: no editor found"))
+    } else {
+        None
+    };
+    let Some(reason) = reason else {
+        return tool_button(
+            "diff-panel-open-file",
+            Icon::File,
+            tr!("Open File"),
+            false,
+            model,
+            move |model, _, cx| model.open_diff_file(id, None, cx),
+            cx,
+        );
+    };
+    let m = model.metrics;
+    super::titlebar::with_tooltip(
+        div()
+            .id("diff-panel-open-file")
+            .debug_selector(|| "diff-panel-open-file".into())
+            .role(AriaRole::Button)
+            .aria_label(reason.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(m.control_small())
+            .child(
+                svg()
+                    .path(Icon::File.path())
+                    .size(m.icon_md())
+                    .text_color(model.theme.fg_dim.opacity(0.5)),
+            ),
+        reason,
+        model,
+    )
+    .into_any_element()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1492,6 +1543,12 @@ fn compared(
                 if let Some(focus) = &focus {
                     window.focus(focus);
                 }
+                if (event.modifiers.platform || event.click_count == 2)
+                    && let Some(line) = down_hit.line_number_at(event.position, window)
+                {
+                    model.open_diff_file(id, Some(line), cx);
+                    return;
+                }
                 if let Some(at) = down_hit.at(event.position, None, window) {
                     if let Some(panel) = model.diff_panels.get(&id) {
                         panel.dragging.set(true);
@@ -1619,6 +1676,36 @@ struct Hit {
 }
 
 impl Hit {
+    fn item(&self, y: Pixels) -> Option<(usize, gpui::Bounds<Pixels>)> {
+        let top = self.list.logical_scroll_top().item_ix;
+        let mut found = None;
+        for index in top..self.lines.len() {
+            let Some(item) = self.list.bounds_for_item(index) else {
+                break;
+            };
+            found = Some((index, item));
+            if y < item.bottom() {
+                break;
+            }
+        }
+        found
+    }
+
+    fn line_number_at(&self, position: gpui::Point<Pixels>, window: &Window) -> Option<u32> {
+        let (index, _) = self.item(position.y)?;
+        let bounds = self.bounds.get();
+        let char_width = self.style.char_width(window);
+        let numbers = self.style.number_width(char_width);
+        let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
+        let x = position.x - bounds.left();
+        let in_numbers = if self.inline {
+            x < numbers * 2.0
+        } else {
+            x < numbers || (x > left && x < left + px(1.0) + numbers)
+        };
+        in_numbers.then(|| compare::file_line(&self.lines, index))
+    }
+
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -1631,18 +1718,7 @@ impl Hit {
         window: &Window,
     ) -> Option<(bool, u32, u32)> {
         let bounds = self.bounds.get();
-        let top = self.list.logical_scroll_top().item_ix;
-        let mut found = None;
-        for index in top..self.lines.len() {
-            let Some(item) = self.list.bounds_for_item(index) else {
-                break;
-            };
-            found = Some((index, item));
-            if position.y < item.bottom() {
-                break;
-            }
-        }
-        let (index, item) = found?;
+        let (index, item) = self.item(position.y)?;
         let Line::Row(row_index, row) = self.lines[index] else {
             return None;
         };
