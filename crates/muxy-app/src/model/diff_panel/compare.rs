@@ -644,6 +644,13 @@ fn changed_ranges(
             let suffix = common_prefix_rev(&old_part[prefix..], &new_part[prefix..]);
             left = left.start + prefix..left.end - suffix;
             right = right.start + prefix..right.end - suffix;
+            if let (Some(old_word), Some(new_word)) =
+                (word_around(old, &left), word_around(new, &right))
+                && (old_word.len() - left.len() + new_word.len() - right.len()) * 3
+                    < (old_word.len() + new_word.len()) * 2
+            {
+                (left, right) = (old_word, new_word);
+            }
         }
         if !left.is_empty() {
             old_ranges.push(left);
@@ -658,6 +665,26 @@ fn changed_ranges(
         new_ranges.retain(|range| visible(new, range));
     }
     (old_ranges, new_ranges)
+}
+
+fn word_around(line: &str, range: &Range<usize>) -> Option<Range<usize>> {
+    let inside = |character: char| character.is_alphanumeric();
+    if range.is_empty() || !line[range.clone()].chars().all(inside) {
+        return None;
+    }
+    let start = line[..range.start]
+        .char_indices()
+        .rev()
+        .take_while(|(_, character)| inside(*character))
+        .last()
+        .map_or(range.start, |(index, _)| index);
+    let end = range.end
+        + line[range.end..]
+            .chars()
+            .take_while(|character| inside(*character))
+            .map(char::len_utf8)
+            .sum::<usize>();
+    Some(start..end)
 }
 
 fn common_prefix(left: &str, right: &str) -> usize {

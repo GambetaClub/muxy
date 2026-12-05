@@ -52,8 +52,8 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
         (
             "let retries = 3;",
             "let attempts = 5;",
-            vec![4..10, 14..15],
-            vec![4..11, 15..16],
+            vec![4..11, 14..15],
+            vec![4..12, 15..16],
         ),
         ("x = OLD_0;", "x = NEW_0;", vec![4..7], vec![4..7]),
         (
@@ -63,6 +63,18 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
             vec![14..15],
         ),
         ("same(a);", "same(a, b);", vec![], vec![6..9]),
+        (
+            "fn with_retries(retries: u32)",
+            "fn with_attempts(attempts: u32)",
+            vec![8..15, 16..23],
+            vec![8..16, 17..25],
+        ),
+        (
+            "let value = wrapping_mul(x);",
+            "let value = wrapping_mux(x);",
+            vec![23..24],
+            vec![23..24],
+        ),
     ] {
         let comparison = Comparison::new(&format!("{old}\n"), &format!("{new}\n"), true);
         assert_eq!(comparison.old_marks[0], old_marks, "{old} -> {new}");
@@ -172,7 +184,12 @@ fn a_changed_block_pairs_lines_by_position_when_counts_match_and_by_similarity_o
         (
             "{\n    total += 1;\n    count -= 2;\n}\n",
             "{\n    render_everything(&window);\n    count -= 3;\n    done();\n}\n",
-            vec![(Some(1), None), (None, Some(1)), (Some(2), Some(2)), (None, Some(3))],
+            vec![
+                (Some(1), None),
+                (None, Some(1)),
+                (Some(2), Some(2)),
+                (None, Some(3)),
+            ],
         ),
     ] {
         let comparison = Comparison::new(old, new, true);
