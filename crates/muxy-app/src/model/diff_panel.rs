@@ -1,5 +1,5 @@
 use super::{AppModel, Work};
-use gpui::{AppContext as _, Context, UniformListScrollHandle};
+use gpui::{AppContext as _, Context, ListAlignment, ListState, Pixels, px};
 use muxy_app_core::{DiffSettings, Tab, TabId};
 use muxy_protocol::{
     ErrorCode, GitAction, GitBranchChanges, GitChangedFile, GitFileVersionsRequest, GitReply,
@@ -13,8 +13,9 @@ pub(crate) use highlight::{Role, Spans};
 
 mod compare;
 mod highlight;
+#[cfg(test)]
+mod tests;
 
-#[derive(Default)]
 pub(crate) struct DiffPanel {
     pub(crate) pinned: Option<ServerPath>,
     source: Option<(ProjectId, ServerPath)>,
@@ -23,8 +24,33 @@ pub(crate) struct DiffPanel {
     pub(crate) content: DiffContent,
     pub(crate) file: FileContent,
     requested: Option<GitFileVersionsRequest>,
-    pub(crate) scroll: UniformListScrollHandle,
+    pub(crate) list: ListState,
+    pub(crate) shown: std::cell::RefCell<Option<Shown>>,
+    pub(crate) scroll_x: Rc<std::cell::Cell<Pixels>>,
     pub(crate) width: Rc<std::cell::Cell<f32>>,
+}
+
+pub(crate) struct Shown {
+    pub(crate) inline: bool,
+    pub(crate) comparison: std::rc::Weak<Comparison>,
+}
+
+impl Default for DiffPanel {
+    fn default() -> Self {
+        Self {
+            pinned: None,
+            source: None,
+            pending: false,
+            stale: false,
+            content: DiffContent::default(),
+            file: FileContent::default(),
+            requested: None,
+            list: ListState::new(0, ListAlignment::Top, px(200.0)),
+            shown: std::cell::RefCell::default(),
+            scroll_x: Rc::default(),
+            width: Rc::default(),
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -125,9 +151,6 @@ impl AppModel {
         let Some(path) = changes.files.get(index).map(display_path) else {
             return;
         };
-        if let Some(panel) = self.diff_panels.get(&tab) {
-            panel.scroll.scroll_to_item(0, gpui::ScrollStrategy::Top);
-        }
         self.edit_diff_settings(tab, |settings| settings.file = Some(path), cx);
     }
 

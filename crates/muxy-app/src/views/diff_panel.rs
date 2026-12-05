@@ -4,9 +4,9 @@ use std::rc::Rc;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
-    ListHorizontalSizingBehavior, MouseButton, ParentElement, Pixels, Role as AriaRole,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, UniformListScrollHandle, Window,
-    canvas, div, font, pattern_slash, px, svg, uniform_list,
+    ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
+    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, font, list,
+    pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
 use muxy_protocol::{GitBranchChanges, GitChangeStatus, GitChangedFile};
@@ -18,7 +18,7 @@ use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
 use crate::model::diff_panel::{
-    DiffContent, DiffPanel, FileContent, FileView, Role, Row, Spans, display_path, selected,
+    DiffContent, DiffPanel, FileContent, FileView, Role, Row, Shown, Spans, display_path, selected,
 };
 
 const INLINE_BELOW: f32 = 640.0;
@@ -501,7 +501,7 @@ fn file_body(
         div().flex_1().into_any_element()
     } else {
         match (&panel.file, shown) {
-            (_, Some(view)) => compared(tab, view, &panel.scroll, inline, model),
+            (_, Some(view)) => compared(tab, panel, view, inline, model, cx),
             (FileContent::Failed(error), None) => failure(error.clone().into(), model),
             _ => div().flex_1().into_any_element(),
         }
@@ -516,7 +516,7 @@ fn file_body(
         .into_any_element()
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Side {
     Old,
     New,
@@ -529,6 +529,8 @@ struct Style {
     family: SharedString,
     size: Pixels,
     height: Pixels,
+    digits: usize,
+    widest: usize,
 }
 
 impl Style {
@@ -537,16 +539,87 @@ impl Style {
         text.ch_width(text.resolve_font(&font(self.family.clone())), self.size)
             .unwrap_or(self.size * 0.6)
     }
+
+    fn number_width(&self, char_width: Pixels) -> Pixels {
+        columns(char_width, self.digits) + self.metrics.spacing5() * 2.0
+    }
+
+    fn gutter(&self, char_width: Pixels) -> Pixels {
+        char_width * 2.0 + self.metrics.spacing2()
+    }
+
+    fn scroll_limit(&self, width: f32, ratio: f32, inline: bool, window: &Window) -> Pixels {
+        let char_width = self.char_width(window);
+        let shown = if inline {
+            px(width)
+        } else {
+            let left = left_width(width, ratio, window.scale_factor());
+            left.min(px(width - 1.0) - left)
+        };
+        let numbers = self.number_width(char_width) * if inline { 2.0 } else { 1.0 };
+        let visible = shown - numbers - self.gutter(char_width);
+        (columns(char_width, self.widest) + self.metrics.spacing7() - visible).max(px(0.0))
+    }
+}
+
+fn columns(char_width: Pixels, count: usize) -> Pixels {
+    char_width * f32::from(u16::try_from(count).unwrap_or(u16::MAX))
+}
+
+fn rows(view: &FileView, inline: bool) -> &[Row] {
+    if inline {
+        &view.comparison.inline
+    } else {
+        &view.comparison.side_by_side
+    }
+}
+
+fn left_width(width: f32, ratio: f32, scale: f32) -> Pixels {
+    px(((width - 1.0).max(0.0) * ratio * scale).round() / scale)
+}
+
+fn sync_list(panel: &DiffPanel, view: &FileView, inline: bool) {
+    let mut shown = panel.shown.borrow_mut();
+    let count = rows(view, inline).len();
+    let same = shown
+        .as_ref()
+        .filter(|shown| std::ptr::eq(shown.comparison.as_ptr(), Rc::as_ptr(&view.comparison)));
+    if same.is_some_and(|shown| shown.inline == inline) && panel.list.item_count() == count {
+        return;
+    }
+    let top = same
+        .and_then(|shown| rows(view, shown.inline).get(panel.list.logical_scroll_top().item_ix))
+        .and_then(|row| {
+            rows(view, inline).iter().position(|candidate| {
+                (row.old.is_some() && candidate.old == row.old)
+                    || (row.old.is_none() && candidate.new == row.new)
+            })
+        })
+        .unwrap_or(0);
+    if same.is_none() {
+        panel.scroll_x.set(px(0.0));
+    }
+    panel.list.reset(count);
+    panel.list.scroll_to(ListOffset {
+        item_ix: top,
+        offset_in_item: px(0.0),
+    });
+    *shown = Some(Shown {
+        inline,
+        comparison: Rc::downgrade(&view.comparison),
+    });
 }
 
 fn compared(
     tab: &Tab,
+    panel: &DiffPanel,
     view: &FileView,
-    scroll: &UniformListScrollHandle,
     inline: bool,
     model: &AppModel,
+    cx: &mut Context<AppModel>,
 ) -> AnyElement {
     let m = model.metrics;
+    let comparison = &view.comparison;
     let style = Style {
         theme: model.theme.clone(),
         metrics: m,
@@ -557,121 +630,94 @@ fn compared(
             .unwrap_or_else(muxy_ui::font::monospace),
         size: m.font_body(),
         height: m.line_height_field(),
+        digits: comparison
+            .old
+            .len()
+            .max(comparison.new.len())
+            .max(1)
+            .ilog10() as usize
+            + 1,
+        widest: view.widest,
     };
-    let comparison = &view.comparison;
-    let digits = comparison
-        .old
-        .len()
-        .max(comparison.new.len())
-        .max(1)
-        .ilog10() as usize
-        + 1;
-    if inline {
-        return list(
-            "diff-panel-inline",
-            view,
-            &comparison.inline,
-            None,
-            digits,
-            style,
-            scroll,
-        );
-    }
-    let left = list(
-        "diff-panel-old",
-        view,
-        &comparison.side_by_side,
-        Some(Side::Old),
-        digits,
-        style.clone(),
-        scroll,
-    );
-    let right = list(
-        "diff-panel-new",
-        view,
-        &comparison.side_by_side,
-        Some(Side::New),
-        digits,
-        style,
-        scroll,
-    );
+    sync_list(panel, view, inline);
+    let id = tab.id;
+    let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
+    let width = Rc::clone(&panel.width);
+    let scroll_x = panel.scroll_x.get();
+    let item_view = view.clone();
+    let item_style = style.clone();
+    let lines = list(panel.list.clone(), move |index, window, _| {
+        let Some(row) = rows(&item_view, inline).get(index).copied() else {
+            return div().into_any_element();
+        };
+        let char_width = item_style.char_width(window);
+        let half = |side| {
+            half(
+                &item_view,
+                index,
+                row,
+                side,
+                char_width,
+                scroll_x,
+                &item_style,
+            )
+        };
+        if inline {
+            return half(None).w_full().into_any_element();
+        }
+        div()
+            .flex()
+            .w_full()
+            .child(half(Some(Side::Old)).flex_none().w(left_width(
+                width.get(),
+                ratio,
+                window.scale_factor(),
+            )))
+            .child(div().flex_none().w(px(1.0)))
+            .child(half(Some(Side::New)).flex_1())
+            .into_any_element()
+    })
+    .size_full()
+    .font_family(style.family.clone());
+    let wheel_width = Rc::clone(&panel.width);
     div()
+        .id("diff-panel-lines")
+        .debug_selector(|| "diff-panel-lines".into())
+        .relative()
         .flex_1()
         .min_h_0()
-        .child(super::splits::split(
-            SplitOwner::DiffSides(tab.id),
-            Vec::new(),
-            Axis::Horizontal,
-            tab.diff.sides_ratio.unwrap_or(0.5),
-            [left, right],
-            model,
-        ))
+        .child(lines)
+        .when(!inline, |container| {
+            container.child(div().absolute().inset_0().child(super::splits::split(
+                SplitOwner::DiffSides(id),
+                Vec::new(),
+                Axis::Horizontal,
+                ratio,
+                [div().into_any_element(), div().into_any_element()],
+                model,
+            )))
+        })
+        .on_scroll_wheel(
+            cx.listener(move |model, event: &ScrollWheelEvent, window, cx| {
+                let delta = event.delta.pixel_delta(style.height).x;
+                let Some(panel) = model.diff_panels.get(&id) else {
+                    return;
+                };
+                if delta == px(0.0) {
+                    return;
+                }
+                let limit = style.scroll_limit(wheel_width.get(), ratio, inline, window);
+                panel
+                    .scroll_x
+                    .set((panel.scroll_x.get() - delta).clamp(px(0.0), limit));
+                cx.notify();
+            }),
+        )
         .into_any_element()
 }
 
-fn list(
-    id: &'static str,
-    view: &FileView,
-    rows: &[Row],
-    side: Option<Side>,
-    digits: usize,
-    style: Style,
-    scroll: &UniformListScrollHandle,
-) -> AnyElement {
-    let view = view.clone();
-    let count = rows.len();
-    let inline = side.is_none();
-    let family = style.family.clone();
-    uniform_list(id, count, move |range, window, _| {
-        let char_width = style.char_width(window);
-        let rows = if inline {
-            &view.comparison.inline
-        } else {
-            &view.comparison.side_by_side
-        };
-        range
-            .filter_map(|index| rows.get(index).copied())
-            .map(|row| render_row(&view, row, side, digits, char_width, &style))
-            .collect::<Vec<_>>()
-    })
-    .track_scroll(scroll.clone())
-    .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-    .with_width_from_item(Some(0))
-    .flex_1()
-    .size_full()
-    .font_family(family)
-    .into_any_element()
-}
-
-fn render_row(
-    view: &FileView,
-    row: Row,
-    side: Option<Side>,
-    digits: usize,
-    char_width: Pixels,
-    style: &Style,
-) -> AnyElement {
-    let theme = &style.theme;
-    let m = style.metrics;
-    let comparison = &view.comparison;
-    let columns = |count: usize| char_width * f32::from(u16::try_from(count).unwrap_or(u16::MAX));
-    let number_width = columns(digits) + m.spacing5() * 2.0;
-    let gutter = char_width * 2.0 + m.spacing2();
-    let numbers = if side.is_some() { 1.0 } else { 2.0 };
-    let content_width = number_width * numbers + gutter + columns(view.widest) + m.spacing7();
-    let (old, new) = match side {
-        Some(Side::Old) => (row.old, None),
-        Some(Side::New) => (None, row.new),
-        None => (row.old, row.new),
-    };
-    let changed = row.change.is_some();
-    let kind = match (old, new, side) {
-        (Some(_), None, None | Some(Side::Old)) if changed => Some(Side::Old),
-        (None, Some(_), None | Some(Side::New)) if changed => Some(Side::New),
-        _ => None,
-    };
-    let filler = old.is_none() && new.is_none();
-    let (background, strong, mark, mark_color) = match kind {
+fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str, Hsla) {
+    match kind {
         Some(Side::Old) => (
             Some(theme.diff_remove.opacity(0.13)),
             theme.diff_remove.opacity(0.32),
@@ -685,8 +731,34 @@ fn render_row(
             theme.diff_add,
         ),
         None => (None, theme.hover, "", theme.fg_dim),
+    }
+}
+
+fn half(
+    view: &FileView,
+    index: usize,
+    row: Row,
+    side: Option<Side>,
+    char_width: Pixels,
+    scroll_x: Pixels,
+    style: &Style,
+) -> gpui::Div {
+    let theme = &style.theme;
+    let m = style.metrics;
+    let comparison = &view.comparison;
+    let (old, new) = match side {
+        Some(Side::Old) => (row.old, None),
+        Some(Side::New) => (None, row.new),
+        None => (row.old, row.new),
     };
-    let number = |line: Option<u32>| {
+    let kind = row.change.and(match (old, new) {
+        (Some(_), None) => Some(Side::Old),
+        (None, Some(_)) => Some(Side::New),
+        _ => None,
+    });
+    let (background, strong, mark, mark_color) = tone(kind, theme);
+    let number_width = style.number_width(char_width);
+    let number = |column: Side, line: Option<u32>| {
         div()
             .flex_none()
             .w(number_width)
@@ -694,13 +766,16 @@ fn render_row(
             .flex()
             .justify_end()
             .text_color(theme.fg_dim)
-            .children(line.map(|line| (line + 1).to_string()))
+            .when_some(line, |cell, line| {
+                let name = if column == Side::Old { "old" } else { "new" };
+                let layout = if side.is_some() { "side" } else { "inline" };
+                cell.debug_selector(move || format!("diff-{layout}-row-{index}-{name}"))
+                    .child((line + 1).to_string())
+            })
     };
-    let text = match (kind, old, new) {
-        (Some(Side::Old) | None, Some(line), _) => Some((Side::Old, line)),
-        (_, _, Some(line)) => Some((Side::New, line)),
-        _ => None,
-    };
+    let text = old
+        .map(|line| (Side::Old, line))
+        .or(new.map(|line| (Side::New, line)));
     let code = text.map(|(source, line)| {
         let (lines, marks) = match source {
             Side::Old => (&comparison.old, &comparison.old_marks),
@@ -717,34 +792,52 @@ fn render_row(
             theme,
         )
     });
-    div()
+    let base = div()
         .flex()
-        .flex_none()
-        .h(style.height)
-        .min_w(content_width)
-        .w_full()
-        .items_center()
+        .min_w_0()
+        .min_h(style.height)
+        .overflow_hidden()
+        .line_height(style.height)
         .text_size(style.size)
         .whitespace_nowrap()
-        .when_some(background, Styled::bg)
-        .when(filler, |line| {
-            line.bg(pattern_slash(theme.fg.opacity(0.2), 1.5, 5.0))
-        })
-        .when(!filler, |line| {
-            line.child(number(if side.is_none() { old } else { old.or(new) }))
-                .when(side.is_none(), |line| line.child(number(new)))
-                .child(
-                    div()
-                        .flex_none()
-                        .w(gutter)
-                        .flex()
-                        .justify_center()
-                        .text_color(mark_color)
-                        .child(mark),
-                )
-                .children(code)
-        })
-        .into_any_element()
+        .when_some(background, Styled::bg);
+    if text.is_none() {
+        return base.bg(pattern_slash(theme.fg.opacity(0.2), 1.5, 5.0));
+    }
+    let columns = match side {
+        Some(Side::Old) => vec![(Side::Old, old)],
+        Some(Side::New) => vec![(Side::New, new)],
+        None => vec![(Side::Old, old), (Side::New, new)],
+    };
+    base.children(
+        columns
+            .into_iter()
+            .map(|(column, line)| number(column, line)),
+    )
+    .child(
+        div()
+            .flex_none()
+            .w(style.gutter(char_width))
+            .flex()
+            .justify_center()
+            .text_color(mark_color)
+            .child(mark),
+    )
+    .child(
+        div().flex_1().min_w_0().overflow_hidden().child(
+            div()
+                .debug_selector(move || {
+                    let name = match side {
+                        Some(Side::Old) => "old",
+                        Some(Side::New) => "new",
+                        None => "inline",
+                    };
+                    format!("diff-row-{index}-{name}-code")
+                })
+                .ml(-scroll_x)
+                .children(code),
+        ),
+    )
 }
 
 fn role_color(role: Role, theme: &Theme) -> Hsla {
