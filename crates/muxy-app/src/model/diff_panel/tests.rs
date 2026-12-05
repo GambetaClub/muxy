@@ -356,3 +356,50 @@ fn double_clicking_selects_the_word_under_the_pointer(cx: &mut TestAppContext) {
     let selected = view.read_with(cx, |model, _| model.diff_selection_text(tab));
     assert_eq!(selected.as_deref(), Some("zeta"));
 }
+
+#[gpui::test]
+fn find_in_the_diff_counts_matches_and_reveals_one_in_a_folded_region(cx: &mut TestAppContext) {
+    let old = (0..100)
+        .map(|line| {
+            if line == 50 {
+                "the needle\n".to_owned()
+            } else {
+                format!("line {line}\n")
+            }
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 0\n", "line zero\n")
+        .replace("line 99\n", "line ninety-nine\n");
+    let (view, tab, cx) = opened(cx, &old, &new, DiffSettings::default());
+    let folded = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            model.diff_panels[&tab]
+                .hidden
+                .iter()
+                .any(|region| region.contains(&50))
+        })
+    };
+    assert!(folded(cx));
+    let code = shown(cx, "diff-row-0-new-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    settle(cx);
+
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("needle");
+    settle(cx);
+
+    assert!(shown(cx, "diff-find").is_some());
+    assert!(!folded(cx));
+    view.read_with(cx, |model, _| {
+        assert_eq!(model.diff_matches(tab).map(|found| found.len()), Some(1));
+        assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find_match), Some(0));
+    });
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    view.update_in(cx, |model, window, cx| {
+        assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find.clone()), None);
+        assert_eq!(model.focused_diff(window, cx), Some(tab));
+    });
+}

@@ -962,14 +962,61 @@ fn file_body(
             _ => div().flex_1().into_any_element(),
         }
     };
+    let finder = find_bar(tab, panel, model, cx);
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_h_0()
         .child(toolbar)
+        .children(finder)
         .child(body)
         .into_any_element()
+}
+
+fn find_bar(
+    tab: &Tab,
+    panel: &DiffPanel,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> Option<AnyElement> {
+    let input = panel.find_input.as_ref()?;
+    tab.diff.find.as_ref()?;
+    let id = tab.id;
+    let total = model.diff_matches(id).map_or(0, |found| found.len());
+    let current = tab
+        .diff
+        .find_match
+        .filter(|current| (*current as usize) < total)
+        .map_or(0, |current| current as usize + 1);
+    let bar = super::terminal::find::find_bar(
+        super::terminal::find::FindBar {
+            id: "diff-find",
+            label: tr!("Find in Diff"),
+            input,
+            counter: tr!("%lld of %lld", current, total).to_string(),
+            ignore_case: !tab.diff.find_case,
+            theme: &model.theme,
+            metrics: model.metrics,
+        },
+        move |model: &mut AppModel, previous, _, cx| model.step_diff_find(id, previous, cx),
+        move |model, cx| model.toggle_diff_find_case(id, cx),
+        move |model, _, cx| model.close_diff_find(id, cx),
+        cx,
+    );
+    Some(
+        div()
+            .capture_key_down(
+                cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "enter" && event.keystroke.modifiers.shift {
+                        cx.stop_propagation();
+                        model.step_diff_find(id, true, cx);
+                    }
+                }),
+            )
+            .child(bar)
+            .into_any_element(),
+    )
 }
 
 fn byte_size(bytes: u64) -> String {
@@ -1129,6 +1176,7 @@ struct Style {
     flash: Option<u32>,
     wrap: bool,
     selection: Option<DiffSelection>,
+    found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
 }
 
 impl Style {
@@ -1360,6 +1408,9 @@ fn compared(
             .diff
             .selection
             .filter(|selection| selection.inline == inline),
+        found: model
+            .diff_matches(tab.id)
+            .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -1830,16 +1881,40 @@ fn half(
         let spans = view.spans.as_ref().map(|spans| &spans[source as usize]);
         let index = line as usize;
         let marks: &[Range<usize>] = if kind.is_some() { &marks[index] } else { &[] };
-        let selected = style
-            .selection
-            .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
-            .and_then(|selection| selection::columns(&selection, row_index))
-            .map(|columns| selection::bytes(&lines[index], columns));
+        let mut overlays: Vec<(Range<usize>, Hsla)> = Vec::new();
+        if let Some((found, current)) = &style.found {
+            let first = found.partition_point(|found| found.row < row_index);
+            for (number, found) in found[first..]
+                .iter()
+                .enumerate()
+                .take_while(|(_, found)| found.row == row_index)
+            {
+                if side.is_none() || found.both || found.old == (source == Side::Old) {
+                    let current = *current == Some(first + number);
+                    overlays.push((
+                        found.range.clone(),
+                        theme.warning.opacity(if current { 0.7 } else { 0.3 }),
+                    ));
+                }
+            }
+        }
+        overlays.extend(
+            style
+                .selection
+                .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
+                .and_then(|selection| selection::columns(&selection, row_index))
+                .map(|columns| {
+                    (
+                        selection::bytes(&lines[index], columns),
+                        theme.accent.opacity(0.35),
+                    )
+                }),
+        );
         styled_line(
             &lines[index],
             marks,
             spans.and_then(|spans| spans.get(index)),
-            selected,
+            overlays,
             strong,
             theme,
             style.wrap,
@@ -1917,7 +1992,7 @@ fn styled_line(
     text: &str,
     marks: &[Range<usize>],
     spans: Option<&Spans>,
-    selected: Option<Range<usize>>,
+    overlays: Vec<(Range<usize>, Hsla)>,
     strong: Hsla,
     theme: &Theme,
     wrap: bool,
@@ -1944,17 +2019,20 @@ fn styled_line(
             },
         )
     });
-    let selected = selected.map(|range| {
-        (
-            shift(&range),
-            HighlightStyle {
-                background_color: Some(theme.accent.opacity(0.35)),
-                ..HighlightStyle::default()
-            },
+    let mut highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
+    for (range, color) in overlays {
+        highlights = gpui::combine_highlights(
+            highlights,
+            [(
+                shift(&range),
+                HighlightStyle {
+                    background_color: Some(color),
+                    ..HighlightStyle::default()
+                },
+            )],
         )
-    });
-    let highlights: Vec<_> =
-        gpui::combine_highlights(gpui::combine_highlights(colors, backgrounds), selected).collect();
+        .collect();
+    }
     div()
         .when(!wrap, Styled::flex_none)
         .text_color(theme.fg)
@@ -1982,6 +2060,7 @@ mod tests {
             flash: None,
             wrap: false,
             selection: None,
+            found: None,
         };
         let view = FileView {
             request: GitFileVersionsRequest {

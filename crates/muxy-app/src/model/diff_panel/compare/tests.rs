@@ -256,3 +256,42 @@ fn the_hidden_lines_bar_names_the_symbols_around_its_first_line() {
     assert_eq!(enclosing(&python, 7), ["def label"]);
     assert_eq!(enclosing(&python, 6), Vec::<String>::new());
 }
+
+#[test]
+fn find_counts_matches_in_row_order_once_per_unchanged_line() {
+    let comparison = Comparison::new(
+        "let Value = 1;\nkeep value\nold value here\n",
+        "let value = 2;\nkeep value\nnew value\n",
+        true,
+    );
+
+    let found: Vec<(u32, bool, Range<usize>)> = crate::model::diff_panel::find::matches(
+        &comparison,
+        &comparison.side_by_side,
+        false,
+        "value",
+        false,
+    )
+    .into_iter()
+    .map(|found| (found.row, found.old, found.range))
+    .collect();
+    let exact = crate::model::diff_panel::find::matches(
+        &comparison,
+        &comparison.side_by_side,
+        false,
+        "Value",
+        true,
+    );
+
+    assert_eq!(
+        found,
+        [
+            (0, true, 4..9),
+            (0, false, 4..9),
+            (1, false, 5..10),
+            (2, true, 4..9),
+            (2, false, 4..9),
+        ]
+    );
+    assert_eq!(exact.len(), 1);
+}

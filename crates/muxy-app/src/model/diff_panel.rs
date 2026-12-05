@@ -14,6 +14,7 @@ pub(crate) use highlight::{Role, Spans};
 
 pub(crate) mod compare;
 mod files;
+pub(crate) mod find;
 mod highlight;
 pub(crate) mod selection;
 #[cfg(test)]
@@ -41,7 +42,12 @@ pub(crate) struct DiffPanel {
     pub(crate) lines_bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
     pub(crate) dragging: Rc<std::cell::Cell<bool>>,
     pub(crate) revealed: std::cell::RefCell<Option<String>>,
+    pub(crate) find_input: Option<gpui::Entity<muxy_ui::text_input::TextInput>>,
+    find_subscription: Option<gpui::Subscription>,
+    found: std::cell::RefCell<Option<(FoundKey, Rc<[find::Match]>)>>,
 }
+
+type FoundKey = (*const Comparison, bool, String, bool);
 
 pub(crate) const CONTEXT_ABOVE: usize = 5;
 
@@ -85,6 +91,9 @@ impl Default for DiffPanel {
             code_focus: None,
             lines_bounds: Rc::default(),
             dragging: Rc::default(),
+            find_input: None,
+            find_subscription: None,
+            found: std::cell::RefCell::default(),
             revealed: std::cell::RefCell::default(),
         }
     }
@@ -374,6 +383,232 @@ impl AppModel {
         ))
     }
 
+    fn create_diff_find(&mut self, tab: TabId, query: &str, cx: &mut Context<Self>) {
+        let style = muxy_ui::text_input::InputStyle::compact(&self.theme, &self.metrics);
+        let query = query.to_owned();
+        let input = cx.new(|cx| {
+            muxy_ui::text_input::TextInput::new(style, cx)
+                .with_placeholder_key(muxy_ui::l10n::tr_key!("Find in diff…"))
+                .with_accessible_label(muxy_ui::l10n::tr_key!("Find in diff…"))
+                .with_key_context(muxy_ui::text_input::SEARCH_CONTEXT)
+                .with_text(query)
+        });
+        let subscription = cx.subscribe(&input, move |model, input, event, cx| match event {
+            muxy_ui::text_input::InputEvent::Changed => {
+                let query = input.read(cx).text().to_owned();
+                model.edit_diff_settings(
+                    tab,
+                    |settings| {
+                        settings.find = Some(query);
+                        settings.find_match = None;
+                    },
+                    cx,
+                );
+                model.step_diff_find(tab, false, cx);
+            }
+            muxy_ui::text_input::InputEvent::Submitted => model.step_diff_find(tab, false, cx),
+            muxy_ui::text_input::InputEvent::Cancelled => model.close_diff_find(tab, cx),
+        });
+        if let Some(panel) = self.diff_panels.get_mut(&tab) {
+            panel.find_input = Some(input);
+            panel.find_subscription = Some(subscription);
+        }
+    }
+
+    pub(crate) fn focused_diff(&self, window: &gpui::Window, cx: &gpui::App) -> Option<TabId> {
+        self.diff_panels.iter().find_map(|(tab, panel)| {
+            let focused = |focus: Option<&gpui::FocusHandle>| {
+                focus.is_some_and(|focus| focus.contains_focused(window, cx))
+            };
+            (focused(panel.focus.as_ref())
+                || focused(panel.code_focus.as_ref())
+                || panel.find_input.as_ref().is_some_and(|input| {
+                    gpui::Focusable::focus_handle(input.read(cx), cx).contains_focused(window, cx)
+                }))
+            .then_some(*tab)
+        })
+    }
+
+    pub(crate) fn open_diff_find(
+        &mut self,
+        tab: TabId,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let query = self
+            .diff_selection_text(tab)
+            .filter(|text| !text.contains('\n'))
+            .or_else(|| self.tab(tab).and_then(|tab| tab.diff.find.clone()))
+            .unwrap_or_default();
+        if self
+            .diff_panels
+            .get(&tab)
+            .is_some_and(|panel| panel.find_input.is_none())
+        {
+            self.create_diff_find(tab, &query, cx);
+        }
+        let Some(input) = self
+            .diff_panels
+            .get(&tab)
+            .and_then(|panel| panel.find_input.clone())
+        else {
+            return;
+        };
+        input.update(cx, |input, cx| {
+            if input.text() != query && !query.is_empty() {
+                input.set_text(query.clone(), cx);
+            }
+            input.select_all_text(cx);
+        });
+        gpui::Focusable::focus_handle(input.read(cx), cx).focus(window);
+        self.edit_diff_settings(tab, |settings| settings.find = Some(query), cx);
+    }
+
+    pub(crate) fn close_diff_find(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        panel.find_input = None;
+        panel.find_subscription = None;
+        let code = panel.code_focus.clone();
+        let window = self.window;
+        cx.defer(move |cx| {
+            if let Some(code) = code {
+                let _ = window.update(cx, |_, window, _| window.focus(&code));
+            }
+        });
+        self.edit_diff_settings(
+            tab,
+            |settings| {
+                settings.find = None;
+                settings.find_match = None;
+            },
+            cx,
+        );
+    }
+
+    pub(crate) fn toggle_diff_find_case(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        self.edit_diff_settings(
+            tab,
+            |settings| {
+                settings.find_case = !settings.find_case;
+                settings.find_match = None;
+            },
+            cx,
+        );
+    }
+
+    pub(crate) fn diff_matches(&self, tab: TabId) -> Option<Rc<[find::Match]>> {
+        let settings = &self.tab(tab)?.diff;
+        let query = settings.find.clone().filter(|query| !query.is_empty())?;
+        let (comparison, inline) = self.shown_diff(tab)?;
+        let panel = self.diff_panels.get(&tab)?;
+        let key = (
+            Rc::as_ptr(&comparison),
+            inline,
+            query.clone(),
+            settings.find_case,
+        );
+        if let Some((cached, found)) = &*panel.found.borrow()
+            && *cached == key
+        {
+            return Some(Rc::clone(found));
+        }
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let found: Rc<[find::Match]> =
+            find::matches(&comparison, rows, inline, &query, settings.find_case).into();
+        panel.found.replace(Some((key, Rc::clone(&found))));
+        Some(found)
+    }
+
+    pub(crate) fn step_diff_find(&mut self, tab: TabId, previous: bool, cx: &mut Context<Self>) {
+        let Some(found) = self.diff_matches(tab) else {
+            cx.notify();
+            return;
+        };
+        let Some(count) = u32::try_from(found.len()).ok().filter(|count| *count > 0) else {
+            cx.notify();
+            return;
+        };
+        let current = self.tab(tab).and_then(|tab| tab.diff.find_match);
+        let next = match current.filter(|current| *current < count) {
+            Some(current) if previous => (current + count - 1) % count,
+            Some(current) => (current + 1) % count,
+            None => {
+                let top = self.diff_panels.get(&tab).and_then(|panel| {
+                    let shown = panel.shown.borrow();
+                    match shown
+                        .as_ref()?
+                        .lines
+                        .get(panel.list.logical_scroll_top().item_ix)?
+                    {
+                        Line::Row(row, _) => Some(*row),
+                        Line::Hidden(_) => None,
+                    }
+                });
+                found
+                    .iter()
+                    .position(|found| top.is_none_or(|top| found.row >= top))
+                    .and_then(|index| u32::try_from(index).ok())
+                    .unwrap_or(0)
+            }
+        };
+        self.edit_diff_settings(tab, |settings| settings.find_match = Some(next), cx);
+        self.reveal_diff_row(tab, found[next as usize].row, cx);
+    }
+
+    fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
+        let Some((comparison, inline)) = self.shown_diff(tab) else {
+            return;
+        };
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let Some(line) = rows.get(row as usize).copied() else {
+            return;
+        };
+        let folded = self.diff_panels.get(&tab).and_then(|panel| {
+            let old = line.old.filter(|_| line.change.is_none())?;
+            panel
+                .hidden
+                .iter()
+                .find(|region| region.contains(&old))
+                .map(|region| region.start)
+        });
+        if let Some(start) = folded {
+            self.reveal_diff_lines(tab, start, Reveal::All, cx);
+        }
+        let row_height = (self.terminal_font_size() * 1.4).round().max(1.0);
+        let Some(panel) = self.diff_panels.get(&tab) else {
+            return;
+        };
+        let lines = lines(rows, &panel.hidden);
+        if let Some(index) = lines
+            .iter()
+            .position(|line| matches!(line, Line::Row(index, _) if *index == row))
+        {
+            let shown = panel.list.viewport_bounds().size.height;
+            let fits = (f32::from(shown) / row_height / 2.0).max(1.0);
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "Half a viewport of rows"
+            )]
+            let above = fits as usize;
+            panel.list.scroll_to(gpui::ListOffset {
+                item_ix: index.saturating_sub(above),
+                offset_in_item: px(0.0),
+            });
+        }
+        cx.notify();
+    }
+
     pub(crate) fn step_diff_file(&mut self, tab: TabId, forward: bool, cx: &mut Context<Self>) {
         let Some(settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
             return;
@@ -589,11 +824,18 @@ impl AppModel {
         self.diff_panels
             .retain(|tab, _| open.iter().any(|(open, _, _)| open == tab));
         for (tab, project, directory) in open {
+            let query = self.tab(tab).and_then(|tab| tab.diff.find.clone());
             let panel = self.diff_panels.entry(tab).or_default();
             if panel.focus.is_none() {
                 panel.focus = Some(cx.focus_handle());
                 panel.code_focus = Some(cx.focus_handle());
             }
+            if panel.find_input.is_none()
+                && let Some(query) = query
+            {
+                self.create_diff_find(tab, &query, cx);
+            }
+            let panel = self.diff_panels.entry(tab).or_default();
             let source = (project, panel.pinned.clone().unwrap_or(directory));
             if panel.source.as_ref() != Some(&source) {
                 panel.source = Some(source.clone());
