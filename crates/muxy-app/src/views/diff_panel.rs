@@ -17,9 +17,10 @@ use muxy_ui::tr;
 use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
+use crate::model::diff_panel::lines as compare_lines;
 use crate::model::diff_panel::{
-    DiffContent, DiffPanel, Entry, FileContent, FileView, Role, Row, Shown, Spans, display_path,
-    selected,
+    DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
+    display_path, selected,
 };
 
 const INLINE_BELOW: f32 = 640.0;
@@ -492,7 +493,9 @@ fn files_section(
         });
         if let Some(row) = row {
             panel.files_scroll.scroll_to_item(row);
-            panel.revealed.replace(current.clone());
+            if panel.files_scroll.bounds_for_item(row).is_some() {
+                panel.revealed.replace(current.clone());
+            }
         }
     }
     let rows: Vec<AnyElement> = if open {
@@ -726,6 +729,21 @@ fn file_body(
             toolbar.child(counts(file.added, file.removed, &model.theme))
         })
         .child(tool_button(
+            "diff-panel-unchanged",
+            Icon::ChevronsUpDown,
+            if tab.diff.expanded {
+                tr!("Collapse Unchanged Regions")
+            } else {
+                tr!("Show Unchanged Regions")
+            },
+            tab.diff.expanded,
+            model,
+            move |model, _, cx| {
+                model.edit_diff_settings(id, |settings| settings.expanded = !settings.expanded, cx);
+            },
+            cx,
+        ))
+        .child(tool_button(
             "diff-panel-layout",
             if inline { Icon::Rows } else { Icon::Columns },
             if narrow {
@@ -832,38 +850,125 @@ fn left_width(width: f32, ratio: f32, scale: f32) -> Pixels {
     px(((width - 1.0).max(0.0) * ratio * scale).round() / scale)
 }
 
-fn sync_list(panel: &DiffPanel, view: &FileView, inline: bool) {
+fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
+    match line {
+        Line::Row(row) => (row.old, row.new),
+        Line::Hidden(region) => (Some(region.start), None),
+    }
+}
+
+fn sync_list(panel: &DiffPanel, view: &FileView, inline: bool, lines: &Rc<[Line]>) {
     let mut shown = panel.shown.borrow_mut();
-    let count = rows(view, inline).len();
     let same = shown
         .as_ref()
-        .filter(|shown| std::ptr::eq(shown.comparison.as_ptr(), Rc::as_ptr(&view.comparison)));
-    if same.is_some_and(|shown| shown.inline == inline) && panel.list.item_count() == count {
-        return;
-    }
-    let top = same
-        .and_then(|shown| rows(view, shown.inline).get(panel.list.logical_scroll_top().item_ix))
-        .and_then(|row| {
-            rows(view, inline).iter().position(|candidate| {
-                (row.old.is_some() && candidate.old == row.old)
-                    || (row.old.is_none() && candidate.new == row.new)
+        .is_some_and(|shown| std::ptr::eq(shown.comparison.as_ptr(), Rc::as_ptr(&view.comparison)));
+    let unchanged = same && shown.as_ref().is_some_and(|shown| shown.inline == inline);
+    if !unchanged || panel.list.item_count() != lines.len() {
+        let top = shown
+            .as_ref()
+            .and_then(|shown| shown.lines.get(panel.list.logical_scroll_top().item_ix))
+            .map(anchor)
+            .and_then(|(old, new)| {
+                lines.iter().position(|line| {
+                    let (line_old, line_new) = anchor(line);
+                    (old.is_some() && line_old >= old) || (old.is_none() && line_new >= new)
+                })
             })
-        })
-        .unwrap_or(0);
-    if same.is_none() {
-        panel.scroll_x.set(px(0.0));
+            .unwrap_or(0);
+        panel.list.reset(lines.len());
+        panel.list.scroll_to(ListOffset {
+            item_ix: top,
+            offset_in_item: px(0.0),
+        });
     }
-    panel.list.reset(count);
-    panel.list.scroll_to(ListOffset {
-        item_ix: top,
-        offset_in_item: px(0.0),
-    });
     *shown = Some(Shown {
         inline,
         comparison: Rc::downgrade(&view.comparison),
+        lines: Rc::clone(lines),
     });
 }
 
+fn hidden_bar(
+    tab: TabId,
+    region: Range<u32>,
+    entity: &gpui::WeakEntity<AppModel>,
+    style: &Style,
+) -> gpui::Div {
+    let theme = &style.theme;
+    let m = style.metrics;
+    let start = region.start;
+    let action = |name: &str, icon: Option<Icon>, label: SharedString, how: Reveal| {
+        let entity = entity.clone();
+        let id = format!("diff-reveal-{name}-{start}");
+        div()
+            .id(SharedString::from(id.clone()))
+            .debug_selector(move || id)
+            .role(AriaRole::Button)
+            .aria_label(label.clone())
+            .flex()
+            .items_center()
+            .gap(m.spacing2())
+            .h_full()
+            .px(m.spacing3())
+            .rounded(m.radius_sm())
+            .cursor_pointer()
+            .text_color(theme.fg_muted)
+            .hover(|button| button.bg(theme.hover).text_color(theme.fg))
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let _ = entity.update(cx, |model, cx| model.reveal_diff_lines(tab, start, how, cx));
+            })
+            .tooltip(muxy_ui::components::tooltip(label.clone(), theme))
+            .when_some(icon, |button, icon| {
+                button.child(
+                    svg()
+                        .path(icon.path())
+                        .size(m.icon_sm())
+                        .text_color(theme.fg_muted),
+                )
+            })
+            .when(icon.is_none(), |button| button.child(label))
+    };
+    let count = region.end - region.start;
+    div()
+        .flex()
+        .items_center()
+        .w_full()
+        .h(style.height)
+        .pl(m.spacing3())
+        .gap(m.spacing1())
+        .bg(theme.surface)
+        .border_y_1()
+        .border_color(theme.border)
+        .font_family(".SystemUIFont")
+        .text_size(m.font_footnote())
+        .when(start > 0, |bar| {
+            bar.child(action(
+                "above",
+                Some(Icon::ChevronUp),
+                tr!("Show 20 More Lines Above"),
+                Reveal::Above,
+            ))
+        })
+        .child(action(
+            "below",
+            Some(Icon::ChevronDown),
+            tr!("Show 20 More Lines Below"),
+            Reveal::Below,
+        ))
+        .child(action(
+            "all",
+            None,
+            if count == 1 {
+                tr!("1 hidden line")
+            } else {
+                tr!("%lld hidden lines", count)
+            },
+            Reveal::All,
+        ))
+}
+
+#[allow(clippy::too_many_lines, reason = "The list and its scroll wiring read together")]
 fn compared(
     tab: &Tab,
     panel: &DiffPanel,
@@ -893,7 +998,9 @@ fn compared(
             + 1,
         widest: view.widest,
     };
-    sync_list(panel, view, inline);
+    let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
+    sync_list(panel, view, inline, &lines);
+    let entity = cx.entity().downgrade();
     let id = tab.id;
     let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
     let width = Rc::clone(&panel.width);
@@ -901,8 +1008,12 @@ fn compared(
     let item_view = view.clone();
     let item_style = style.clone();
     let lines = list(panel.list.clone(), move |index, window, _| {
-        let Some(row) = rows(&item_view, inline).get(index).copied() else {
-            return div().into_any_element();
+        let row = match lines.get(index) {
+            Some(Line::Row(row)) => row.to_owned(),
+            Some(Line::Hidden(region)) => {
+                return hidden_bar(id, region.clone(), &entity, &item_style).into_any_element();
+            }
+            None => return div().into_any_element(),
         };
         let char_width = item_style.char_width(window);
         let half = |side| {

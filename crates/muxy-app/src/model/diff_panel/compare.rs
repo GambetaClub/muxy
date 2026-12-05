@@ -2,9 +2,59 @@ use imara_diff::{Algorithm, Diff, InternedInput};
 use std::ops::Range;
 
 const CONTEXT: u32 = 3;
+const REVEAL: u32 = 20;
 const MIN_HIDDEN: u32 = 3;
 const SIMILAR: usize = 300;
 const ALIGN_CELLS: usize = 250_000;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Line {
+    Row(Row),
+    Hidden(Range<u32>),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Reveal {
+    Above,
+    Below,
+    All,
+}
+
+pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
+    let mut lines = Vec::with_capacity(rows.len());
+    let mut regions = hidden.iter().peekable();
+    for row in rows {
+        let old = row.old.filter(|_| row.change.is_none());
+        while regions
+            .next_if(|region| old.is_some_and(|old| old >= region.end))
+            .is_some()
+        {}
+        match (old, regions.peek()) {
+            (Some(old), Some(region)) if region.contains(&old) => {
+                if old == region.start {
+                    lines.push(Line::Hidden((*region).clone()));
+                }
+            }
+            _ => lines.push(Line::Row(*row)),
+        }
+    }
+    lines
+}
+
+pub(crate) fn reveal(hidden: &mut Vec<Range<u32>>, start: u32, how: Reveal) {
+    let Some(index) = hidden.iter().position(|region| region.start == start) else {
+        return;
+    };
+    let region = &mut hidden[index];
+    match how {
+        Reveal::Above => region.start = (region.start + REVEAL).min(region.end),
+        Reveal::Below => region.end = region.end.saturating_sub(REVEAL).max(region.start),
+        Reveal::All => region.end = region.start,
+    }
+    if hidden[index].is_empty() {
+        hidden.remove(index);
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Row {
@@ -136,13 +186,6 @@ impl Comparison {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "Collapsing unchanged regions is the next view step"
-    )
-)]
 pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
     let mut regions = Vec::new();
     let mut start = 0;
@@ -163,10 +206,11 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
         } else {
             end.saturating_sub(context)
         };
-        if to >= from && to - from >= MIN_HIDDEN as usize {
-            regions.push(
-                u32::try_from(from).unwrap_or(u32::MAX)..u32::try_from(to).unwrap_or(u32::MAX),
-            );
+        if to >= from
+            && to - from >= MIN_HIDDEN as usize
+            && let (Some(first), Some(last)) = (rows[from].old, rows[to - 1].old)
+        {
+            regions.push(first..last + 1);
         }
         start = end;
     }

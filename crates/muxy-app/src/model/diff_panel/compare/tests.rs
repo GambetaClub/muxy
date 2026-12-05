@@ -70,6 +70,10 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
 }
 
 #[test]
+#[allow(
+    clippy::single_range_in_vec_init,
+    reason = "Each case lists the hidden regions"
+)]
 fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
     let lines = |prefix: &str| {
         (0..10)
@@ -81,6 +85,22 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
         &format!("{}value = 2\n{}", lines("a"), lines("b")),
     );
     assert_eq!(hidden_regions(&comparison.side_by_side), [0..7, 14..21]);
+
+    let mut hidden = hidden_regions(&comparison.side_by_side);
+    reveal(&mut hidden, 14, Reveal::Below);
+    assert_eq!(hidden, [0..7]);
+    let shown = super::lines(&comparison.side_by_side, &hidden);
+    assert_eq!(shown[0], Line::Hidden(0..7));
+    assert_eq!(shown[1], Line::Row(row(Some(7), Some(7), None)));
+    assert_eq!(shown.len(), comparison.side_by_side.len() - 6);
+
+    let mut inline = hidden_regions(&comparison.side_by_side);
+    reveal(&mut inline, 0, Reveal::Above);
+    assert_eq!(inline, [14..21]);
+    let shown = super::lines(&comparison.inline, &inline);
+    assert_eq!(shown[13], Line::Row(row(Some(12), Some(12), None)));
+    assert_eq!(shown[15], Line::Hidden(14..21));
+    assert_eq!(shown.len(), comparison.inline.len() - 6);
 
     let short = Comparison::new("x\na\nb\nc\nd\ny\n", "X\na\nb\nc\nd\nY\n");
     assert_eq!(hidden_regions(&short.side_by_side), []);

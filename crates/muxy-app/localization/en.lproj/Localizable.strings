@@ -82,6 +82,7 @@
 "%lld connecting" = "%lld connecting";
 "%lld failing" = "%lld failing";
 "%lld files" = "%lld files";
+"%lld hidden lines" = "%lld hidden lines";
 "%lld more projects" = "%lld more projects";
 "%lld need input" = "%lld need input";
 "%lld of %lld" = "%lld of %lld";
@@ -104,6 +105,7 @@
 "1 Change" = "1 Change";
 "1 Existing Terminal" = "1 Existing Terminal";
 "1 file" = "1 file";
+"1 hidden line" = "1 hidden line";
 "1 more project" = "1 more project";
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
@@ -500,6 +502,7 @@
 "Codepoint fonts" = "Codepoint fonts";
 "Collapse Composer" = "Collapse Composer";
 "Collapse Project" = "Collapse Project";
+"Collapse Unchanged Regions" = "Collapse Unchanged Regions";
 "Collapse Worktrees" = "Collapse Worktrees";
 "Collapsed sidebar style" = "Collapsed sidebar style";
 "Color" = "Color";
@@ -1726,6 +1729,8 @@
 "Shortcut conflicts with Quick Terminal" = "Shortcut conflicts with Quick Terminal";
 "Shortcuts" = "Shortcuts";
 "Show" = "Show";
+"Show 20 More Lines Above" = "Show 20 More Lines Above";
+"Show 20 More Lines Below" = "Show 20 More Lines Below";
 "Show All" = "Show All";
 "Show All Projects" = "Show All Projects";
 "Show Changes" = "Show Changes";
@@ -1738,6 +1743,7 @@
 "Show Pairing Code" = "Show Pairing Code";
 "Show Project in File Manager" = "Show Project in File Manager";
 "Show Side by Side" = "Show Side by Side";
+"Show Unchanged Regions" = "Show Unchanged Regions";
 "Show Welcome Tour" = "Show Welcome Tour";
 "Show Worktrees" = "Show Worktrees";
 "Show a Gambeterm tip from time to time in the bottom-right corner of the window." = "Show a Gambeterm tip from time to time in the bottom-right corner of the window.";

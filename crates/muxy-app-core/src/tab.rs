@@ -75,6 +75,8 @@ pub struct DiffSettings {
     pub sides_ratio: Option<f32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tree: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expanded: bool,
 }
 
 impl DiffSettings {

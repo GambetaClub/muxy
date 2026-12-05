@@ -109,7 +109,11 @@ fn both_sides_scroll_together_vertically_and_horizontally(cx: &mut TestAppContex
         .collect::<Vec<_>>()
         .concat();
     let new = old.replace("line 100 ", "line 100 changed ");
-    let (_, _, cx) = opened(cx, &old, &new, DiffSettings::default());
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
     let code = |cx: &mut VisualTestContext| {
         [
             shown(cx, "diff-row-20-old-code").expect("left code").origin,

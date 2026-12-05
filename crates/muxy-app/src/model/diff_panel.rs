@@ -8,7 +8,7 @@ use muxy_protocol::{
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-pub(crate) use compare::{Comparison, Row};
+pub(crate) use compare::{Comparison, Line, Reveal, Row, lines};
 pub(crate) use files::Entry;
 pub(crate) use highlight::{Role, Spans};
 
@@ -31,6 +31,7 @@ pub(crate) struct DiffPanel {
     pub(crate) scroll_x: Rc<std::cell::Cell<Pixels>>,
     pub(crate) width: Rc<std::cell::Cell<f32>>,
     pub(crate) closed: HashSet<String>,
+    pub(crate) hidden: Vec<std::ops::Range<u32>>,
     pub(crate) files_closed: bool,
     pub(crate) focus: Option<gpui::FocusHandle>,
     pub(crate) files_scroll: gpui::ScrollHandle,
@@ -40,6 +41,18 @@ pub(crate) struct DiffPanel {
 pub(crate) struct Shown {
     pub(crate) inline: bool,
     pub(crate) comparison: std::rc::Weak<Comparison>,
+    pub(crate) lines: Rc<[Line]>,
+}
+
+impl DiffPanel {
+    fn collapse(&mut self, expanded: bool) {
+        self.hidden = match &self.file {
+            FileContent::Ready(view) if !expanded => {
+                compare::hidden_regions(&view.comparison.side_by_side)
+            }
+            _ => Vec::new(),
+        };
+    }
 }
 
 impl Default for DiffPanel {
@@ -57,6 +70,7 @@ impl Default for DiffPanel {
             scroll_x: Rc::default(),
             width: Rc::default(),
             closed: HashSet::new(),
+            hidden: Vec::new(),
             files_closed: false,
             focus: None,
             files_scroll: gpui::ScrollHandle::new(),
@@ -147,7 +161,13 @@ impl AppModel {
         let Some(mut settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
             return;
         };
+        let expanded = settings.expanded;
         edit(&mut settings);
+        if expanded != settings.expanded
+            && let Some(panel) = self.diff_panels.get_mut(&tab)
+        {
+            panel.collapse(settings.expanded);
+        }
         if self.edit_tab(|state| state.set_diff_settings(tab, settings), cx) {
             self.sync_diff_file(tab, cx);
             cx.notify();
@@ -163,6 +183,9 @@ impl AppModel {
         let Some(path) = changes.files.get(index).map(display_path) else {
             return;
         };
+        if let Some(panel) = self.diff_panels.get(&tab) {
+            panel.shown.replace(None);
+        }
         self.edit_diff_settings(tab, |settings| settings.file = Some(path), cx);
     }
 
@@ -189,6 +212,44 @@ impl AppModel {
             (Some(current), false) => current.saturating_sub(1),
         };
         self.select_diff_file(tab, order[next], cx);
+    }
+
+    pub(crate) fn reveal_diff_lines(
+        &mut self,
+        tab: TabId,
+        start: u32,
+        how: Reveal,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        let FileContent::Ready(view) = &panel.file else {
+            return;
+        };
+        let inline = panel
+            .shown
+            .borrow()
+            .as_ref()
+            .is_some_and(|shown| shown.inline);
+        let rows = if inline {
+            &view.comparison.inline
+        } else {
+            &view.comparison.side_by_side
+        };
+        let before = lines(rows, &panel.hidden);
+        let Some(index) = before
+            .iter()
+            .position(|line| matches!(line, Line::Hidden(region) if region.start == start))
+        else {
+            return;
+        };
+        compare::reveal(&mut panel.hidden, start, how);
+        let after = lines(rows, &panel.hidden);
+        panel
+            .list
+            .splice(index..index + 1, after.len() + 1 - before.len());
+        cx.notify();
     }
 
     pub(crate) fn toggle_diff_folder(&mut self, tab: TabId, path: &str, cx: &mut Context<Self>) {
@@ -582,7 +643,15 @@ impl AppModel {
             .map(|line| line.chars().count())
             .max()
             .unwrap_or(0);
-        for panel in self.diff_panels.values_mut() {
+        let expanded: Vec<TabId> = self
+            .state
+            .projects()
+            .iter()
+            .flat_map(|project| &project.tabs)
+            .filter(|tab| tab.diff.expanded)
+            .map(|tab| tab.id)
+            .collect();
+        for (tab, panel) in &mut self.diff_panels {
             if panel.requested.as_ref() == Some(request) {
                 panel.requested = None;
                 panel.file = FileContent::Ready(FileView {
@@ -591,6 +660,7 @@ impl AppModel {
                     spans: None,
                     widest,
                 });
+                panel.collapse(expanded.contains(tab));
             }
         }
         cx.notify();
