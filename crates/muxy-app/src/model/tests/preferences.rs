@@ -169,7 +169,7 @@ fn quick_terminal_settings_and_pickers_use_the_workspace_tab(cx: &mut TestAppCon
                 .is_none()
         );
     });
-    cx.update(|window, cx| model.update(cx, |model, cx| model.show_browser_settings(window, cx)));
+    cx.update(|window, cx| model.update(cx, |model, cx| model.show_keyboard_settings(window, cx)));
     cx.run_until_parked();
     assert_eq!(cx.update(|_, cx| cx.windows().len()), 1);
     model.read_with(cx, |model, _| {
@@ -252,7 +252,7 @@ fn settings_takes_the_keyboard_back_when_the_focused_control_goes_away(cx: &mut 
     let (model, cx) = restored_settings_tab_with_keys(cx);
     click_preference(cx, "settings-field-width");
     let view = model.read_with(cx, |model, _| settings_view(model));
-    view.update(cx, crate::views::settings::SettingsView::show_browser);
+    view.update(cx, crate::views::settings::SettingsView::show_servers);
     cx.run_until_parked();
     assert!(settings_holds_focus(&model, cx));
 }

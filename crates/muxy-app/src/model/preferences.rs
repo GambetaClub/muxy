@@ -59,20 +59,6 @@ pub(crate) enum Change {
     Unassign(String),
     ShellIntegration(bool),
     ResumePrograms(bool),
-    Browser(BrowserChange),
-}
-
-#[derive(Clone, Debug)]
-pub(crate) enum BrowserChange {
-    Enabled(bool),
-    TerminalLinks(bool),
-    SearchEngine(muxy_app_core::browser::SearchEngine),
-    DefaultProfile(String),
-    AddProfile(String),
-    RenameProfile(String, String),
-    ClearProfile(String),
-    DeleteProfile(String),
-    Import { source: usize, cookies: bool },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -217,13 +203,6 @@ impl AppModel {
         }
     }
 
-    pub(crate) fn show_browser_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_settings(window, cx);
-        if let Some(settings) = &self.settings_tab {
-            settings.view.update(cx, SettingsView::show_browser);
-        }
-    }
-
     pub(crate) fn show_servers_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.show_settings(window, cx) {
             return;
@@ -304,8 +283,6 @@ impl AppModel {
                 .update(cx, |root, cx| root.set_active(active, cx));
             return;
         }
-        self.refresh_browser_profiles();
-        self.browsers.import_sources = Self::browser_import_sources();
         let snapshot = self.preferences_snapshot();
         self.refresh_theme(cx);
         let model = cx.weak_entity();
@@ -402,18 +379,6 @@ impl AppModel {
             file_openers: self.extension_file_openers(),
             languages: self.app_languages(),
             extension_shortcuts: self.extension_shortcuts(),
-            browser_profiles: self.settings_browser_profiles(),
-            browser_sources: self
-                .browsers
-                .import_sources
-                .iter()
-                .map(|source| {
-                    (
-                        format!("{} — {}", source.browser(), source.name()),
-                        source.browser().supports_cookies(),
-                    )
-                })
-                .collect(),
         }
     }
 
@@ -586,17 +551,6 @@ impl AppModel {
                 self.apply_quick_settings(quick, cx)?;
                 return Ok(());
             }
-            Change::Browser(change) => {
-                if !self.apply_browser_profile_change(&change, cx)? {
-                    settings.browser = browser_settings(settings.browser, change);
-                    settings.save_browser(&path)?;
-                }
-            }
-            Change::Field("browser-home-page", value) => {
-                settings.browser.home_page = value;
-                settings.save_browser(&path)?;
-            }
-            Change::Field("browser-profile-name", _) => return Ok(()),
             Change::Field(id @ ("quick-width" | "quick-height"), value) => {
                 let mut quick = settings.quick_terminal;
                 if id == "quick-width" {
@@ -1540,32 +1494,7 @@ fn change_id(change: &Change) -> &str {
         Change::Binding(id, _) | Change::Unassign(id) => id,
         Change::ShellIntegration(_) => "shell-integration",
         Change::ResumePrograms(_) => "resume-programs",
-        Change::Browser(change) => match change {
-            BrowserChange::Enabled(_) => "browser-enabled",
-            BrowserChange::TerminalLinks(_) => "browser-terminal-links",
-            BrowserChange::SearchEngine(_) => "browser-search-engine",
-            BrowserChange::Import { .. } => "browser-import",
-            BrowserChange::DefaultProfile(_)
-            | BrowserChange::AddProfile(_)
-            | BrowserChange::RenameProfile(..)
-            | BrowserChange::ClearProfile(_)
-            | BrowserChange::DeleteProfile(_) => "browser-profiles",
-        },
     }
-}
-
-fn browser_settings(
-    mut browser: muxy_app_core::settings::BrowserSettings,
-    change: BrowserChange,
-) -> muxy_app_core::settings::BrowserSettings {
-    match change {
-        BrowserChange::Enabled(enabled) => browser.enabled = enabled,
-        BrowserChange::TerminalLinks(enabled) => browser.open_terminal_links = enabled,
-        BrowserChange::SearchEngine(engine) => browser.search_engine = engine,
-        BrowserChange::DefaultProfile(id) => browser.default_profile = id,
-        _ => {}
-    }
-    browser
 }
 
 #[allow(

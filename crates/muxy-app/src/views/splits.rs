@@ -492,7 +492,6 @@ fn pane_name(content: &PaneContent, title: &str) -> SharedString {
         PaneContent::Terminal { .. } => tr!("Terminal"),
         PaneContent::Settings => tr!("Settings"),
         PaneContent::Webview(_) => tr!("Extension"),
-        PaneContent::Browser(_) => tr!("Browser"),
         PaneContent::Servers => tr!("Servers"),
     };
     if title.is_empty() || title == kind.as_ref() {
@@ -518,16 +517,7 @@ fn pane_element(
     cx: &Context<AppModel>,
 ) -> AnyElement {
     let pane = tab.panes.iter().find(|pane| pane.id == id);
-    let name = pane.map_or_else(
-        || tr!("Pane"),
-        |pane| {
-            let title = match pane.content {
-                PaneContent::Browser(_) => model.browser_title(id, cx),
-                _ => None,
-            };
-            pane_name(&pane.content, title.unwrap_or(&pane.title))
-        },
-    );
+    let name = pane.map_or_else(|| tr!("Pane"), |pane| pane_name(&pane.content, &pane.title));
     let group = SharedString::from(format!("pane-{id}"));
     let dimmed =
         model.active_pane().is_some_and(|active| active != id) && model.visible_panes().len() > 1;
@@ -600,30 +590,6 @@ fn pane_content(id: muxy_app_core::PaneId, model: &AppModel, cx: &Context<AppMod
     }
     if let Some(surface) = model.webviews.panes.get(&id) {
         return surface.view.clone().into_any_element();
-    }
-    if let Some(view) = model.browser_view(id) {
-        return view.clone().into_any_element();
-    }
-    if model.state.browser(id).is_some() {
-        let reason = model.browser_unavailable(id).unwrap_or_default();
-        return div()
-            .size_full()
-            .id(SharedString::from(format!("browser-placeholder-{id}")))
-            .debug_selector(|| "browser-placeholder".into())
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |model, _, window, cx| {
-                    model.focus_pane(id, cx);
-                    model.focus_active(window, cx);
-                }),
-            )
-            .child(super::browser::placeholder(
-                &reason,
-                !model.browser_enabled(),
-                &model.theme,
-                model.metrics,
-            ))
-            .into_any_element();
     }
     if let Some(descriptor) = model
         .state

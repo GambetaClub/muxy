@@ -270,20 +270,6 @@ pub(super) fn existing_terminals_button(
         .into_any_element()
 }
 
-pub(super) fn browser_button(model: &AppModel, cx: &mut Context<AppModel>) -> AnyElement {
-    let name = tr!("Open Browser Tab");
-    let tooltip = model.tooltip(name.clone(), ShortcutId::NewBrowserTab);
-    titlebar::icon_button("new-browser-tab", Icon::Globe, tooltip, model)
-        .aria_label(name)
-        .accessibility_id("browser-button")
-        .debug_selector(|| "browser-button".into())
-        .on_click(cx.listener(|model, _, _, cx| {
-            cx.stop_propagation();
-            model.new_browser_tab(cx);
-        }))
-        .into_any_element()
-}
-
 pub(super) fn settings_tooltip(model: &AppModel) -> SharedString {
     model.tooltip(tr!("Settings"), ShortcutId::OpenSettings)
 }

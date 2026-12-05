@@ -797,12 +797,7 @@ impl AppModel {
         self.extensions.logs.append(owner, root.as_deref(), line);
     }
 
-    pub(super) fn authorize_page(
-        &self,
-        owner: &str,
-        verb: &str,
-        args: &Value,
-    ) -> Result<(), String> {
+    pub(super) fn authorize_page(&self, owner: &str, verb: &str) -> Result<(), String> {
         if owner == "foundation" && cfg!(debug_assertions) {
             return Ok(());
         }
@@ -811,7 +806,7 @@ impl AppModel {
             .registry
             .enabled(owner)
             .ok_or("extension is disabled or unloaded")?;
-        if let Some(permission) = required_permission(verb, args)
+        if let Some(permission) = required_permission(verb)
             && !extension.allows(permission)
         {
             return Err(format!("permission denied ({permission})"));
@@ -1013,7 +1008,7 @@ impl AppModel {
             call.reply.send(Err("extension call expired".into()), cx);
             return;
         }
-        if let Err(error) = self.authorize_page(&call.owner, &call.verb, &call.args) {
+        if let Err(error) = self.authorize_page(&call.owner, &call.verb) {
             call.reply.send(Err(error), cx);
             return;
         }

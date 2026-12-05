@@ -36,7 +36,6 @@ fn settings_category(section: &str) -> Result<Category, String> {
         "terminal" => Category::Terminal,
         "keyboard" => Category::Keyboard,
         "commands" => Category::Commands,
-        "browser" => Category::Browser,
         "servers" => Category::Servers,
         "extensions" => Category::Extensions,
         "backup" => Category::Backup,

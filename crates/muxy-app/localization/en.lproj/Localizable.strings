@@ -112,7 +112,6 @@
 "A process is still running in this pane.\nRestarting the terminal ends it." = "A process is still running in this pane.\nRestarting the terminal ends it.";
 "A process is still running in this tab.\nAre you sure you want to close it?" = "A process is still running in this tab.\nAre you sure you want to close it?";
 "A process is still running in this terminal." = "A process is still running in this terminal.";
-"A profile needs a name" = "A profile needs a name";
 "A project is a folder with its own tabs, splits, and worktrees. Switch with a click, and everything is where you left it." = "A project is a folder with its own tabs, splits, and worktrees. Switch with a click, and everything is where you left it.";
 "A prompt is already being rewritten." = "A prompt is already being rewritten.";
 "A sidebar of projects with their worktrees." = "A sidebar of projects with their worktrees.";
@@ -143,7 +142,6 @@
 "Add Font…" = "Add Font…";
 "Add Map" = "Add Map";
 "Add Marketplace" = "Add Marketplace";
-"Add Profile" = "Add Profile";
 "Add Project" = "Add Project";
 "Add Project…" = "Add Project…";
 "Add Prompt" = "Add Prompt";
@@ -344,7 +342,6 @@
 "Branch: %@" = "Branch: %@";
 "Branch: %@, or a numbered one if your fork already has it" = "Branch: %@, or a numbered one if your fork already has it";
 "Bright colors for bold text" = "Bright colors for bold text";
-"Bring history, bookmarks, or sign-ins from a browser on this computer." = "Bring history, bookmarks, or sign-ins from a browser on this computer.";
 "Bring your servers in" = "Bring your servers in";
 "Broadcast to Split Panes" = "Broadcast to Split Panes";
 "Browse" = "Browse";
@@ -356,13 +353,8 @@
 "Browse language extensions…" = "Browse language extensions…";
 "Browse lists extensions from these GitHub repositories. Muxy reviews only the official marketplace. Extensions from others can ask for any permission they list, so add only repositories you trust." = "Browse lists extensions from these GitHub repositories. Muxy reviews only the official marketplace. Extensions from others can ask for any permission they list, so add only repositories you trust.";
 "Browse will also list the extensions published in the GitHub repository %@. Muxy doesn't review them, and each one can ask for the permissions it lists. Install only from people you trust." = "Browse will also list the extensions published in the GitHub repository %@. Muxy doesn't review them, and each one can ask for the permissions it lists. Install only from people you trust.";
-"Browser" = "Browser";
-"Browser Profile" = "Browser Profile";
-"Browser Profile: %@" = "Browser Profile: %@";
-"Browser tabs are not available on this platform yet." = "Browser tabs are not available on this platform yet.";
 "Browses the focused terminal's folder and types the path you pick at the cursor." = "Browses the focused terminal's folder and types the path you pick at the cursor.";
 "Browse…" = "Browse…";
-"Browsing" = "Browsing";
 "Bubble Left" = "Bubble Left";
 "Bubble Left Fill" = "Bubble Left Fill";
 "Building" = "Building";
@@ -370,7 +362,6 @@
 "Building Columns Fill" = "Building Columns Fill";
 "Building Fill" = "Building Fill";
 "Built-in" = "Built-in";
-"Built-in browser is disabled" = "Built-in browser is disabled";
 "Bundled muxy executable is missing" = "Bundled muxy executable is missing";
 "By default, ⌘D splits right, ⌘⇧D splits down, ⌘⌥ plus an arrow moves between panes, and ⌘⇧↩ maximizes or restores the focused pane." = "By default, ⌘D splits right, ⌘⇧D splits down, ⌘⌥ plus an arrow moves between panes, and ⌘⇧↩ maximizes or restores the focused pane.";
 "By default, ⌘I opens Composer to draft prompts with files or images, and ⌘↩ sends it. Send to All Split Panes in its menu targets every split." = "By default, ⌘I opens Composer to draft prompts with files or images, and ⌘↩ sends it. Send to All Split Panes in its menu targets every split.";
@@ -445,12 +436,9 @@
 "Clean" = "Clean";
 "Clear" = "Clear";
 "Clear After Sending" = "Clear After Sending";
-"Clear Data" = "Clear Data";
-"Clear Data for %@" = "Clear Data for %@";
 "Clear Screen" = "Clear Screen";
 "Clear after sending" = "Clear after sending";
 "Clear all" = "Clear all";
-"Clear data for “%@”?" = "Clear data for “%@”?";
 "Clear on Close" = "Clear on Close";
 "Clear on close" = "Clear on close";
 "Clear screen" = "Clear screen";
@@ -459,11 +447,9 @@
 "Clear selection when typing" = "Clear selection when typing";
 "Clear the draft only after every terminal confirms delivery." = "Clear the draft only after every terminal confirms delivery.";
 "Cleared" = "Cleared";
-"Cleared browsing data for “%@”" = "Cleared browsing data for “%@”";
 "Clearing…" = "Clearing…";
 "Click Server in the status bar to connect, restart, or stop the background server. Restarting or stopping ends every terminal on this Mac." = "Click Server in the status bar to connect, restart, or stop the background server. Restarting or stopping ends every terminal on this Mac.";
 "Click a shortcut to record it. Escape cancels. Conflicts in the same context must be resolved first." = "Click a shortcut to record it. Escape cancels. Conflicts in the same context must be resolved first.";
-"Click an element to copy its HTML and text. Press Escape to cancel" = "Click an element to copy its HTML and text. Press Escape to cancel";
 "Clients" = "Clients";
 "Clipboard changed during capture. Try again." = "Clipboard changed during capture. Try again.";
 "Clipboard changed during submission; sending stopped." = "Clipboard changed during submission; sending stopped.";
@@ -522,7 +508,6 @@
 "Command Line Tool Installed" = "Command Line Tool Installed";
 "Command Palette…" = "Command Palette…";
 "Command palette" = "Command palette";
-"Command-click a web link in a terminal to open it in a browser tab instead of your system browser." = "Command-click a web link in a terminal to open it in a browser tab instead of your system browser.";
 "Commands" = "Commands";
 "Commands and file or Git changes ask for permission when used." = "Commands and file or Git changes ask for permission when used.";
 "Commands run in the new worktree. Review project commands before enabling them." = "Commands run in the new worktree. Review project commands before enabling them.";
@@ -578,16 +563,13 @@
 "Continue" = "Continue";
 "Continue with Agent…" = "Continue with Agent…";
 "Controls the scale of the app interface." = "Controls the scale of the app interface.";
-"Cookies" = "Cookies";
 "Copied image is larger than 25 MiB" = "Copied image is larger than 25 MiB";
 "Copied the path" = "Copied the path";
 "Copied the update command" = "Copied the update command";
 "Copied to clipboard" = "Copied to clipboard";
-"Copied!" = "Copied!";
 "Copy" = "Copy";
 "Copy Link" = "Copy Link";
 "Copy My Pair Link" = "Copy My Pair Link";
-"Copy Page Address" = "Copy Page Address";
 "Copy Path" = "Copy Path";
 "Copy Project Path" = "Copy Project Path";
 "Copy Update Command" = "Copy Update Command";
@@ -722,7 +704,6 @@
 "Delete Group…" = "Delete Group…";
 "Delete Workspace?" = "Delete Workspace?";
 "Delete Workspace…" = "Delete Workspace…";
-"Delete “%@”?" = "Delete “%@”?";
 "Delete “%@”? Its projects will not be removed." = "Delete “%@”? Its projects will not be removed.";
 "Delete “%@”? Its servers will not be removed." = "Delete “%@”? Its servers will not be removed.";
 "Deny & Remember" = "Deny & Remember";
@@ -769,7 +750,6 @@
 "Drag to reposition, scroll to zoom" = "Drag to reposition, scroll to zoom";
 "Draw terminal text with a heavier stroke." = "Draw terminal text with a heavier stroke.";
 "Each marketplace.screenshots entry must be a file path." = "Each marketplace.screenshots entry must be a file path.";
-"Each profile keeps its own cookies, cache, history, and logins. Pick a profile per tab from the browser toolbar." = "Each profile keeps its own cookies, cache, history, and logins. Pick a profile per tab from the browser toolbar.";
 "Each project keeps its own draft, even across restarts." = "Each project keeps its own draft, even across restarts.";
 "Edit" = "Edit";
 "Edit %@" = "Edit %@";
@@ -783,8 +763,6 @@
 "Edit…" = "Edit…";
 "Enable" = "Enable";
 "Enable Quick Terminal" = "Enable Quick Terminal";
-"Enable built-in browser" = "Enable built-in browser";
-"Enable it in Settings → Browser." = "Enable it in Settings → Browser.";
 "Enable working-directory tracking and prompt navigation in new sessions." = "Enable working-directory tracking and prompt navigation in new sessions.";
 "Enabled" = "Enabled";
 "Enabling…" = "Enabling…";
@@ -870,7 +848,6 @@
 "Find and install language packs in Extensions." = "Find and install language packs in Extensions.";
 "Find in Terminal" = "Find in Terminal";
 "Find in terminal…" = "Find in terminal…";
-"Find on page" = "Find on page";
 "Find them later" = "Find them later";
 "Finder…" = "Finder…";
 "Finding SSH key…" = "Finding SSH key…";
@@ -882,7 +859,6 @@
 "Flag Fill" = "Flag Fill";
 "Float Pane" = "Float Pane";
 "Float Panel" = "Float Panel";
-"Focus Address Bar" = "Focus Address Bar";
 "Focus Current Project" = "Focus Current Project";
 "Focus Next Pane" = "Focus Next Pane";
 "Focus Pane Down" = "Focus Pane Down";
@@ -965,12 +941,10 @@
 "Hides the panel" = "Hides the panel";
 "Hides when it loses focus" = "Hides when it loses focus";
 "Hiding apps is not available on this platform." = "Hiding apps is not available on this platform.";
-"History & Bookmarks" = "History & Bookmarks";
 "History budget is too large" = "History budget is too large";
 "History budget per session (MiB)" = "History budget per session (MiB)";
 "Home" = "Home";
 "Home directory unavailable" = "Home directory unavailable";
-"Home page" = "Home page";
 "Homepage" = "Homepage";
 "Horizontal padding (points)" = "Horizontal padding (points)";
 "Host" = "Host";
@@ -989,18 +963,13 @@
 "Ignore Case" = "Ignore Case";
 "Ignore key" = "Ignore key";
 "Image submission" = "Image submission";
-"Import %@ from %@" = "Import %@ from %@";
 "Import cancelled." = "Import cancelled.";
 "Import from Muxy 1.x" = "Import from Muxy 1.x";
-"Import from another browser" = "Import from another browser";
 "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings." = "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings.";
 "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder." = "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder.";
 "Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped." = "Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped.";
-"Imported %lld cookies from %@ into “%@”" = "Imported %lld cookies from %@ into “%@”";
 "Imported %lld supported 1.x items." = "Imported %lld supported 1.x items.";
-"Imported %lld visits and %lld bookmarks from %@" = "Imported %lld visits and %lld bookmarks from %@";
 "Imported settings" = "Imported settings";
-"Imports go into the default profile. Cookies bring your sign-ins; macOS may ask to allow access to the browser's key." = "Imports go into the default profile. Cookies bring your sign-ins; macOS may ask to allow access to the browser's key.";
 "In a Git project, click Commit in the status bar. Choose the AI CLI, whether to include unstaged changes, and whether to push. The CLI writes the message and Muxy commits." = "In a Git project, click Commit in the status bar. Choose the AI CLI, whether to include unstaged changes, and whether to push. The CLI writes the message and Muxy commits.";
 "In a Git project, right-click the project and choose Worktrees → Show Worktrees, then New Worktree…, to work on a branch in its own folder with its own tabs." = "In a Git project, right-click the project and choose Worktrees → Show Worktrees, then New Worktree…, to work on a branch in its own folder with its own tabs.";
 "Inactive" = "Inactive";
@@ -1136,11 +1105,8 @@
 "MUXY TIP" = "MUXY TIP";
 "Made for AI coding agents" = "Made for AI coding agents";
 "Magnifying Glass" = "Magnifying Glass";
-"Make %@ Default" = "Make %@ Default";
-"Make Default" = "Make Default";
 "Make it yours" = "Make it yours";
 "Manage Extensions" = "Manage Extensions";
-"Manage Profiles…" = "Manage Profiles…";
 "Manage Servers" = "Manage Servers";
 "Manage Servers…" = "Manage Servers…";
 "Manage extensions marketplace installed unpacked" = "Manage extensions marketplace installed unpacked";
@@ -1227,7 +1193,6 @@
 "Never connected" = "Never connected";
 "New Branch" = "New Branch";
 "New Branch…" = "New Branch…";
-"New Browser Tab" = "New Browser Tab";
 "New Extension" = "New Extension";
 "New Group" = "New Group";
 "New Group…" = "New Group…";
@@ -1282,7 +1247,6 @@
 "No matching worktrees" = "No matching worktrees";
 "No notification service is running on this desktop." = "No notification service is running on this desktop.";
 "No opener supports this resource" = "No opener supports this resource";
-"No other browsers were found on this computer." = "No other browsers were found on this computer.";
 "No other terminals in this project" = "No other terminals in this project";
 "No output yet. Logs are also written to %@." = "No output yet. Logs are also written to %@.";
 "No owner" = "No owner";
@@ -1302,7 +1266,6 @@
 "Not assigned" = "Not assigned";
 "Not available in Muxy 2 (%lld): %@" = "Not available in Muxy 2 (%lld): %@";
 "Not connected" = "Not connected";
-"Not found" = "Not found";
 "Not installed" = "Not installed";
 "Not installed yet" = "Not installed yet";
 "Not listening: %@" = "Not listening: %@";
@@ -1328,9 +1291,7 @@
 "Only hidden files. Type . to list them." = "Only hidden files. Type . to list them.";
 "Open" = "Open";
 "Open %@ with…" = "Open %@ with…";
-"Open Browser Tab" = "Open Browser Tab";
 "Open Login Items" = "Open Login Items";
-"Open Page in Default Browser" = "Open Page in Default Browser";
 "Open Project" = "Open Project";
 "Open Project in %@" = "Open Project in %@";
 "Open Project in Default App" = "Open Project in Default App";
@@ -1338,18 +1299,13 @@
 "Open Pull Request" = "Open Pull Request";
 "Open Quick Terminal" = "Open Quick Terminal";
 "Open Quick Terminal settings" = "Open Quick Terminal settings";
-"Open Web Inspector" = "Open Web Inspector";
 "Open a Copy" = "Open a Copy";
 "Open a live terminal before sending." = "Open a live terminal before sending.";
 "Open a new terminal tab to start working in this project." = "Open a new terminal tab to start working in this project.";
 "Open configuration files in the system editor. After editing app settings, run muxy config reload or restart Muxy. Terminal settings reload when Muxy or Settings becomes active." = "Open configuration files in the system editor. After editing app settings, run muxy config reload or restart Muxy. Terminal settings reload when Muxy or Settings becomes active.";
-"Open in Default Browser" = "Open in Default Browser";
-"Open in External Browser" = "Open in External Browser";
 "Open on GitHub" = "Open on GitHub";
-"Open terminal links in the browser" = "Open terminal links in the browser";
 "Open the composer" = "Open the composer";
 "Open the same terminal from several apps at once." = "Open the same terminal from several apps at once.";
-"Open web pages in browser tabs and let muxy browser commands drive them." = "Open web pages in browser tabs and let muxy browser commands drive them.";
 "Open with" = "Open with";
 "OpenType features separated by commas, such as ss01 or zero. Put a minus before one to turn it off, such as -calt." = "OpenType features separated by commas, such as ss01 or zero. Put a minus before one to turn it off, such as -calt.";
 "Opened a pull request from %@." = "Opened a pull request from %@.";
@@ -1358,7 +1314,6 @@
 "Opener timed out" = "Opener timed out";
 "Opening PR" = "Opening PR";
 "Opens Settings" = "Opens Settings";
-"Opens the browser tab's page in the default browser." = "Opens the browser tab's page in the default browser.";
 "Opens the list of servers in the command palette." = "Opens the list of servers in the command palette.";
 "Optical Disc" = "Optical Disc";
 "Optical Disc Fill" = "Optical Disc Fill";
@@ -1376,8 +1331,6 @@
 "PR #%lld" = "PR #%lld";
 "PRIMARY" = "PRIMARY";
 "Padding color" = "Padding color";
-"Page Back" = "Page Back";
-"Page Forward" = "Page Forward";
 "Paintpalette" = "Paintpalette";
 "Pair" = "Pair";
 "Pair Another Phone" = "Pair Another Phone";
@@ -1458,9 +1411,6 @@
 "Previous match" = "Previous match";
 "Previous screenshot" = "Previous screenshot";
 "Productivity" = "Productivity";
-"Profile name" = "Profile name";
-"Profiles" = "Profiles";
-"Profiles keep cookies and logins apart. New tabs use the default profile." = "Profiles keep cookies and logins apart. New tabs use the default profile.";
 "Program names that may resume, separated by commas. Others start a plain shell." = "Program names that may resume, separated by commas. Others start a plain shell.";
 "Programs to resume" = "Programs to resume";
 "Project" = "Project";
@@ -1547,7 +1497,6 @@
 "Registered file types" = "Registered file types";
 "Reload" = "Reload";
 "Reload Configuration" = "Reload Configuration";
-"Reload Page" = "Reload Page";
 "Reload terminal settings" = "Reload terminal settings";
 "Reloaded" = "Reloaded";
 "Reloading…" = "Reloading…";
@@ -1580,7 +1529,6 @@
 "Remove…" = "Remove…";
 "Removing worktree" = "Removing worktree";
 "Removing…" = "Removing…";
-"Rename %@ to Name Below" = "Rename %@ to Name Below";
 "Rename Group" = "Rename Group";
 "Rename Group…" = "Rename Group…";
 "Rename Project" = "Rename Project";
@@ -1590,7 +1538,6 @@
 "Rename Workspace" = "Rename Workspace";
 "Rename Workspace…" = "Rename Workspace…";
 "Rename Worktree…" = "Rename Worktree…";
-"Rename to Name Below" = "Rename to Name Below";
 "Rename…" = "Rename…";
 "Replace" = "Replace";
 "Replaces the 16 ANSI colors. Leave a color empty to use the theme." = "Replaces the 16 ANSI colors. Leave a color empty to use the theme.";
@@ -1604,7 +1551,6 @@
 "Reset Font Size" = "Reset Font Size";
 "Reset Notifications" = "Reset Notifications";
 "Reset Notifications for %@?" = "Reset Notifications for %@?";
-"Reset Page Zoom" = "Reset Page Zoom";
 "Reset Tab Title" = "Reset Tab Title";
 "Reset Terminal Settings?" = "Reset Terminal Settings?";
 "Reset Title" = "Reset Title";
@@ -1699,7 +1645,6 @@
 "Search branches…" = "Search branches…";
 "Search changes…" = "Search changes…";
 "Search commands…" = "Search commands…";
-"Search engine" = "Search engine";
 "Search extensions…" = "Search extensions…";
 "Search folders on %@ or enter a path…" = "Search folders on %@ or enter a path…";
 "Search folders or enter a path…" = "Search folders or enter a path…";
@@ -1707,7 +1652,6 @@
 "Search languages…" = "Search languages…";
 "Search openers…" = "Search openers…";
 "Search options…" = "Search options…";
-"Search or enter address" = "Search or enter address";
 "Search projects, folders or enter a path…" = "Search projects, folders or enter a path…";
 "Search projects, or folders on %@…" = "Search projects, or folders on %@…";
 "Search providers…" = "Search providers…";
@@ -1716,9 +1660,7 @@
 "Search settings…" = "Search settings…";
 "Search sidebars…" = "Search sidebars…";
 "Search symbols…" = "Search symbols…";
-"Search with %@ or enter a website address." = "Search with %@ or enter a website address.";
 "Search worktrees…" = "Search worktrees…";
-"Searches typed in the address bar use this engine." = "Searches typed in the address bar use this engine.";
 "Search…" = "Search…";
 "Sections" = "Sections";
 "Sections of %@" = "Sections of %@";
@@ -1729,7 +1671,6 @@
 "Select a local project to browse its saved agent sessions." = "Select a local project to browse its saved agent sessions.";
 "Select a project folder" = "Select a project folder";
 "Select all" = "Select all";
-"Select an element to copy its HTML and text" = "Select an element to copy its HTML and text";
 "Selection" = "Selection";
 "Selection color" = "Selection color";
 "Selection text color" = "Selection text color";
@@ -1880,7 +1821,6 @@
 "Stop the Server on %@?" = "Stop the Server on %@?";
 "Stopped" = "Stopped";
 "Stopping…" = "Stopping…";
-"Suggestions" = "Suggestions";
 "Swatchpalette" = "Swatchpalette";
 "Switch Project…" = "Switch Project…";
 "Switch Workspace…" = "Switch Workspace…";
@@ -1918,7 +1858,6 @@
 "Text" = "Text";
 "Text color" = "Text color";
 "Text to send. Write special keys as escapes, such as \\e for Escape or \\x01 for Control-A." = "Text to send. Write special keys as escapes, such as \\e for Escape or \\x01 for Control-A.";
-"That browser is no longer available" = "That browser is no longer available";
 "The %@ shortcut conflicts with Quick Terminal" = "The %@ shortcut conflicts with Quick Terminal";
 "The AI provider returned an empty commit message" = "The AI provider returned an empty commit message";
 "The AI provider returned an empty pull request title" = "The AI provider returned an empty pull request title";
@@ -1934,14 +1873,12 @@
 "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions." = "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions.";
 "The backup does not contain settings.toml" = "The backup does not contain settings.toml";
 "The branch changed. Try again." = "The branch changed. Try again.";
-"The built-in browser is off. Browser tabs and browser commands are disabled, and terminal links open in your system browser." = "The built-in browser is off. Browser tabs and browser commands are disabled, and terminal links open in your system browser.";
 "The client disconnects now and must be paired again to reconnect." = "The client disconnects now and must be paired again to reconnect.";
 "The command path changed during installation; try again." = "The command path changed during installation; try again.";
 "The composer is empty. Write a prompt, then try again." = "The composer is empty. Write a prompt, then try again.";
 "The composer open over two terminals, with a prompt being written." = "The composer open over two terminals, with a prompt being written.";
 "The computer at this link isn't the one that made it. Copy the link again from its Settings → Servers." = "The computer at this link isn't the one that made it. Copy the link again from its Settings → Servers.";
 "The connection closed before the server confirmed it stopped, so it may still be running." = "The connection closed before the server confirmed it stopped, so it may still be running.";
-"The default profile can't be deleted" = "The default profile can't be deleted";
 "The desktop app, terminal UI, command line, and phone all connected to one server." = "The desktop app, terminal UI, command line, and phone all connected to one server.";
 "The desktop refused a notification: %@" = "The desktop refused a notification: %@";
 "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer." = "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer.";
@@ -1969,7 +1906,6 @@
 "The marketplace icon must be an SVG, or a square PNG of at least 256×256." = "The marketplace icon must be an SVG, or a square PNG of at least 256×256.";
 "The other computer accepted the pairing, but it couldn't be saved: %@. Fix that and pair again with the same link." = "The other computer accepted the pairing, but it couldn't be saved: %@. Fix that and pair again with the same link.";
 "The package name must start with a-z or 0-9, and may only use a-z, 0-9, dots and dashes." = "The package name must start with a-z or 0-9, and may only use a-z, 0-9, dots and dashes.";
-"The page new browser tabs open to. Leave it empty for the start page." = "The page new browser tabs open to. Leave it empty for the start page.";
 "The pairing code is too long to show." = "The pairing code is too long to show.";
 "The project directory isn't available on this Mac" = "The project directory isn't available on this Mac";
 "The project or home directory could not be found." = "The project or home directory could not be found.";
@@ -2031,16 +1967,13 @@
 "This link is for %@, which is already listed. Pair it again from its own Edit… form." = "This link is for %@, which is already listed. Pair it again from its own Edit… form.";
 "This link is for a server Muxy isn't connected to." = "This link is for a server Muxy isn't connected to.";
 "This opens a public pull request against %@ from your GitHub account, %@. Maintainers review it, and once merged it is listed for everyone." = "This opens a public pull request against %@ from your GitHub account, %@. Maintainers review it, and once merged it is listed for everyone.";
-"This page can't be opened" = "This page can't be opened";
 "This path can't be typed safely into the program running here." = "This path can't be typed safely into the program running here.";
 "This path is a file. Choose a folder for the project." = "This path is a file. Choose a folder for the project.";
-"This permanently deletes the profile's cookies, history, and browsing data. Its tabs use the default profile." = "This permanently deletes the profile's cookies, history, and browsing data. Its tabs use the default profile.";
 "This project’s folder could not be found. Remove the project from the sidebar to clear its tabs." = "This project’s folder could not be found. Remove the project from the sidebar to clear its tabs.";
 "This prompt overrides Settings → AI only for this project." = "This prompt overrides Settings → AI only for this project.";
 "This remote server is no longer listed" = "This remote server is no longer listed";
 "This server can’t move terminals between projects. Update it, then try again." = "This server can’t move terminals between projects. Update it, then try again.";
 "This session is no longer available. Refresh the session list." = "This session is no longer available. Refresh the session list.";
-"This signs out and removes all cookies, cache, history, and logins for this profile, including imported ones." = "This signs out and removes all cookies, cache, history, and logins for this profile, including imported ones.";
 "This terminal's folder isn't known yet." = "This terminal's folder isn't known yet.";
 "This terminal's shell can't be sent file paths safely." = "This terminal's shell can't be sent file paths safely.";
 "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers." = "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers.";
@@ -2176,7 +2109,6 @@
 "Watch agents, answer their questions, and type from your phone. It connects straight to your computer, with no cloud and no account." = "Watch agents, answer their questions, and type from your phone. It connects straight to your computer, with no cloud and no account.";
 "Waveform" = "Waveform";
 "Waveform Path" = "Waveform Path";
-"Web Inspector" = "Web Inspector";
 "Web content process terminated" = "Web content process terminated";
 "Welcome Tour" = "Welcome Tour";
 "Welcome to Muxy" = "Welcome to Muxy";
@@ -2219,9 +2151,7 @@
 "Your terminals live on a server" = "Your terminals live on a server";
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
-"Zoom In Page" = "Zoom In Page";
 "Zoom Out" = "Zoom Out";
-"Zoom Out Page" = "Zoom Out Page";
 "Zoomed" = "Zoomed";
 "add project" = "add project";
 "allow" = "allow";
@@ -2235,16 +2165,6 @@
 "archive size does not match the marketplace" = "archive size does not match the marketplace";
 "blocked" = "blocked";
 "blocks all %@" = "blocks all %@";
-"browser back" = "browser back";
-"browser copy url" = "browser copy url";
-"browser focus address" = "browser focus address";
-"browser forward" = "browser forward";
-"browser inspect" = "browser inspect";
-"browser open externally" = "browser open externally";
-"browser reload" = "browser reload";
-"browser zoom in" = "browser zoom in";
-"browser zoom out" = "browser zoom out";
-"browser zoom reset" = "browser zoom reset";
 "button activate" = "button activate";
 "by %@" = "by %@";
 "clear screen" = "clear screen";
@@ -2326,7 +2246,6 @@
 "muxy command" = "muxy command";
 "navigate back" = "navigate back";
 "navigate forward" = "navigate forward";
-"new browser tab" = "new browser tab";
 "new home tab" = "new home tab";
 "new tab" = "new tab";
 "new tab in project" = "new tab in project";

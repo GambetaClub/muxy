@@ -59,8 +59,7 @@ fn one_x_settings_keep_unrelated_preferences_and_skip_unsupported_values() {
 fn shortcuts_and_commands_migrate_without_running_commands() {
     let source = json!({
         "shortcuts.app": {
-            "newTab": {"key":"n", "modifiers":1_048_576},
-            "newBrowserTab": {"key":"b", "modifiers":1_048_576}
+            "newTab": {"key":"n", "modifiers":1_048_576}
         },
         "shortcuts.customCommands": {
             "prefixCombo":{"key":"", "modifiers":0},
@@ -84,14 +83,6 @@ fn shortcuts_and_commands_migrate_without_running_commands() {
             .keymap
             .binding(&settings.commands[0].shortcut_id())
             .is_some()
-    );
-    assert_eq!(
-        settings.keymap.binding("new_browser_tab").unwrap().as_str(),
-        if cfg!(target_os = "macos") {
-            "cmd-b"
-        } else {
-            "ctrl-b"
-        }
     );
     assert!(report.skipped.is_empty());
 }

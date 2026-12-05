@@ -35,14 +35,12 @@ macro_rules! callback {
     }};
 }
 
-pub(super) mod browser;
 mod input;
 
 pub(super) struct Setup {
     pub(super) id: u64,
     pub(super) url: String,
     pub(super) source: Option<Source>,
-    pub(super) browser: Option<browser::Setup>,
     pub(super) script: String,
     pub(super) background: Option<Rgba>,
     pub(super) events: Events,
@@ -185,30 +183,12 @@ impl Runtime {
         #[allow(clippy::cast_possible_truncation, reason = "Linux desktops are 64-bit")]
         let data = setup.id as usize;
         let page = unsafe {
-            let browser = match setup
-                .browser
-                .map(|setup| browser::State::new(self, &setup))
-                .transpose()
-            {
-                Ok(browser) => browser,
-                Err(error) => {
-                    setup.events.browser(polybrowser::BrowserEvent::LoadFailed {
-                        url: setup.url,
-                        error: error.to_string(),
-                    });
-                    return;
-                }
-            };
-            let context = browser
-                .as_ref()
-                .map_or_else(|| self.context(), browser::State::context);
-            let (manager, view) = web_view(g, context, data, browser.is_some());
+            let (manager, view) = web_view(g, self.context(), data);
             let window = offscreen_window(g, view, setup.background, data);
             Rc::new(Page {
                 id: setup.id,
                 token: token(),
                 source: setup.source,
-                browser,
                 events: setup.events,
                 shared: setup.shared,
                 worker,
@@ -233,18 +213,7 @@ impl Runtime {
             })
         };
         self.pages.borrow_mut().insert(page.id, page.clone());
-        if page.browser.is_some() {
-            if let Err(failure) = page.install_browser(self) {
-                page.events.browser(polybrowser::BrowserEvent::LoadFailed {
-                    url: setup.url,
-                    error: failure.to_string(),
-                });
-                self.close(page.id);
-                return;
-            }
-        } else {
-            page.install(self, &setup.script);
-        }
+        page.install(self, &setup.script);
         let url = cstring(&setup.url);
         unsafe { g.webkit_web_view_load_uri(page.view, url.as_ptr()) };
     }
@@ -269,12 +238,7 @@ impl Runtime {
             g.webkit_web_view_stop_loading(page.view);
             g.gtk_widget_destroy(page.window);
             g.g_object_unref(page.manager);
-            if !self
-                .pages
-                .borrow()
-                .values()
-                .any(|page| page.browser.is_none())
-            {
+            if self.pages.borrow().is_empty() {
                 let context = self.context.replace(ptr::null_mut());
                 if !context.is_null() {
                     g.g_object_unref(context);
@@ -383,18 +347,14 @@ unsafe fn web_context(g: &Api, data: Option<&Path>) -> gpointer {
     }
 }
 
-unsafe fn web_view(g: &Api, context: gpointer, data: usize, browser: bool) -> (gpointer, gpointer) {
+unsafe fn web_view(g: &Api, context: gpointer, data: usize) -> (gpointer, gpointer) {
     unsafe {
         let manager = g.webkit_user_content_manager_new();
         let handler = cstring(rules::HANDLER);
         g.webkit_user_content_manager_register_script_message_handler_with_reply(
             manager,
             handler.as_ptr(),
-            if browser {
-                c"muxy-browser".as_ptr()
-            } else {
-                ptr::null()
-            },
+            ptr::null(),
         );
         let signal = cstring(&format!(
             "script-message-with-reply-received::{}",
@@ -592,7 +552,6 @@ pub(super) struct Page {
     id: u64,
     token: String,
     source: Option<Source>,
-    browser: Option<browser::State>,
     events: Events,
     shared: Arc<Shared>,
     worker: Option<WorkerPool>,
@@ -701,9 +660,6 @@ impl Page {
     }
 
     fn retire(&self, g: &Api) {
-        if let Some(browser) = &self.browser {
-            browser.cancel(g);
-        }
         let message = cstring(rules::DOCUMENT_RETIRED);
         for pending in self.replies.take().into_values() {
             unsafe {
@@ -759,11 +715,7 @@ impl Page {
                 self.view,
                 script.as_ptr(),
                 -1,
-                if self.browser.is_some() {
-                    c"muxy-browser".as_ptr()
-                } else {
-                    ptr::null()
-                },
+                ptr::null(),
                 ptr::null(),
                 ptr::null_mut(),
                 None,
@@ -814,14 +766,7 @@ impl Page {
             self.size.set((width, height));
             g.gtk_widget_set_size_request(self.view, units(width), units(height));
             g.gtk_window_resize(self.window, units(width), units(height));
-            g.webkit_web_view_set_zoom_level(
-                self.view,
-                f64::from(scale) / unit
-                    * self
-                        .browser
-                        .as_ref()
-                        .map_or(1.0, |browser| browser.zoom.get()),
-            );
+            g.webkit_web_view_set_zoom_level(self.view, f64::from(scale) / unit);
         }
     }
 
@@ -839,15 +784,6 @@ impl Page {
             return;
         }
         let g = runtime.g;
-        if let Some(browser) = &self.browser
-            && let Some(native) = browser.native.borrow().as_ref()
-        {
-            if !visible {
-                self.focus(runtime, false);
-            }
-            native.set_visible(visible);
-            return;
-        }
         unsafe {
             if visible {
                 g.gtk_widget_show(self.view);
@@ -1447,7 +1383,7 @@ unsafe extern "C" fn on_message(
             g.g_object_unref(document);
             stamp.as_deref() == Some(page.token.as_str())
         };
-        if !stamped || (page.browser.is_none() && !page.shows_own_document(g)) {
+        if !stamped || !page.shows_own_document(g) {
             return reject(rules::NOT_MAIN_DOCUMENT);
         }
         let copied = g.jsc_value_object_get_property(value, c"copied".as_ptr());
@@ -1463,9 +1399,6 @@ unsafe extern "C" fn on_message(
             g.webkit_script_message_reply_return_value(reply, done);
             g.g_object_unref(done);
             return TRUE;
-        }
-        if page.browser.is_some() {
-            return reject(rules::NOT_MAIN_DOCUMENT);
         }
         let body = g.jsc_value_object_get_property(value, c"body".as_ptr());
         let json = owned(g, g.jsc_value_to_json(body, 0));
@@ -1512,11 +1445,6 @@ unsafe extern "C" fn on_policy(
         return FALSE;
     };
     unsafe {
-        if let Some((runtime, page)) = target(data)
-            && page.browser.is_some()
-        {
-            return page.browser_policy(&runtime, decision, kind);
-        }
         let allowed = match kind {
             ffi::POLICY_NAVIGATION_ACTION => target(data).is_some_and(|(_, page)| {
                 let action = g.webkit_navigation_policy_decision_get_navigation_action(decision);
@@ -1554,10 +1482,6 @@ unsafe extern "C" fn on_load_changed(_view: gpointer, event: c_int, data: gpoint
     };
     match event {
         ffi::LOAD_STARTED => {
-            if let Some(browser) = &page.browser {
-                browser.cancel(runtime.g);
-            }
-            page.browser_load(runtime.g, event);
             page.committed.set(false);
             page.failed.set(false);
         }
@@ -1565,11 +1489,9 @@ unsafe extern "C" fn on_load_changed(_view: gpointer, event: c_int, data: gpoint
             page.retire(runtime.g);
             page.shared.generation.fetch_add(1, Ordering::AcqRel);
             page.committed.set(true);
-            page.browser_load(runtime.g, event);
             let _ = page.events.try_send(Event::Navigated);
         }
         ffi::LOAD_FINISHED if page.committed.get() && !page.failed.get() => {
-            page.browser_load(runtime.g, event);
             let _ = page.events.try_send(Event::Loaded);
         }
         _ => {}
@@ -1579,7 +1501,7 @@ unsafe extern "C" fn on_load_changed(_view: gpointer, event: c_int, data: gpoint
 unsafe extern "C" fn on_load_failed(
     _view: gpointer,
     _event: c_int,
-    url: *const c_char,
+    _url: *const c_char,
     error: *const GError,
     data: gpointer,
 ) -> gboolean {
@@ -1594,10 +1516,6 @@ unsafe extern "C" fn on_load_failed(
             || (error.domain == g.webkit_policy_error_quark()
                 && error.code == ffi::POLICY_ERROR_INTERRUPTED);
         if !stopped {
-            page.events.browser(polybrowser::BrowserEvent::LoadFailed {
-                url: text(url).unwrap_or_default(),
-                error: text(error.message).unwrap_or_default(),
-            });
             let _ = page
                 .events
                 .try_send(Event::Failed(text(error.message).unwrap_or_default()));
@@ -1611,10 +1529,6 @@ unsafe extern "C" fn on_terminated(_view: gpointer, _reason: c_int, data: gpoint
         return;
     };
     page.retire(runtime.g);
-    page.events.browser(polybrowser::BrowserEvent::LoadFailed {
-        url: page.browser_url(runtime.g),
-        error: tr!("Web content process terminated").to_string(),
-    });
     let _ = page.events.try_send(Event::Failed(
         tr!("Web content process terminated").to_string(),
     ));
@@ -1659,36 +1573,11 @@ unsafe extern "C" fn on_tooltip(
 
 unsafe extern "C" fn on_context_menu(
     _view: gpointer,
-    menu: gpointer,
-    event: gpointer,
+    _menu: gpointer,
+    _event: gpointer,
     _hit: gpointer,
-    data: gpointer,
+    _data: gpointer,
 ) -> gboolean {
-    if let Some((runtime, page)) = target(data)
-        && page.visible.get()
-        && let Events::Browser(sender, _) = &page.events
-    {
-        if unsafe { runtime.g.webkit_context_menu_get_n_items(menu) } == 0 {
-            return TRUE;
-        }
-        let (mut x, mut y) = (0.0, 0.0);
-        if !event.is_null() {
-            unsafe {
-                runtime
-                    .g
-                    .gdk_event_get_coords(event, &raw mut x, &raw mut y)
-            };
-        }
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "Coordinates in page points"
-        )]
-        let position = point(
-            px((x * page.unit.get() / page.scale.get()) as f32),
-            px((y * page.unit.get() / page.scale.get()) as f32),
-        );
-        let _ = sender.try_send(crate::browser::Event::ContextMenu(position));
-    }
     TRUE
 }
 

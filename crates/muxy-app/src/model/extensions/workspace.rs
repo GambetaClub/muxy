@@ -440,7 +440,6 @@ impl AppModel {
                             .map(|pane| &pane.content)
                         {
                             Some(PaneContent::Webview(_)) => "extensionWebView",
-                            Some(PaneContent::Browser(_)) => "browser",
                             _ => "terminal",
                         };
                         json!({
@@ -558,8 +557,6 @@ impl AppModel {
                     .map(|_| ())
                     .ok_or_else(|| format!("extension '{id}' has no tab type '{tab_type}'"))
             }
-            Some("browser") if self.browser_enabled() => Ok(()),
-            Some("browser") => Err("the built-in browser is disabled".into()),
             _ => Err("invalid open tab request: unknown kind".into()),
         }
     }
@@ -606,24 +603,6 @@ impl AppModel {
                 )?
                 .ok_or_else(|| muxy_ui::tr!("Could not save tabs").to_string())?;
             return Ok(json!(tab.to_string()));
-        }
-        if args["kind"] == "browser" {
-            let url = match args["url"].as_str().filter(|url| !url.trim().is_empty()) {
-                Some(input) => Some(self.settings.browser.resolve(input).ok_or("invalid url")?),
-                None => self.settings.browser.home_url(),
-            };
-            let pane = self.open_browser(
-                crate::model::browsers::OpenBrowser {
-                    url,
-                    profile: None,
-                    project: self.state.current_project().id,
-                    split: false,
-                    select: true,
-                    focus_address: false,
-                },
-                cx,
-            )?;
-            return Ok(json!(self.state.pane_tab(pane).map(|tab| tab.to_string())));
         }
         let target = &args["extension"];
         let (id, tab_type) = (

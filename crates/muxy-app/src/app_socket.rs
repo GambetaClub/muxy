@@ -6,9 +6,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use gpui::{Context, Task, Window};
 use muxy_app_core::browser::api::{Request, encode_reply};
 use muxy_protocol::transport::{LocalListener, LocalStream};
 use serde_json::Value;
+
+use crate::model::AppModel;
 
 const CONCURRENT: usize = 16;
 
@@ -38,7 +41,7 @@ pub(crate) fn listen(path: &Path) -> io::Result<(AppSocket, async_channel::Recei
     if LocalStream::connect(path).is_ok() {
         return Err(io::Error::new(
             io::ErrorKind::AddrInUse,
-            "another Muxy app answers browser commands",
+            "another Muxy app answers muxy commands",
         ));
     }
     let _ = std::fs::remove_file(path);
@@ -99,4 +102,55 @@ fn answer(mut stream: LocalStream, requests: &async_channel::Sender<Incoming>) -
     };
     stream.write_all(&encode_reply(&result))?;
     stream.flush()
+}
+
+impl AppModel {
+    pub(crate) fn start_app_socket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let path = muxy_app_core::browser::api::socket_path(
+            self.path.parent().unwrap_or_else(|| Path::new(".")),
+        );
+        let (socket, requests) = match listen(&path) {
+            Ok(listening) => listening,
+            Err(error) => {
+                crate::diagnostics::event("app.socket", format_args!("error={error}"));
+                return;
+            }
+        };
+        self.app_socket = Some(socket);
+        cx.spawn_in(window, async move |model, cx| {
+            while let Ok(incoming) = requests.recv().await {
+                let verb = incoming.request.verb.clone();
+                let shows_session = verb == "session.show";
+                let reloads_settings = verb == "settings.reload";
+                let manages_extension = verb.starts_with("extension.");
+                if !shows_session && !reloads_settings && !manages_extension {
+                    incoming.reply(Err(format!("unknown command {verb}")));
+                    continue;
+                }
+                let args = incoming.request.args.clone();
+                let Ok(reply) = model.update_in(cx, |model, window, cx| {
+                    if shows_session {
+                        Task::ready(model.show_session(&args, cx))
+                    } else if reloads_settings {
+                        Task::ready(
+                            model
+                                .reload_settings(cx)
+                                .map(|()| serde_json::json!({ "reloaded": true })),
+                        )
+                    } else if crate::model::extensions::is_page_verb(&verb) {
+                        model.extension_page_cli_call(&verb, &args, window, cx)
+                    } else {
+                        model.extension_cli_call(&verb, &args, cx)
+                    }
+                }) else {
+                    incoming.reply(Err("Muxy is closing".into()));
+                    break;
+                };
+                cx.foreground_executor()
+                    .spawn(async move { incoming.reply(reply.await) })
+                    .detach();
+            }
+        })
+        .detach();
+    }
 }

@@ -494,7 +494,6 @@ fn extensions_list_and_run_built_in_commands_but_never_quit(cx: &mut TestAppCont
         "end_all_sessions_and_quit",
         "install_command_line_tool",
         "toggle_full_screen",
-        "browser_copy_url",
     ] {
         assert!(!ids.contains(&reserved), "{reserved}");
         assert_eq!(

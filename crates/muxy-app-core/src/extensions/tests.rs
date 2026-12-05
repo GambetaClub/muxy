@@ -407,30 +407,10 @@ fn files_and_git_bridge_payloads_match_main_contract() {
     assert!(api::git_action("git.pr.merge", &json!({"number":0})).is_err());
     assert!(api::files_reply(FilesReply::Path(ServerPath(vec![0xff]))).is_err());
     assert_eq!(
-        required_permission("modal.openWebview", &json!({})),
+        required_permission("modal.openWebview"),
         Some("panels:write")
     );
-    assert_eq!(
-        required_permission("exec.start", &json!({})),
-        Some("commands:exec")
-    );
-    for (args, permission) in [
-        (
-            json!({"tabId": "t", "args": [{"text": "Done"}]}),
-            "browser:read",
-        ),
-        (json!({"tabId": "t", "function": "go()"}), "browser:write"),
-        (
-            json!({"tabId": "t", "args": [{"function": "go()"}]}),
-            "browser:write",
-        ),
-    ] {
-        assert_eq!(
-            required_permission("browser.wait", &args),
-            Some(permission),
-            "{args}"
-        );
-    }
+    assert_eq!(required_permission("exec.start"), Some("commands:exec"));
     assert_eq!(
         api::git_reply("git.commit", GitReply::Commit("abc123".into())).unwrap(),
         json!({"hash":"abc123"})
@@ -839,7 +819,6 @@ fn detached_panel_frames_must_be_sane() {
 
 #[test]
 fn app_control_verbs_need_their_permissions() {
-    let none = json!({});
     for (verb, permission) in [
         ("tabs.close", Some("tabs:write")),
         ("tabs.rename", Some("tabs:write")),
@@ -873,7 +852,7 @@ fn app_control_verbs_need_their_permissions() {
         ("settings.get", None),
         ("settings.set", None),
     ] {
-        assert_eq!(required_permission(verb, &none), permission, "{verb}");
+        assert_eq!(required_permission(verb), permission, "{verb}");
         if let Some(permission) = permission {
             assert!(PERMISSIONS.contains(&permission), "{permission}");
         }
@@ -965,10 +944,7 @@ fn rail_items_are_checked_like_topbar_items() {
         write_package(root.path(), &manifest(invalid.clone()), &[]);
         assert!(Extension::load(root.path()).is_err(), "{invalid}");
     }
-    assert_eq!(
-        required_permission("rail.set", &json!({})),
-        Some("panels:write")
-    );
+    assert_eq!(required_permission("rail.set"), Some("panels:write"));
 }
 
 #[test]

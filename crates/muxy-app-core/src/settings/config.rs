@@ -24,9 +24,10 @@ pub struct Settings {
     pub panes: PaneSettings,
     pub clipboard: ClipboardSettings,
     pub openers: OpenerSettings,
-    pub browser: super::BrowserSettings,
     #[serde(skip_serializing, rename = "privacy")]
     pub retired_privacy: serde::de::IgnoredAny,
+    #[serde(skip_serializing, rename = "browser")]
+    pub retired_browser: serde::de::IgnoredAny,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub servers: Vec<super::ServerEntry>,
 }
@@ -284,7 +285,6 @@ impl Settings {
     pub fn validate(&self) -> Result<()> {
         self.quick_terminal.validate()?;
         self.composer.validate()?;
-        self.browser.validate()?;
         self.validate_commands()?;
         self.validate_servers()?;
         for (name, value, minimum) in [
@@ -321,12 +321,6 @@ impl Settings {
         self.composer.validate()?;
         crate::settings::document::save_section(path, "composer", &self.composer)
             .map_err(|error| Error::new("composer", error))
-    }
-
-    pub fn save_browser(&self, path: &Path) -> Result<()> {
-        self.browser.validate()?;
-        crate::settings::document::save_section(path, "browser", &self.browser)
-            .map_err(|error| Error::new("browser", error))
     }
 
     pub fn save_panes(&self, path: &Path) -> Result<()> {
@@ -434,6 +428,25 @@ mod tests {
             "Project instructions"
         );
         assert_eq!(Settings::load(&path)?.ai, saved);
+        Ok(())
+    }
+
+    #[test]
+    fn settings_from_before_the_browser_was_removed_still_load() -> Result<()> {
+        let directory = tempfile::tempdir().map_err(|error| Error::new("test", error))?;
+        let path = directory.path().join("settings.toml");
+        fs::write(
+            &path,
+            "[browser]\nenabled = false\nopen_terminal_links = true\nsearch_engine = \"duckduckgo\"\nhome_page = \"example.com\"\n[keymap]\nnew_browser_tab = \"cmd-alt-b\"\n\"browser.reload\" = \"cmd-r\"\n[window]\nconfirm_running_process = false\n",
+        )
+        .map_err(|error| Error::new("test", error))?;
+        let mut loaded = Settings::load(&path)?;
+        assert!(!loaded.window.confirm_running_process);
+        assert!(loaded.keymap.binding("new_browser_tab").is_none());
+
+        loaded.window.confirm_running_process = true;
+        loaded.save_window(&path)?;
+        assert!(Settings::load(&path)?.window.confirm_running_process);
         Ok(())
     }
 

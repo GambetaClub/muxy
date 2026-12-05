@@ -54,7 +54,6 @@ fn every_workspace_shortcut_starts_as_a_command() {
     let scopes = [
         None,
         Some("WorkspaceTabs"),
-        Some("Browser"),
         Some(WORKSPACE_CLIPBOARD_CONTEXT),
     ];
     for shortcut in ALL {

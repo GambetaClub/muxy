@@ -20,26 +20,7 @@ const GIT_READS: [&str; 13] = [
     "git.worktrees",
 ];
 
-const BROWSER_READS: [&str; 16] = [
-    "browser.list",
-    "browser.read",
-    "browser.waitFor",
-    "browser.getText",
-    "browser.getHTML",
-    "browser.getAttribute",
-    "browser.waitForNavigation",
-    "browser.screenshot",
-    "browser.storage.get",
-    "browser.cookies.get",
-    "browser.wait",
-    "browser.is",
-    "browser.getValue",
-    "browser.getCount",
-    "browser.find",
-    "browser.snapshot",
-];
-
-pub fn required_permission(verb: &str, args: &Value) -> Option<&'static str> {
+pub fn required_permission(verb: &str) -> Option<&'static str> {
     Some(match verb {
         "files.list" | "files.read" | "files.stat" => "files:read",
         "files.write" | "files.mkdir" | "files.rename" | "files.move" | "files.delete" => {
@@ -75,9 +56,6 @@ pub fn required_permission(verb: &str, args: &Value) -> Option<&'static str> {
         "preferences.set" => "preferences:write",
         "clipboard.readText" => "clipboard:read",
         "clipboard.writeText" => "clipboard:write",
-        "browser.wait" if waits_on_a_function(args) => "browser:write",
-        v if BROWSER_READS.contains(&v) => "browser:read",
-        v if v.starts_with("browser.") => "browser:write",
         "panels.open"
         | "panels.toggle"
         | "panels.close"
@@ -100,14 +78,6 @@ pub fn required_permission(verb: &str, args: &Value) -> Option<&'static str> {
         "shortcuts.register" | "shortcuts.unregister" => "shortcuts:register",
         _ => return None,
     })
-}
-
-fn waits_on_a_function(args: &Value) -> bool {
-    let from_page = &args["function"];
-    let from_script_options = &args["args"][0]["function"];
-    [from_page, from_script_options]
-        .iter()
-        .any(|function| function.as_str().is_some_and(|text| !text.is_empty()))
 }
 
 pub fn event_permission(event: &str) -> Option<&'static str> {
@@ -265,7 +235,7 @@ impl Request {
                 Some(Self::file(operation, &path))
             }
             "git.worktree.switch" => None,
-            v if v.starts_with("git.") && required_permission(v, args) == Some("git:write") => {
+            v if v.starts_with("git.") && required_permission(v) == Some("git:write") => {
                 let operation = &v["git.".len()..];
                 Some(Self::new(
                     Gate::GitWrite,

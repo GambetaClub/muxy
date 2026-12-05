@@ -218,10 +218,4 @@ impl AppModel {
         let visible = !self.appearance.status_bar_visible;
         self.change_preference(Change::StatusBar(visible), cx);
     }
-
-    pub(crate) fn open_active_page_externally(&mut self, cx: &mut Context<Self>) {
-        if let Some(pane) = self.active_pane() {
-            self.open_browser_page_in(pane, None, cx);
-        }
-    }
 }

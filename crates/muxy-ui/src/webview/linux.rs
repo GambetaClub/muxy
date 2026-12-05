@@ -1,4 +1,3 @@
-pub(crate) mod browser;
 mod ffi;
 mod page;
 
@@ -147,7 +146,6 @@ impl NativeWebview {
             id,
             url,
             source: Some(source),
-            browser: None,
             script: script.to_owned(),
             background: Some(background),
             events: Events::Extension(events.clone()),
@@ -402,30 +400,11 @@ mod tests;
 #[derive(Clone, Debug)]
 enum Events {
     Extension(Sender<Event>),
-    Browser(Sender<crate::browser::Event>, Arc<AtomicU64>),
 }
 impl Events {
     fn try_send(&self, event: Event) -> Result<(), ()> {
         match self {
             Self::Extension(sender) => sender.try_send(event).map_err(|_| ()),
-            Self::Browser(_, _) if matches!(event, Event::Failed(_)) => Ok(()),
-            Self::Browser(sender, _) => sender
-                .try_send(crate::browser::Event::Surface(event))
-                .map_err(|_| ()),
-        }
-    }
-    fn browser(&self, event: polybrowser::BrowserEvent) {
-        if let Self::Browser(sender, navigation) = self {
-            let _ = sender.try_send(crate::browser::Event::Page {
-                navigation: navigation.load(Ordering::Acquire),
-                event,
-            });
-        }
-    }
-
-    fn begin_navigation(&self, id: u64) {
-        if let Self::Browser(_, navigation) = self {
-            navigation.store(id, Ordering::Release);
         }
     }
 }

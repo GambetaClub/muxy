@@ -270,13 +270,6 @@ impl Host {
         }
     }
 
-    pub(crate) fn clicked_within(&self, elapsed: std::time::Duration) -> bool {
-        self.focus
-            .last_click
-            .get()
-            .is_some_and(|clicked| clicked.elapsed() <= elapsed)
-    }
-
     pub(crate) fn take_click(&self) -> bool {
         super::rules::take_click(&self.focus.last_click)
     }
@@ -588,10 +581,6 @@ impl Host {
             ),
             NSSize::new(f64::from(f32::from(region.size.width)), height),
         )
-    }
-
-    pub(crate) fn is_visible(&self) -> bool {
-        self.visible.get()
     }
 
     pub(crate) fn set_visible(&self, visible: bool) {

@@ -271,7 +271,7 @@ test('pages expose main\'s API surface', () => {
     'tabs.new', 'tabs.next', 'tabs.previous', 'tabs.open', 'tabs.split', 'tabs.setTitle', 'panes.list',
     'panes.readScreen', 'projects.list', 'projects.reorder', 'worktrees.list', 'agents.list',
     'gh.user', 'shortcuts.register', 'shortcuts.list', 'statusbar.set', 'topbar.hide', 'rail.set', 'rail.hide',
-    'browser.list', 'workspaces.list', 'dialog.pickFolder', 'modal.open', 'storage.keys',
+    'workspaces.list', 'dialog.pickFolder', 'modal.open', 'storage.keys',
     'tabs.close', 'tabs.pin', 'panes.split', 'panes.focus', 'projects.next', 'agents.focus',
     'ui.state', 'ui.quickTerminal.toggle', 'commands.list', 'composer.submit', 'layouts.list',
     'preferences.get', 'settings.all', 'clipboard.readText', 'app.info',
