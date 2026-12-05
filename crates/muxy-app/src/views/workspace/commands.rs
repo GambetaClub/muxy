@@ -398,13 +398,13 @@ static COMMANDS: &[CommandDef] = &[
         .run(AppModel::find_terminal),
     row::<FindNext>(ShortcutId::FindNext, Label::Key(tr_key!("Find Next")))
         .available(has_terminal)
-        .run(|model, _, cx| model.step_find(false, cx)),
+        .run(|model, window, cx| model.step_find(false, window, cx)),
     row::<FindPrevious>(
         ShortcutId::FindPrevious,
         Label::Key(tr_key!("Find Previous")),
     )
     .available(has_terminal)
-    .run(|model, _, cx| model.step_find(true, cx)),
+    .run(|model, window, cx| model.step_find(true, window, cx)),
     row::<InsertPath>(ShortcutId::InsertPath, Label::Key(tr_key!("Insert Path…")))
         .keywords("Insert Path File Folder Directory Browse Type Cursor")
         .available(has_terminal)

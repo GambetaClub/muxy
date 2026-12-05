@@ -72,6 +72,7 @@ fn opened<'a>(
             Ok(GitReply::FileVersions(Box::new(GitFileVersions {
                 old: Some(old),
                 new: Some(new),
+                ..GitFileVersions::default()
             }))),
             cx,
         );
@@ -244,4 +245,281 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(click("diff-panel-previous-change"), Some(0));
     assert_eq!(click("diff-panel-previous-change"), Some(2));
     assert_eq!(click("diff-panel-next-change"), Some(0));
+}
+
+#[gpui::test]
+fn clicking_and_dragging_the_ruler_scrolls_through_the_whole_file(cx: &mut TestAppContext) {
+    let old = (0..2000)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 5\n", "line five\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let ruler = shown(cx, "diff-panel-ruler").expect("ruler");
+    let at = |share: f32| point(ruler.center().x, ruler.top() + ruler.size.height * share);
+    let centre = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let shown = panel.shown.borrow();
+            let lines = &shown.as_ref().expect("shown").lines;
+            let top = panel.list.logical_scroll_top().item_ix;
+            let bottom = panel.list.viewport_bounds().bottom();
+            let last = (top..lines.len())
+                .take_while(|index| {
+                    panel
+                        .list
+                        .bounds_for_item(*index)
+                        .is_some_and(|bounds| bounds.top() < bottom)
+                })
+                .last()
+                .unwrap_or(top);
+            compare::file_line(lines, usize::midpoint(top, last))
+        })
+    };
+
+    cx.simulate_click(at(0.5), Modifiers::none());
+    settle(cx);
+    let clicked = centre(cx);
+    cx.simulate_mouse_down(at(0.5), gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(at(0.8), gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(at(0.8), gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+    let dragged = centre(cx);
+
+    assert!((950..1050).contains(&clicked), "{clicked}");
+    assert!((1550..1650).contains(&dragged), "{dragged}");
+}
+
+fn selection_fixture(cx: &mut TestAppContext) -> (Entity<AppModel>, TabId, &mut VisualTestContext) {
+    let old = "alpha beta\ngamma delta\nepsilon zeta\neta theta\n";
+    let new = "alpha beta\ngamma delta\nepsilon zeta\neta iota\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    opened(cx, old, new, settings)
+}
+
+fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gpui::Point<Pixels> {
+    let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
+    let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
+    let char_width = number.size.width - muxy_ui::theme::Metrics::new(1.0).spacing5() * 2.0;
+    point(code.left() + char_width * column, code.center().y)
+}
+
+#[gpui::test]
+fn dragging_across_three_lines_copies_only_that_side(cx: &mut TestAppContext) {
+    let (_, _, cx) = selection_fixture(cx);
+    let start = column(cx, 1, "old", 0.0);
+    let end = column(cx, 3, "old", 3.0);
+
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-shift-c"
+    });
+
+    let copied = cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("gamma delta\nepsilon zeta\neta"));
+}
+
+#[gpui::test]
+fn double_clicking_selects_the_word_under_the_pointer(cx: &mut TestAppContext) {
+    let (view, tab, cx) = selection_fixture(cx);
+    let position = column(cx, 2, "new", 10.0);
+
+    for count in [1, 2] {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: count,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: gpui::MouseButton::Left,
+            position,
+            modifiers: Modifiers::none(),
+            click_count: count,
+        });
+    }
+    settle(cx);
+
+    let selected = view.read_with(cx, |model, _| model.diff_selection_text(tab));
+    assert_eq!(selected.as_deref(), Some("zeta"));
+}
+
+#[gpui::test]
+fn find_in_the_diff_counts_matches_and_reveals_one_in_a_folded_region(cx: &mut TestAppContext) {
+    let old = (0..100)
+        .map(|line| {
+            if line == 50 {
+                "the needle\n".to_owned()
+            } else {
+                format!("line {line}\n")
+            }
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 0\n", "line zero\n")
+        .replace("line 99\n", "line ninety-nine\n");
+    let (view, tab, cx) = opened(cx, &old, &new, DiffSettings::default());
+    let folded = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            model.diff_panels[&tab]
+                .hidden
+                .iter()
+                .any(|region| region.contains(&50))
+        })
+    };
+    assert!(folded(cx));
+    let code = shown(cx, "diff-row-0-new-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    settle(cx);
+
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("needle");
+    settle(cx);
+
+    assert!(shown(cx, "diff-find").is_some());
+    assert!(!folded(cx));
+    view.read_with(cx, |model, _| {
+        assert_eq!(model.diff_matches(tab).map(|found| found.len()), Some(1));
+        assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find_match), Some(0));
+    });
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    view.update_in(cx, |model, window, cx| {
+        assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find.clone()), None);
+        assert_eq!(model.focused_diff(window, cx), Some(tab));
+    });
+}
+
+#[gpui::test]
+fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
+    cx: &mut TestAppContext,
+) {
+    let old = "one\ntwo\nthree\nfour\n";
+    let new = "one\ntwo\nTHREE\nfour\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, old, new, settings);
+    let (sender, launches) = std::sync::mpsc::channel();
+    let directory = view.update(cx, |model, cx| {
+        model.project_apps.listed = Some(vec![crate::model::project_apps::Listed {
+            app: crate::opener::ProjectApp {
+                id: "dev.zed.Zed".into(),
+                name: "Zed".into(),
+                path: "/Applications/Zed.app".into(),
+            },
+            icon: None,
+        }]);
+        model.project_apps.open = std::sync::Arc::new(move |directory, target, app| {
+            let _ = sender.send((directory.to_owned(), target.clone(), app.to_owned()));
+            Ok(())
+        });
+        cx.notify();
+        let DiffContent::Ready(changes) = &model.diff_panels[&tab].content else {
+            panic!("changes");
+        };
+        changes.worktree.to_path_buf().expect("directory")
+    });
+    settle(cx);
+    let next_launch = || {
+        launches
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("opened")
+    };
+
+    let button = shown(cx, "diff-panel-open-file").expect("open file");
+    cx.simulate_click(button.center(), Modifiers::none());
+    let first = next_launch();
+    settle(cx);
+    let number = shown(cx, "diff-side-row-3-new").expect("line number");
+    cx.simulate_click(number.center(), Modifiers::command());
+    let second = next_launch();
+
+    let file = directory.join("notes.txt");
+    assert_eq!(
+        (
+            first.0.clone(),
+            first.1.path.clone(),
+            first.1.line,
+            first.2.as_str()
+        ),
+        (directory.clone(), file.clone(), None, "dev.zed.Zed")
+    );
+    assert_eq!((second.1.path, second.1.line), (file, Some(3)));
+}
+
+#[gpui::test]
+fn a_refresh_that_leaves_the_shown_file_unchanged_keeps_its_comparison(cx: &mut TestAppContext) {
+    let (view, tab, cx) = opened(cx, "one\ntwo\n", "one\nTWO\n", DiffSettings::default());
+    let comparison = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| match &model.diff_panels[&tab].file {
+            FileContent::Ready(view) => (Rc::clone(&view.comparison), view.request.tree.clone()),
+            _ => panic!("ready"),
+        })
+    };
+    let refresh = |cx: &mut VisualTestContext, tree: &str, new: &str| {
+        let (tree, new) = (tree.to_owned(), new.to_owned());
+        view.update(cx, |model, cx| {
+            let (project, directory) = model.diff_panels[&tab].source.clone().expect("source");
+            let DiffContent::Ready(changes) = &model.diff_panels[&tab].content else {
+                panic!("changes");
+            };
+            let changes = GitBranchChanges {
+                tree,
+                ..(**changes).clone()
+            };
+            model.receive_diff(
+                &GitRequest {
+                    project,
+                    action: GitAction::BranchChanges {
+                        directory: Some(directory),
+                    },
+                },
+                Ok(GitReply::BranchChanges(Some(Box::new(changes)))),
+                cx,
+            );
+            let request = model.diff_panels[&tab]
+                .requested
+                .clone()
+                .expect("requested");
+            model.receive_file_versions(
+                &GitRequest {
+                    project,
+                    action: GitAction::FileVersions(request),
+                },
+                Ok(GitReply::FileVersions(Box::new(GitFileVersions {
+                    old: Some("one\ntwo\n".into()),
+                    new: Some(new),
+                    ..GitFileVersions::default()
+                }))),
+                cx,
+            );
+        });
+        settle(cx);
+    };
+    let (first, _) = comparison(cx);
+
+    refresh(cx, "tree2", "one\nTWO\n");
+    let (kept, tree) = comparison(cx);
+    refresh(cx, "tree3", "one\nTHREE\n");
+    let (changed, _) = comparison(cx);
+
+    assert!(Rc::ptr_eq(&first, &kept));
+    assert_eq!(tree, "tree2");
+    assert_eq!(changed.new, ["one", "THREE"]);
 }

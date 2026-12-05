@@ -93,14 +93,14 @@ fn long_unchanged_runs_hide_all_but_three_lines_of_context() {
     assert_eq!(hidden, [0..7]);
     let shown = super::lines(&comparison.side_by_side, &hidden);
     assert_eq!(shown[0], Line::Hidden(0..7));
-    assert_eq!(shown[1], Line::Row(row(Some(7), Some(7), None)));
+    assert_eq!(shown[1], Line::Row(7, row(Some(7), Some(7), None)));
     assert_eq!(shown.len(), comparison.side_by_side.len() - 6);
 
     let mut inline = hidden_regions(&comparison.side_by_side);
     reveal(&mut inline, 0, Reveal::Above);
     assert_eq!(inline, [14..21]);
     let shown = super::lines(&comparison.inline, &inline);
-    assert_eq!(shown[13], Line::Row(row(Some(12), Some(12), None)));
+    assert_eq!(shown[13], Line::Row(13, row(Some(12), Some(12), None)));
     assert_eq!(shown[15], Line::Hidden(14..21));
     assert_eq!(shown.len(), comparison.inline.len() - 6);
 
@@ -201,4 +201,130 @@ fn ignoring_whitespace_hides_indentation_and_trailing_space_changes() {
     assert_eq!(shown.changes.len(), 3);
     let indented = Comparison::new("  value(a);\n", "    value(b);\n", true);
     assert_eq!(indented.new_marks[0], vec![10..11_usize]);
+}
+
+#[test]
+fn ruler_marks_sit_at_their_place_in_the_whole_modified_file() {
+    let old: Vec<String> = (0..100).map(|line| format!("line {line}")).collect();
+    let mut new: Vec<String> = old[..10].iter().chain(&old[12..]).cloned().collect();
+    new[48] = "changed 50".into();
+    new.extend(["x".into(), "y".into()]);
+    let comparison = Comparison::new(&old.join("\n"), &new.join("\n"), true);
+
+    let marks: Vec<(Mark, u32, u32)> = ruler_marks(&comparison.changes, &comparison.moves, 100)
+        .into_iter()
+        .map(|(mark, span)| {
+            let percent = |share: f32| {
+                format!("{:.0}", share * 100.0)
+                    .parse::<u32>()
+                    .expect("percent")
+            };
+            (mark, percent(span.start), percent(span.end))
+        })
+        .collect();
+
+    assert_eq!(
+        marks,
+        [
+            (Mark::Removed, 10, 12),
+            (Mark::Removed, 48, 49),
+            (Mark::Added, 48, 49),
+            (Mark::Added, 98, 100),
+        ]
+    );
+}
+
+#[test]
+fn the_hidden_lines_bar_names_the_symbols_around_its_first_line() {
+    let text = |source: &str| source.lines().map(str::to_owned).collect::<Vec<_>>();
+    let rust = text(
+        "pub struct Config {\n    pub name: String,\n}\n\nimpl Config {\n    pub fn new(name: &str) -> Self {\n        let name = name.to_owned();\n        Self { name }\n    }\n\n    pub fn describe(&self) -> String {\n        if self.name.is_empty() {\n            String::new()\n        } else {\n            self.name.clone()\n        }\n    }\n}\n",
+    );
+    let typescript = text(
+        "import { render } from './render';\n\nexport function main(): void {\n  const items = {\n    a: 1,\n  };\n  render(items);\n}\n",
+    );
+    let python = text(
+        "class Shape:\n    def area(self, width, height):\n        total = width * height\n        return total\n\n\ndef label(name):\n    return name.title()\n",
+    );
+
+    assert_eq!(enclosing(&rust, 7), ["impl Config", "fn new"]);
+    assert_eq!(enclosing(&rust, 14), ["impl Config", "fn describe"]);
+    assert_eq!(enclosing(&rust, 3), Vec::<String>::new());
+    assert_eq!(enclosing(&typescript, 4), ["function main"]);
+    assert_eq!(enclosing(&typescript, 6), ["function main"]);
+    assert_eq!(enclosing(&python, 3), ["class Shape", "def area"]);
+    assert_eq!(enclosing(&python, 7), ["def label"]);
+    assert_eq!(enclosing(&python, 6), Vec::<String>::new());
+}
+
+#[test]
+fn find_counts_matches_in_row_order_once_per_unchanged_line() {
+    let comparison = Comparison::new(
+        "let Value = 1;\nkeep value\nold value here\n",
+        "let value = 2;\nkeep value\nnew value\n",
+        true,
+    );
+
+    let found: Vec<(u32, bool, Range<usize>)> = crate::model::diff_panel::find::matches(
+        &comparison,
+        &comparison.side_by_side,
+        false,
+        "value",
+        false,
+    )
+    .into_iter()
+    .map(|found| (found.row, found.old, found.range))
+    .collect();
+    let exact = crate::model::diff_panel::find::matches(
+        &comparison,
+        &comparison.side_by_side,
+        false,
+        "Value",
+        true,
+    );
+
+    assert_eq!(
+        found,
+        [
+            (0, true, 4..9),
+            (0, false, 4..9),
+            (1, false, 5..10),
+            (2, true, 4..9),
+            (2, false, 4..9),
+        ]
+    );
+    assert_eq!(exact.len(), 1);
+}
+
+#[test]
+fn moved_blocks_of_three_lines_or_more_are_found_even_with_edits() {
+    let checksum = "fn checksum(bytes: &[u8]) -> u32 {\n    let mut sum = 0u32;\n    for byte in bytes {\n        sum = sum.wrapping_mul(31).wrapping_add(u32::from(*byte));\n    }\n    sum\n}\n";
+    let middle = "pub struct Config {\n    pub name: String,\n}\n\npub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
+    let short = "fn one() {}\nfn two() {}\n";
+    let cases = [
+        (
+            format!("{checksum}\n{middle}"),
+            format!("{middle}\n{checksum}"),
+            vec![(0..7, 8..15, false)],
+        ),
+        (
+            format!("{checksum}\n{middle}"),
+            format!("{middle}\n{}", checksum.replace("31", "37")),
+            vec![(0..7, 8..15, true)],
+        ),
+        (
+            format!("{short}\n{middle}"),
+            format!("{middle}\n{short}"),
+            vec![],
+        ),
+    ];
+    for (old, new, expected) in cases {
+        let comparison = Comparison::new(&old, &new, true);
+        let found: Vec<(Range<u32>, Range<u32>, bool)> = comparison
+            .moves
+            .iter()
+            .map(|moved| (moved.old.clone(), moved.new.clone(), moved.edited))
+            .collect();
+        assert_eq!(found, expected, "{new}");
+    }
 }

@@ -418,8 +418,47 @@ impl TerminalPane {
 
 pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option<gpui::AnyElement> {
     let find = pane.find.as_ref()?;
-    let theme = &find.theme;
-    let metrics = find.metrics;
+    Some(find_bar(
+        FindBar {
+            id: "terminal-find",
+            label: tr!("Find in Terminal"),
+            input: &find.input,
+            counter: find.results.counter(),
+            ignore_case: find.results.ignore_case,
+            theme: &find.theme,
+            metrics: find.metrics,
+        },
+        |pane: &mut TerminalPane, previous, _, cx| pane.step_find(previous, cx),
+        |pane, cx| {
+            if let Some(find) = &mut pane.find {
+                find.results.ignore_case = !find.results.ignore_case;
+            }
+            pane.find_query_changed(cx);
+        },
+        TerminalPane::close_find,
+        cx,
+    ))
+}
+
+pub(crate) struct FindBar<'a> {
+    pub(crate) id: &'static str,
+    pub(crate) label: gpui::SharedString,
+    pub(crate) input: &'a Entity<TextInput>,
+    pub(crate) counter: String,
+    pub(crate) ignore_case: bool,
+    pub(crate) theme: &'a Theme,
+    pub(crate) metrics: Metrics,
+}
+
+pub(crate) fn find_bar<V: 'static>(
+    bar: FindBar<'_>,
+    step: impl Fn(&mut V, bool, &mut Window, &mut Context<V>) + Clone + 'static,
+    toggle_case: impl Fn(&mut V, &mut Context<V>) + 'static,
+    close: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
+    cx: &mut Context<V>,
+) -> gpui::AnyElement {
+    let theme = bar.theme;
+    let metrics = bar.metrics;
     let button = |id: &'static str, icon, tooltip: gpui::SharedString| {
         IconButton::new(
             id,
@@ -432,77 +471,84 @@ pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option
         )
         .tooltip(theme)
     };
-    Some(
-        div()
-            .id("terminal-find")
-            .role(gpui::Role::Group)
-            .accessibility_id("terminal-find")
-            .aria_label(tr!("Find in Terminal"))
-            .debug_selector(|| "terminal-find".into())
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(metrics.spacing2())
-            .p(metrics.spacing2())
-            .bg(theme.surface)
-            .border_b_1()
-            .border_color(theme.border)
-            .map(|mut bar| {
-                for button in gpui::MouseButton::all() {
-                    bar = bar
-                        .on_mouse_down(button, |_, _, cx| cx.stop_propagation())
-                        .on_mouse_up(button, |_, _, cx| cx.stop_propagation());
-                }
-                bar
-            })
-            .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .px(metrics.spacing2())
-                    .child(find.input.clone()),
-            )
-            .child(
-                div()
-                    .max_w(metrics.scaled(140.0))
-                    .truncate()
-                    .text_size(metrics.font_caption())
-                    .text_color(theme.fg_muted)
-                    .child(muxy_ui::accessibility::label(
-                        "find-counter",
-                        find.results.counter(),
-                    )),
-            )
-            .child(
-                button("find-previous", Icon::ChevronUp, tr!("Previous match"))
-                    .shortcut(key_for(&FindPrevious, cx))
-                    .on_click(cx.listener(|pane, _, _, cx| pane.step_find(true, cx))),
-            )
-            .child(
-                button("find-next", Icon::ChevronDown, tr!("Next match"))
-                    .shortcut(key_for(&FindNext, cx))
-                    .on_click(cx.listener(|pane, _, _, cx| pane.step_find(false, cx))),
-            )
-            .child(ignore_case_switch(find, cx))
-            .child(
-                button("find-close", Icon::X, tr!("Close search"))
-                    .shortcut(key_for(&super::pane::CloseFind, cx))
-                    .on_click(cx.listener(|pane, _, window, cx| pane.close_find(window, cx))),
-            )
-            .into_any_element(),
-    )
+    let id = bar.id;
+    let previous = step.clone();
+    div()
+        .id(id)
+        .role(gpui::Role::Group)
+        .accessibility_id(id)
+        .aria_label(bar.label)
+        .debug_selector(move || id.into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(metrics.spacing2())
+        .p(metrics.spacing2())
+        .bg(theme.surface)
+        .border_b_1()
+        .border_color(theme.border)
+        .map(|mut bar| {
+            for button in gpui::MouseButton::all() {
+                bar = bar
+                    .on_mouse_down(button, |_, _, cx| cx.stop_propagation())
+                    .on_mouse_up(button, |_, _, cx| cx.stop_propagation());
+            }
+            bar
+        })
+        .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .px(metrics.spacing2())
+                .child(bar.input.clone()),
+        )
+        .child(
+            div()
+                .max_w(metrics.scaled(140.0))
+                .truncate()
+                .text_size(metrics.font_caption())
+                .text_color(theme.fg_muted)
+                .child(muxy_ui::accessibility::label("find-counter", bar.counter)),
+        )
+        .child(
+            button("find-previous", Icon::ChevronUp, tr!("Previous match"))
+                .shortcut(key_for(&FindPrevious, cx))
+                .on_click(cx.listener(move |view, _, window, cx| previous(view, true, window, cx))),
+        )
+        .child(
+            button("find-next", Icon::ChevronDown, tr!("Next match"))
+                .shortcut(key_for(&FindNext, cx))
+                .on_click(cx.listener(move |view, _, window, cx| step(view, false, window, cx))),
+        )
+        .child(ignore_case_switch(
+            bar.ignore_case,
+            theme,
+            metrics,
+            toggle_case,
+            cx,
+        ))
+        .child(
+            button("find-close", Icon::X, tr!("Close search"))
+                .shortcut(key_for(&super::pane::CloseFind, cx))
+                .on_click(cx.listener(move |view, _, window, cx| close(view, window, cx))),
+        )
+        .into_any_element()
 }
 
-fn ignore_case_switch(find: &Find, cx: &mut Context<TerminalPane>) -> impl IntoElement {
-    let theme = &find.theme;
-    let metrics = find.metrics;
+fn ignore_case_switch<V: 'static>(
+    ignore_case: bool,
+    theme: &Theme,
+    metrics: Metrics,
+    toggle: impl Fn(&mut V, &mut Context<V>) + 'static,
+    cx: &mut Context<V>,
+) -> impl IntoElement {
     div()
         .id("find-ignore-case")
         .role(gpui::Role::Switch)
         .accessibility_id("find-ignore-case")
         .aria_label(tr!("Ignore Case"))
-        .aria_toggled(if find.results.ignore_case {
+        .aria_toggled(if ignore_case {
             gpui::Toggled::True
         } else {
             gpui::Toggled::False
@@ -511,16 +557,11 @@ fn ignore_case_switch(find: &Find, cx: &mut Context<TerminalPane>) -> impl IntoE
         .cursor_pointer()
         .px(metrics.spacing2())
         .text_size(metrics.font_body())
-        .text_color(if find.results.ignore_case {
+        .text_color(if ignore_case {
             theme.accent
         } else {
             theme.fg_muted
         })
-        .on_click(cx.listener(|pane, _, _, cx| {
-            if let Some(find) = &mut pane.find {
-                find.results.ignore_case = !find.results.ignore_case;
-            }
-            pane.find_query_changed(cx);
-        }))
+        .on_click(cx.listener(move |view, _, _, cx| toggle(view, cx)))
         .child("Aa")
 }

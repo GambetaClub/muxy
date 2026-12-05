@@ -191,6 +191,10 @@ impl AppModel {
         if self.overlay.is_some() {
             return;
         }
+        if let Some(tab) = self.focused_diff(window, cx) {
+            self.open_diff_find(tab, window, cx);
+            return;
+        }
         if let Some(pane) = self.active_pane().and_then(|id| self.terminal(&id)) {
             pane.view.update(cx, |pane, cx| {
                 pane.open_find(&self.theme, self.metrics, window, cx);
@@ -198,8 +202,12 @@ impl AppModel {
         }
     }
 
-    fn step_find(&mut self, previous: bool, cx: &mut Context<Self>) {
+    fn step_find(&mut self, previous: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.overlay.is_some() {
+            return;
+        }
+        if let Some(tab) = self.focused_diff(window, cx) {
+            self.step_diff_find(tab, previous, cx);
             return;
         }
         if let Some(pane) = self.active_pane().and_then(|id| self.terminal(&id)) {

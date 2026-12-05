@@ -26,6 +26,7 @@ pub(super) enum SplitOwner {
     Groups(ProjectId),
     DiffPanel(TabId),
     DiffSides(TabId),
+    DiffFiles(TabId),
 }
 
 #[derive(Clone)]
@@ -63,11 +64,15 @@ impl SplitResize {
             SplitOwner::DiffPanel(tab) => {
                 model.tab_shown(tab) && model.state.set_diff_panel_ratio(tab, ratio).is_ok()
             }
-            SplitOwner::DiffSides(tab) => {
+            SplitOwner::DiffSides(tab) | SplitOwner::DiffFiles(tab) => {
                 let Some(mut settings) = model.tab(tab).map(|tab| tab.diff.clone()) else {
                     return false;
                 };
-                settings.sides_ratio = Some(ratio);
+                if matches!(self.owner, SplitOwner::DiffSides(_)) {
+                    settings.sides_ratio = Some(ratio);
+                } else {
+                    settings.files_ratio = Some(ratio);
+                }
                 model.tab_shown(tab) && model.state.set_diff_settings(tab, settings).is_ok()
             }
         }
@@ -405,6 +410,10 @@ pub(super) fn split(
         SplitOwner::DiffSides(tab) => (
             format!("diff-sides-split-{tab}"),
             "diff-sides-divider".to_owned(),
+        ),
+        SplitOwner::DiffFiles(tab) => (
+            format!("diff-files-split-{tab}"),
+            "diff-files-divider".to_owned(),
         ),
     };
     let grip = model.metrics.resize_handle_hit_area();

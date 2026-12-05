@@ -5,8 +5,8 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
     ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, font, list,
-    pattern_slash, px, svg,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage, StyledText, Window, canvas, div,
+    font, list, pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
 use muxy_protocol::{GitBranchChanges, GitChangeStatus, GitChangedFile};
@@ -17,13 +17,17 @@ use muxy_ui::tr;
 use super::menu::{Command, Item};
 use super::splits::SplitOwner;
 use crate::model::AppModel;
-use crate::model::diff_panel::{CONTEXT_ABOVE, change_start, lines as compare_lines};
+use crate::model::diff_panel::{
+    CONTEXT_ABOVE, DiffToggle, change_start, compare, lines as compare_lines, selection,
+};
 use crate::model::diff_panel::{
     DiffContent, DiffPanel, Entry, FileContent, FileView, Line, Reveal, Role, Row, Shown, Spans,
     display_path, selected,
 };
+use muxy_app_core::DiffSelection;
 
 const INLINE_BELOW: f32 = 640.0;
+const MORE_BELOW: f32 = 420.0;
 const RULER: f32 = 14.0;
 
 pub(crate) fn wrap(
@@ -245,16 +249,32 @@ fn ready(
             None => div().flex_1().into_any_element(),
         },
     };
+    let below = if changes.target.is_none() || changes.files.is_empty() {
+        body
+    } else if tab.diff.files_closed {
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(
+                div()
+                    .flex_none()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(files_section(tab, panel, changes, None, model, cx)),
+            )
+            .child(body)
+            .into_any_element()
+    } else {
+        files_split(tab, panel, changes, body, model, cx)
+    };
     div()
         .flex()
         .flex_col()
         .size_full()
         .child(header)
-        .when(
-            changes.target.is_some() && !changes.files.is_empty(),
-            |panel_body| panel_body.child(files_section(tab, panel, changes, model, cx)),
-        )
-        .child(body)
+        .child(below)
         .into_any_element()
 }
 
@@ -367,15 +387,62 @@ fn status_color(status: GitChangeStatus, theme: &Theme) -> Hsla {
     }
 }
 
-fn file_label(file: &GitChangedFile) -> String {
-    match (&file.old_path, &file.new_path) {
-        (Some(old), Some(new)) if old != new => format!(
-            "{} → {}",
-            String::from_utf8_lossy(&old.0),
-            String::from_utf8_lossy(&new.0)
-        ),
-        _ => display_path(file),
-    }
+fn files_split(
+    tab: &Tab,
+    panel: &DiffPanel,
+    changes: &GitBranchChanges,
+    body: AnyElement,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let m = model.metrics;
+    let total = panel.height.get();
+    let header = f32::from(m.control_medium());
+    let row = f32::from(m.control_small());
+    let rows = share_total(model.diff_entries(tab).len());
+    let available = (total - 1.0).max(1.0);
+    let ratio = tab
+        .diff
+        .files_ratio
+        .unwrap_or_else(|| ((header + row * rows + 2.0) / available).min(1.0 / 3.0));
+    let fit = ((available * ratio).round() - header - 2.0).max(0.0);
+    let list = px((fit / row).floor() * row + 2.0);
+    let height = Rc::clone(&panel.height);
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(
+            canvas(
+                move |bounds, window, _| {
+                    let measured = f32::from(bounds.size.height);
+                    if (measured - height.get()).abs() > 0.5 {
+                        height.set(measured);
+                        window.refresh();
+                    }
+                },
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+        .child(super::splits::split(
+            SplitOwner::DiffFiles(tab.id),
+            Vec::new(),
+            Axis::Vertical,
+            ratio,
+            [
+                files_section(tab, panel, changes, Some(list), model, cx),
+                div()
+                    .flex()
+                    .flex_col()
+                    .size_full()
+                    .child(body)
+                    .into_any_element(),
+            ],
+            model,
+        ))
+        .into_any_element()
 }
 
 #[allow(
@@ -386,13 +453,14 @@ fn files_section(
     tab: &Tab,
     panel: &DiffPanel,
     changes: &GitBranchChanges,
+    list_height: Option<Pixels>,
     model: &AppModel,
     cx: &mut Context<AppModel>,
 ) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
     let id = tab.id;
-    let open = !panel.files_closed;
+    let open = list_height.is_some();
     let current = selected(changes, &tab.diff).map(display_path);
     let title = div()
         .id("diff-files-toggle")
@@ -407,10 +475,11 @@ fn files_section(
         .h_full()
         .cursor_pointer()
         .on_click(cx.listener(move |model, _, _, cx| {
-            if let Some(panel) = model.diff_panels.get_mut(&id) {
-                panel.files_closed = !panel.files_closed;
-                cx.notify();
-            }
+            model.edit_diff_settings(
+                id,
+                |settings| settings.files_closed = !settings.files_closed,
+                cx,
+            );
         }))
         .child(
             svg()
@@ -487,44 +556,32 @@ fn files_section(
             },
             cx,
         ));
-    let entries = model.diff_entries(tab);
     if open && *panel.revealed.borrow() != current {
-        let row = entries.iter().position(|entry| {
+        let row = model.diff_entries(tab).iter().position(|entry| {
             matches!(entry, Entry::File { index, .. } if changes.files.get(*index).map(display_path) == current)
         });
         if let Some(row) = row {
-            panel.files_scroll.scroll_to_item(row);
-            if panel.files_scroll.bounds_for_item(row).is_some() {
-                panel.revealed.replace(current.clone());
-            }
+            panel
+                .files_scroll
+                .scroll_to_item(row, gpui::ScrollStrategy::Top);
+            panel.revealed.replace(current.clone());
         }
     }
-    let rows: Vec<AnyElement> = if open {
-        entries
-            .into_iter()
-            .map(|entry| file_row(id, entry, changes, current.as_deref(), panel, model, cx))
-            .collect()
-    } else {
-        Vec::new()
-    };
     let focus = panel.focus.clone();
+    let count = model.diff_entries(tab).len();
     div()
         .flex()
         .flex_col()
-        .flex_none()
-        .border_b_1()
-        .border_color(theme.border)
+        .size_full()
         .child(header)
-        .when(open, |section| {
+        .when_some(list_height, |section, height| {
             section.child(
                 div()
                     .id("diff-files")
                     .debug_selector(|| "diff-files".into())
                     .when_some(focus, |list, focus| list.track_focus(&focus))
-                    .max_h(m.control_medium() * 8.0)
-                    .overflow_y_scroll()
-                    .track_scroll(&panel.files_scroll)
-                    .pb(m.spacing2())
+                    .flex_none()
+                    .h(height)
                     .border_1()
                     .border_color(gpui::transparent_black())
                     .focus(|style| style.border_color(theme.accent))
@@ -539,7 +596,43 @@ fn files_section(
                             model.step_diff_file(id, forward, cx);
                         }),
                     )
-                    .children(rows),
+                    .child(
+                        gpui::uniform_list(
+                            "diff-files-rows",
+                            count,
+                            cx.processor(move |model, range: Range<usize>, _, cx| {
+                                let Some(tab) = model.tab(id) else {
+                                    return Vec::new();
+                                };
+                                let Some(panel) = model.diff_panels.get(&id) else {
+                                    return Vec::new();
+                                };
+                                let DiffContent::Ready(changes) = &panel.content else {
+                                    return Vec::new();
+                                };
+                                let current = selected(changes, &tab.diff).map(display_path);
+                                model
+                                    .diff_entries(tab)
+                                    .into_iter()
+                                    .skip(range.start)
+                                    .take(range.len())
+                                    .map(|entry| {
+                                        file_row(
+                                            id,
+                                            entry,
+                                            changes,
+                                            current.as_deref(),
+                                            panel,
+                                            model,
+                                            cx,
+                                        )
+                                    })
+                                    .collect()
+                            }),
+                        )
+                        .track_scroll(panel.files_scroll.clone())
+                        .size_full(),
+                    ),
             )
         })
         .into_any_element()
@@ -572,6 +665,7 @@ fn file_row(
             .items_center()
             .gap(m.spacing2())
             .h(m.control_small())
+            .w_full()
             .pl(indent)
             .pr(m.spacing4())
             .cursor_pointer()
@@ -679,9 +773,21 @@ fn file_row(
     }
 }
 
-fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
+fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
+    let path = display_path(file);
+    let (folder, name) = path
+        .rsplit_once('/')
+        .map_or((None, path.as_str()), |(folder, name)| {
+            ((!compact).then(|| folder.to_owned()), name)
+        });
+    let renamed = match (&file.old_path, &file.new_path) {
+        (Some(old), Some(new)) if old != new && !compact => {
+            Some(String::from_utf8_lossy(&old.0).into_owned())
+        }
+        _ => None,
+    };
     div()
         .flex()
         .min_w_0()
@@ -696,11 +802,37 @@ fn file_title(file: &GitChangedFile, model: &AppModel) -> AnyElement {
         )
         .child(
             div()
+                .flex()
                 .min_w_0()
-                .truncate()
-                .text_color(theme.fg)
-                .child(file_label(file)),
+                .when_some(folder, |path, folder| {
+                    path.child(
+                        div()
+                            .min_w_0()
+                            .flex_shrink()
+                            .truncate()
+                            .text_color(theme.fg_muted)
+                            .child(format!("{folder}/")),
+                    )
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w_full()
+                        .truncate()
+                        .text_color(theme.fg)
+                        .child(name.to_owned()),
+                ),
         )
+        .when_some(renamed, |title, old| {
+            title.child(
+                div()
+                    .min_w_0()
+                    .flex_shrink()
+                    .truncate()
+                    .text_color(theme.fg_dim)
+                    .child(format!("← {old}")),
+            )
+        })
         .into_any_element()
 }
 
@@ -727,8 +859,10 @@ fn file_body(
         }
         _ => None,
     };
+    let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
+    let compact = measured > 0.0 && measured < MORE_BELOW;
     let toolbar = bar(model)
-        .child(file_title(file, model))
+        .child(file_title(file, compact, model))
         .child(div().flex_1())
         .when(!file.binary, |toolbar| {
             toolbar.child(counts(file.added, file.removed, &model.theme))
@@ -741,6 +875,17 @@ fn file_body(
                         div()
                             .debug_selector(|| "diff-panel-counter".into())
                             .flex_none()
+                            .min_w(counter_width(count, model.metrics))
+                            .text_right()
+                            .map(|mut counter| {
+                                counter
+                                    .text_style()
+                                    .get_or_insert_with(Default::default)
+                                    .font_features = Some(gpui::FontFeatures(std::sync::Arc::new(
+                                    vec![("tnum".into(), 1)],
+                                )));
+                                counter
+                            })
                             .text_color(model.theme.fg_muted)
                             .child(
                                 match tab.diff.change.filter(|change| (*change as usize) < count) {
@@ -770,81 +915,96 @@ fn file_body(
                     ))
             },
         )
-        .child(tool_button(
-            "diff-panel-wrap",
-            Icon::Quote,
-            if tab.diff.wrap {
-                tr!("Turn Off Word Wrap")
-            } else {
-                tr!("Turn On Word Wrap")
-            },
-            tab.diff.wrap,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.wrap = !settings.wrap, cx);
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-whitespace",
-            Icon::Eye,
-            if tab.diff.whitespace {
-                tr!("Hide Leading/Trailing Whitespace Differences")
-            } else {
-                tr!("Show Leading/Trailing Whitespace Differences")
-            },
-            tab.diff.whitespace,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(
-                    id,
-                    |settings| settings.whitespace = !settings.whitespace,
-                    cx,
-                );
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-unchanged",
-            Icon::ChevronsUpDown,
-            if tab.diff.expanded {
-                tr!("Collapse Unchanged Regions")
-            } else {
-                tr!("Show Unchanged Regions")
-            },
-            tab.diff.expanded,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.expanded = !settings.expanded, cx);
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-layout",
-            if inline { Icon::Rows } else { Icon::Columns },
-            if narrow {
-                tr!("Inline view: the panel is too narrow for side by side")
-            } else if inline {
-                tr!("Show Side by Side")
-            } else {
-                tr!("Show Inline")
-            },
-            false,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.inline = !settings.inline, cx);
-            },
-            cx,
-        ));
+        .when(!file.binary, |toolbar| {
+            let toggles = [
+                (
+                    DiffToggle::Wrap,
+                    "diff-panel-wrap",
+                    Icon::Quote,
+                    if tab.diff.wrap {
+                        tr!("Turn Off Word Wrap")
+                    } else {
+                        tr!("Turn On Word Wrap")
+                    },
+                    tab.diff.wrap,
+                ),
+                (
+                    DiffToggle::Moves,
+                    "diff-panel-moves",
+                    Icon::Move,
+                    if moves_capped {
+                        tr!("Moves were not searched: this diff has too many changed blocks")
+                    } else if tab.diff.hide_moves {
+                        tr!("Show Moves")
+                    } else {
+                        tr!("Hide Moves")
+                    },
+                    !tab.diff.hide_moves,
+                ),
+                (
+                    DiffToggle::Whitespace,
+                    "diff-panel-whitespace",
+                    Icon::Eye,
+                    if tab.diff.whitespace {
+                        tr!("Hide Leading/Trailing Whitespace Differences")
+                    } else {
+                        tr!("Show Leading/Trailing Whitespace Differences")
+                    },
+                    tab.diff.whitespace,
+                ),
+                (
+                    DiffToggle::Unchanged,
+                    "diff-panel-unchanged",
+                    Icon::ChevronsUpDown,
+                    if tab.diff.expanded {
+                        tr!("Collapse Unchanged Regions")
+                    } else {
+                        tr!("Show Unchanged Regions")
+                    },
+                    tab.diff.expanded,
+                ),
+                (
+                    DiffToggle::Inline,
+                    "diff-panel-layout",
+                    if inline { Icon::Rows } else { Icon::Columns },
+                    if narrow {
+                        tr!("Inline view: the panel is too narrow for side by side")
+                    } else if inline {
+                        tr!("Show Side by Side")
+                    } else {
+                        tr!("Show Inline")
+                    },
+                    false,
+                ),
+            ];
+            if compact {
+                let items = toggles
+                    .into_iter()
+                    .map(|(toggle, _, _, label, active)| {
+                        Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active)
+                    })
+                    .collect();
+                return toolbar.child(more_button(items, model, cx));
+            }
+            toolbar.children(
+                toggles
+                    .into_iter()
+                    .map(|(toggle, name, icon, label, active)| {
+                        tool_button(
+                            name,
+                            icon,
+                            label,
+                            active,
+                            model,
+                            move |model, _, cx| model.toggle_diff_setting(id, toggle, cx),
+                            cx,
+                        )
+                    }),
+            )
+        })
+        .child(open_file_button(id, file, model, cx));
     let body = if file.binary {
-        message(
-            if file.image {
-                tr!("This image changed. Images are not compared here yet.")
-            } else {
-                tr!("This is a binary file, so its changes are not shown.")
-            },
-            model,
-        )
+        binary_body(panel, file, model)
     } else if measured == 0.0 {
         div().flex_1().into_any_element()
     } else {
@@ -854,14 +1014,296 @@ fn file_body(
             _ => div().flex_1().into_any_element(),
         }
     };
+    let finder = find_bar(tab, panel, model, cx);
     div()
         .flex()
         .flex_col()
         .flex_1()
         .min_h_0()
         .child(toolbar)
+        .children(finder)
         .child(body)
         .into_any_element()
+}
+
+fn find_bar(
+    tab: &Tab,
+    panel: &DiffPanel,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> Option<AnyElement> {
+    let input = panel.find_input.as_ref()?;
+    tab.diff.find.as_ref()?;
+    let id = tab.id;
+    let total = model.diff_matches(id).map_or(0, |found| found.len());
+    let current = tab
+        .diff
+        .find_match
+        .filter(|current| (*current as usize) < total)
+        .map_or(0, |current| current as usize + 1);
+    let bar = super::terminal::find::find_bar(
+        super::terminal::find::FindBar {
+            id: "diff-find",
+            label: tr!("Find in Diff"),
+            input,
+            counter: tr!("%lld of %lld", current, total).to_string(),
+            ignore_case: !tab.diff.find_case,
+            theme: &model.theme,
+            metrics: model.metrics,
+        },
+        move |model: &mut AppModel, previous, _, cx| model.step_diff_find(id, previous, cx),
+        move |model, cx| model.toggle_diff_find_case(id, cx),
+        move |model, _, cx| model.close_diff_find(id, cx),
+        cx,
+    );
+    Some(
+        div()
+            .capture_key_down(
+                cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "enter" && event.keystroke.modifiers.shift {
+                        cx.stop_propagation();
+                        model.step_diff_find(id, true, cx);
+                    }
+                }),
+            )
+            .child(bar)
+            .into_any_element(),
+    )
+}
+
+fn byte_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    let mut value = bytes;
+    let mut tenths = 0;
+    let mut unit = 0;
+    while value >= 1024 && unit + 1 < UNITS.len() {
+        tenths = (value % 1024) * 10 / 1024;
+        value /= 1024;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{value} B")
+    } else {
+        format!("{value}.{tenths} {}", UNITS[unit])
+    }
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "The image and the plain binary layouts of one file"
+)]
+fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let view = match &panel.file {
+        FileContent::Binary(view)
+            if view.request.new_path == file.new_path && view.request.old_path == file.old_path =>
+        {
+            view
+        }
+        FileContent::Failed(error) => {
+            return message(tr!("Binary file. %@", error), model);
+        }
+        _ => return div().flex_1().into_any_element(),
+    };
+    let sides = [(tr!("Before"), &view.old), (tr!("After"), &view.new)];
+    if view
+        .old
+        .iter()
+        .chain(&view.new)
+        .any(|side| side.image.is_some())
+    {
+        let pane = |label: SharedString, side: &crate::model::diff_panel::Version| {
+            let caption = match (&side.image, side.size) {
+                (Some((_, (width, height))), Some(size)) => {
+                    format!("{width} × {height} · {}", byte_size(size))
+                }
+                (None, Some(size)) => byte_size(size),
+                _ => String::new(),
+            };
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(m.spacing3())
+                .child(
+                    div()
+                        .text_size(m.font_caption())
+                        .text_color(theme.fg_muted)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_h_0()
+                        .items_center()
+                        .justify_center()
+                        .p(m.spacing5())
+                        .rounded(m.radius_sm())
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(pattern_slash(theme.fg.opacity(0.06), 6.0, 6.0))
+                        .child(match &side.image {
+                            Some((image, _)) => gpui::img(image.clone())
+                                .max_w_full()
+                                .max_h_full()
+                                .object_fit(gpui::ObjectFit::Contain)
+                                .into_any_element(),
+                            None => div()
+                                .text_color(theme.fg_muted)
+                                .child(tr!("Larger than 4 MiB, not shown"))
+                                .into_any_element(),
+                        }),
+                )
+                .child(
+                    div()
+                        .font_family(muxy_ui::font::monospace())
+                        .text_size(m.font_caption())
+                        .text_color(theme.fg_muted)
+                        .child(caption),
+                )
+        };
+        return div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .gap(m.spacing5())
+            .p(m.spacing5())
+            .children(
+                sides
+                    .into_iter()
+                    .filter_map(|(label, side)| Some(pane(label, side.as_ref()?))),
+            )
+            .into_any_element();
+    }
+    let summary = match (
+        view.old.as_ref().and_then(|side| side.size),
+        view.new.as_ref().and_then(|side| side.size),
+    ) {
+        (Some(old), Some(new)) => Some(format!("{} → {}", byte_size(old), byte_size(new))),
+        (None, Some(new)) => Some(tr!("Added, %@", byte_size(new)).to_string()),
+        (Some(old), None) => Some(tr!("Deleted, %@", byte_size(old)).to_string()),
+        (None, None) => None,
+    };
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap(m.spacing2())
+        .child(
+            div()
+                .text_size(m.font_body())
+                .text_color(theme.fg)
+                .child(tr!("Binary file")),
+        )
+        .children(summary.map(|summary| {
+            div()
+                .font_family(muxy_ui::font::monospace())
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(summary)
+        }))
+        .into_any_element()
+}
+
+fn counter_width(count: usize, m: Metrics) -> Pixels {
+    let longest = tr!("%lld of %lld", count, count).len();
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "A label is a few dozen characters"
+    )]
+    let characters = longest as f32;
+    m.font_body() * 0.55 * characters
+}
+
+fn more_button(items: Vec<Item>, model: &AppModel, cx: &mut Context<AppModel>) -> AnyElement {
+    let m = model.metrics;
+    let label = tr!("View Options");
+    super::titlebar::with_tooltip(
+        div()
+            .id("diff-panel-more")
+            .debug_selector(|| "diff-panel-more".into())
+            .role(AriaRole::Button)
+            .aria_label(label.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(m.control_small())
+            .rounded(m.radius_sm())
+            .cursor_pointer()
+            .hover(|button| button.bg(model.theme.hover))
+            .child(
+                svg()
+                    .path(Icon::Ellipsis.path())
+                    .size(m.icon_md())
+                    .text_color(model.theme.fg_muted),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    model.open_menu(items.clone(), event.position, window, cx);
+                }),
+            ),
+        label,
+        model,
+    )
+    .into_any_element()
+}
+
+fn open_file_button(
+    id: TabId,
+    file: &GitChangedFile,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let reason = if file.new_path.is_none() {
+        Some(tr!("Open File: the file was deleted on this branch"))
+    } else if model.diff_file_location(id).is_none() {
+        Some(tr!("Open File: the file is on another computer"))
+    } else if model.default_project_app().is_none() {
+        Some(tr!("Open File: no editor found"))
+    } else {
+        None
+    };
+    let Some(reason) = reason else {
+        return tool_button(
+            "diff-panel-open-file",
+            Icon::File,
+            tr!("Open File"),
+            false,
+            model,
+            move |model, _, cx| model.open_diff_file(id, None, cx),
+            cx,
+        );
+    };
+    let m = model.metrics;
+    super::titlebar::with_tooltip(
+        div()
+            .id("diff-panel-open-file")
+            .debug_selector(|| "diff-panel-open-file".into())
+            .role(AriaRole::Button)
+            .aria_label(reason.clone())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(m.control_small())
+            .child(
+                svg()
+                    .path(Icon::File.path())
+                    .size(m.icon_md())
+                    .text_color(model.theme.fg_dim.opacity(0.5)),
+            ),
+        reason,
+        model,
+    )
+    .into_any_element()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -881,6 +1323,9 @@ struct Style {
     widest: usize,
     flash: Option<u32>,
     wrap: bool,
+    selection: Option<DiffSelection>,
+    found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
+    moves: bool,
 }
 
 impl Style {
@@ -930,7 +1375,7 @@ fn left_width(width: f32, ratio: f32, scale: f32) -> Pixels {
 
 fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
     match line {
-        Line::Row(row) => (row.old, row.new),
+        Line::Row(_, row) => (row.old, row.new),
         Line::Hidden(region) => (Some(region.start), None),
     }
 }
@@ -981,6 +1426,7 @@ fn sync_list(
 fn hidden_bar(
     tab: TabId,
     region: Range<u32>,
+    symbols: &[String],
     entity: &gpui::WeakEntity<AppModel>,
     style: &Style,
 ) -> gpui::Div {
@@ -1017,7 +1463,12 @@ fn hidden_bar(
                         .text_color(theme.fg_muted),
                 )
             })
-            .when(icon.is_none(), |button| button.child(label))
+            .when(icon.is_none(), |button| {
+                button
+                    .font_family(style.family.clone())
+                    .text_size(style.size)
+                    .child(label)
+            })
     };
     let count = region.end - region.start;
     div()
@@ -1056,6 +1507,16 @@ fn hidden_bar(
             },
             Reveal::All,
         ))
+        .when(!symbols.is_empty(), |bar| {
+            bar.child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .px(m.spacing3())
+                    .text_color(theme.fg_dim)
+                    .child(symbols.join(" › ")),
+            )
+        })
 }
 
 #[allow(
@@ -1080,8 +1541,8 @@ fn compared(
             .first()
             .cloned()
             .unwrap_or_else(muxy_ui::font::monospace),
-        size: m.font_body(),
-        height: m.line_height_field(),
+        size: px(model.terminal_font_size()),
+        height: px((model.terminal_font_size() * 1.4).round()),
         digits: comparison
             .old
             .len()
@@ -1092,6 +1553,14 @@ fn compared(
         widest: view.widest,
         flash: panel.flash,
         wrap: tab.diff.wrap,
+        selection: tab
+            .diff
+            .selection
+            .filter(|selection| selection.inline == inline),
+        found: model
+            .diff_matches(tab.id)
+            .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
+        moves: !tab.diff.hide_moves,
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -1105,9 +1574,11 @@ fn compared(
     let item_style = style.clone();
     let lines = list(panel.list.clone(), move |index, window, _| {
         let row = match lines.get(index) {
-            Some(Line::Row(row)) => row.to_owned(),
+            Some(Line::Row(row_index, row)) => (*row_index, row.to_owned()),
             Some(Line::Hidden(region)) => {
-                return hidden_bar(id, region.clone(), &entity, &item_style).into_any_element();
+                let symbols = compare::enclosing(&item_view.comparison.old, region.start);
+                return hidden_bar(id, region.clone(), &symbols, &entity, &item_style)
+                    .into_any_element();
             }
             None => return div().into_any_element(),
         };
@@ -1121,6 +1592,10 @@ fn compared(
                 char_width,
                 scroll_x,
                 &item_style,
+            )
+            .when_some(
+                moved_label(id, &item_view, row.1, side, &entity, &item_style),
+                |half, label| half.relative().child(label),
             )
         };
         if inline {
@@ -1138,17 +1613,120 @@ fn compared(
             .child(half(Some(Side::New)).flex_1())
             .into_any_element()
     })
-    .size_full()
-    .font_family(style.family.clone());
+    .size_full();
     let wheel_width = Rc::clone(&panel.width);
-    let ruler_strip = ruler(id, panel, &lines_for_ruler, &style, cx);
+    let hit = Hit {
+        view: view.clone(),
+        lines: Rc::clone(&lines_for_ruler),
+        list: panel.list.clone(),
+        bounds: Rc::clone(&panel.lines_bounds),
+        width: Rc::clone(&panel.width),
+        style: style.clone(),
+        inline,
+        ratio,
+        scroll_x,
+    };
+    let ruler_strip = ruler(id, panel, view, &lines_for_ruler, &style, cx);
+    let focus = panel.code_focus.clone();
+    let down_hit = hit.clone();
+    let dragging = Rc::clone(&panel.dragging);
+    let drag_entity = cx.entity().downgrade();
     let container = div()
         .id("diff-panel-lines")
         .debug_selector(|| "diff-panel-lines".into())
         .relative()
         .flex_1()
         .min_h_0()
+        .when_some(focus.clone(), |container, focus| {
+            container.track_focus(&focus)
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
+                if let Some(focus) = &focus {
+                    window.focus(focus);
+                }
+                if (event.modifiers.platform || event.click_count == 2)
+                    && let Some(line) = down_hit.line_number_at(event.position, window)
+                {
+                    model.open_diff_file(id, Some(line), cx);
+                    return;
+                }
+                if let Some(at) = down_hit.at(event.position, None, window) {
+                    if let Some(panel) = model.diff_panels.get(&id) {
+                        panel.dragging.set(true);
+                    }
+                    model.select_diff(id, at, event.click_count, event.modifiers.shift, cx);
+                }
+            }),
+        )
+        .on_action(
+            cx.listener(move |model, _: &muxy_ui::text_input::Copy, _, cx| {
+                match model.diff_selection_text(id) {
+                    Some(text) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(text)),
+                    None => cx.propagate(),
+                }
+            }),
+        )
+        .on_action(
+            cx.listener(move |model, _: &muxy_ui::text_input::SelectAll, _, cx| {
+                model.select_all_diff(id, cx);
+            }),
+        )
         .child(lines)
+        .child(
+            canvas(
+                {
+                    let bounds = Rc::clone(&panel.lines_bounds);
+                    move |area, _, _| bounds.set(area)
+                },
+                move |_, (), window, _| {
+                    let hit = hit.clone();
+                    let entity = drag_entity.clone();
+                    let held = Rc::clone(&dragging);
+                    window.on_mouse_event(
+                        move |event: &gpui::MouseMoveEvent, phase, window, cx| {
+                            if phase != gpui::DispatchPhase::Bubble
+                                || !held.get()
+                                || event.pressed_button != Some(MouseButton::Left)
+                            {
+                                return;
+                            }
+                            let bounds = hit.bounds.get();
+                            let top = hit.list.logical_scroll_top().item_ix;
+                            if event.position.y < bounds.top() {
+                                hit.list.scroll_to(ListOffset {
+                                    item_ix: top.saturating_sub(1),
+                                    offset_in_item: px(0.0),
+                                });
+                            } else if event.position.y > bounds.bottom() {
+                                hit.list.scroll_by(hit.style.height);
+                            }
+                            let side = entity
+                                .upgrade()
+                                .and_then(|model| model.read(cx).tab(id)?.diff.selection)
+                                .map(|selection| selection.old);
+                            let position = gpui::point(
+                                event.position.x,
+                                event
+                                    .position
+                                    .y
+                                    .clamp(bounds.top(), bounds.bottom() - px(1.0)),
+                            );
+                            if let Some((_, row, column)) = hit.at(position, side, window) {
+                                let _ = entity.update(cx, |model, cx| {
+                                    model.drag_diff_selection(id, row, column, cx);
+                                });
+                            }
+                        },
+                    );
+                    let held = Rc::clone(&dragging);
+                    window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| held.set(false));
+                },
+            )
+            .absolute()
+            .size_full(),
+        )
         .when(!inline, |container| {
             container.child(div().absolute().inset_0().child(super::splits::split(
                 SplitOwner::DiffSides(id),
@@ -1187,6 +1765,100 @@ fn compared(
         .into_any_element()
 }
 
+#[derive(Clone)]
+struct Hit {
+    view: FileView,
+    lines: Rc<[Line]>,
+    list: gpui::ListState,
+    bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
+    width: Rc<std::cell::Cell<f32>>,
+    style: Style,
+    inline: bool,
+    ratio: f32,
+    scroll_x: Pixels,
+}
+
+impl Hit {
+    fn item(&self, y: Pixels) -> Option<(usize, gpui::Bounds<Pixels>)> {
+        let top = self.list.logical_scroll_top().item_ix;
+        let mut found = None;
+        for index in top..self.lines.len() {
+            let Some(item) = self.list.bounds_for_item(index) else {
+                break;
+            };
+            found = Some((index, item));
+            if y < item.bottom() {
+                break;
+            }
+        }
+        found
+    }
+
+    fn line_number_at(&self, position: gpui::Point<Pixels>, window: &Window) -> Option<u32> {
+        let (index, _) = self.item(position.y)?;
+        let bounds = self.bounds.get();
+        let char_width = self.style.char_width(window);
+        let numbers = self.style.number_width(char_width);
+        let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
+        let x = position.x - bounds.left();
+        let in_numbers = if self.inline {
+            x < numbers * 2.0
+        } else {
+            x < numbers || (x > left && x < left + px(1.0) + numbers)
+        };
+        in_numbers.then(|| compare::file_line(&self.lines, index))
+    }
+
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "A pointer position turned into a column of a line"
+    )]
+    fn at(
+        &self,
+        position: gpui::Point<Pixels>,
+        side: Option<bool>,
+        window: &Window,
+    ) -> Option<(bool, u32, u32)> {
+        let bounds = self.bounds.get();
+        let (index, item) = self.item(position.y)?;
+        let Line::Row(row_index, row) = self.lines[index] else {
+            return None;
+        };
+        let style = &self.style;
+        let char_width = style.char_width(window);
+        let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
+        let old = side.unwrap_or(!self.inline && position.x < bounds.left() + left);
+        let (origin, extent) = if self.inline {
+            (bounds.left(), bounds.size.width)
+        } else if old {
+            (bounds.left(), left)
+        } else {
+            (
+                bounds.left() + left + px(1.0),
+                bounds.size.width - left - px(1.0),
+            )
+        };
+        let numbers = style.number_width(char_width) * if self.inline { 2.0 } else { 1.0 };
+        let code = origin + numbers + style.gutter(char_width);
+        let along = if style.wrap {
+            let per_line = (f32::from(extent - numbers - style.gutter(char_width))
+                / f32::from(char_width))
+            .floor()
+            .max(1.0);
+            let visual = (f32::from(position.y - item.top()) / f32::from(style.height))
+                .floor()
+                .max(0.0);
+            visual * per_line + f32::from(position.x - code) / f32::from(char_width)
+        } else {
+            f32::from(position.x - code + self.scroll_x) / f32::from(char_width)
+        };
+        let length = selection::line_length(&self.view.comparison, row, old, self.inline);
+        let column = (along.round().max(0.0) as u32).min(length);
+        Some((old, row_index, column))
+    }
+}
+
 #[allow(
     clippy::cast_precision_loss,
     reason = "A position on a ruler a few hundred pixels tall"
@@ -1195,79 +1867,72 @@ fn share_total(total: usize) -> f32 {
     total.max(1) as f32
 }
 
-fn share(index: usize, total: usize) -> f32 {
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "A position on a ruler a few hundred pixels tall"
-    )]
-    let index = index as f32;
-    index / share_total(total)
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "A share of the file clamped to its line count"
+)]
+fn line_at(share: f32, total: u32) -> u32 {
+    (f64::from(share.clamp(0.0, 1.0)) * f64::from(total)) as u32
 }
 
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "The share is clamped to the list before it becomes an index"
+    reason = "A count of rows that fit in the viewport"
 )]
-fn index_at(share: f32, total: usize) -> usize {
-    ((share * share_total(total)).max(0.0) as usize).min(total.saturating_sub(1))
-}
-
-fn ruler_marks(lines: &[Line]) -> Vec<(bool, f32, f32)> {
-    let total = lines.len().max(1);
-    let mut marks: Vec<(bool, f32, f32)> = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let Line::Row(row) = line else { continue };
-        if row.change.is_none() {
-            continue;
-        }
-        let sides = [(false, row.old.is_some()), (true, row.new.is_some())];
-        for (right, marked) in sides {
-            if !marked {
-                continue;
-            }
-            let start = share(index, total);
-            let end = share(index + 1, total);
-            match marks.iter_mut().rev().find(|mark| mark.0 == right) {
-                Some(mark) if (mark.2 - start).abs() < f32::EPSILON => mark.2 = end,
-                _ => marks.push((right, start, end)),
-            }
-        }
-    }
-    marks
-}
-
+#[allow(
+    clippy::too_many_lines,
+    reason = "The ruler's marks, slider and pointer handling share one canvas"
+)]
 fn ruler(
     tab: TabId,
     panel: &DiffPanel,
-    lines: &[Line],
+    view: &FileView,
+    lines: &Rc<[Line]>,
     style: &Style,
     cx: &mut Context<AppModel>,
 ) -> AnyElement {
     let theme = &style.theme;
-    let total = lines.len().max(1);
+    let total = u32::try_from(view.comparison.new.len().max(1)).unwrap_or(u32::MAX);
     let list_state = panel.list.clone();
     let row_height = style.height;
     let visible = move || {
         let height = list_state.viewport_bounds().size.height;
-        (f32::from(height) / f32::from(row_height)).max(1.0)
+        (f32::from(height) / f32::from(row_height)).max(1.0) as usize
     };
     let top = panel.list.logical_scroll_top().item_ix;
-    let shown = visible();
-    let (remove, add, slider) = (theme.diff_remove, theme.diff_add, theme.fg.opacity(0.2));
+    let bottom = top + visible();
+    let viewport = compare::fraction(compare::file_line(lines, top), total)
+        ..if bottom >= lines.len() {
+            1.0
+        } else {
+            compare::fraction(compare::file_line(lines, bottom), total)
+        };
+    let (remove, add, move_color, slider) = (
+        theme.diff_remove,
+        theme.diff_add,
+        theme.accent,
+        theme.fg.opacity(0.2),
+    );
     let bounds = Rc::new(std::cell::Cell::new(gpui::Bounds::<Pixels>::default()));
     let measured = Rc::clone(&bounds);
-    let fraction = move |index: usize| share(index, total);
-    let marks = ruler_marks(lines);
+    let shown_moves: &[compare::Move] = if style.moves {
+        &view.comparison.moves
+    } else {
+        &[]
+    };
+    let marks = compare::ruler_marks(&view.comparison.changes, shown_moves, total);
+    let lines = Rc::clone(lines);
     let scroll = move |model: &mut AppModel, y: Pixels, cx: &mut Context<AppModel>| {
         let area = bounds.get();
         let Some(panel) = model.diff_panels.get(&tab) else {
             return;
         };
         let share = f32::from(y - area.origin.y) / f32::from(area.size.height).max(1.0);
-        let target = share.clamp(0.0, 1.0) - visible() / 2.0 / share_total(total);
+        let index = compare::index_of_file_line(&lines, line_at(share, total));
         panel.list.scroll_to(ListOffset {
-            item_ix: index_at(target, total),
+            item_ix: index.saturating_sub(visible() / 2),
             offset_in_item: px(0.0),
         });
         cx.notify();
@@ -1302,27 +1967,28 @@ fn ruler(
                     let height = f32::from(area.size.height);
                     let lane = area.size.width / 2.0;
                     let at = |share: f32| area.origin.y + px(share * height);
-                    let top = fraction(top);
-                    let span = shown / share_total(total);
                     window.paint_quad(gpui::fill(
                         gpui::Bounds::new(
-                            gpui::point(area.origin.x, at(top)),
-                            gpui::size(area.size.width, px((span * height).max(8.0))),
+                            gpui::point(area.origin.x, at(viewport.start)),
+                            gpui::size(
+                                area.size.width,
+                                px(((viewport.end - viewport.start) * height).max(8.0)),
+                            ),
                         ),
                         slider,
                     ));
-                    for (right, start, end) in &marks {
-                        let x = if *right {
-                            area.origin.x + lane
-                        } else {
-                            area.origin.x
+                    for (mark, span) in &marks {
+                        let (x, width, color) = match mark {
+                            compare::Mark::Removed => (area.origin.x, lane, remove),
+                            compare::Mark::Added => (area.origin.x + lane, lane, add),
+                            compare::Mark::Moved => (area.origin.x, area.size.width, move_color),
                         };
                         window.paint_quad(gpui::fill(
                             gpui::Bounds::new(
-                                gpui::point(x, at(*start)),
-                                gpui::size(lane, px(((end - start) * height).max(3.0))),
+                                gpui::point(x, at(span.start)),
+                                gpui::size(width, px(((span.end - span.start) * height).max(2.0))),
                             ),
-                            if *right { add } else { remove },
+                            color,
                         ));
                     }
                 },
@@ -1330,6 +1996,70 @@ fn ruler(
             .size_full(),
         )
         .into_any_element()
+}
+
+fn moved_label(
+    tab: TabId,
+    view: &FileView,
+    row: Row,
+    side: Option<Side>,
+    entity: &gpui::WeakEntity<AppModel>,
+    style: &Style,
+) -> Option<AnyElement> {
+    if !style.moves || row.change.is_none() {
+        return None;
+    }
+    let all = &view.comparison.moves;
+    let (index, to_new, text, name) = match (side, row.old, row.new) {
+        (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => {
+            let index = all.iter().position(|found| found.old.start == old)?;
+            let moved = &all[index];
+            let text = if moved.edited {
+                tr!("Moved with changes to line %lld", moved.new.start + 1)
+            } else {
+                tr!("Moved to line %lld", moved.new.start + 1)
+            };
+            (index, true, text, "old")
+        }
+        (Some(Side::New) | None, _, Some(new)) => {
+            let index = all.iter().position(|found| found.new.start == new)?;
+            let moved = &all[index];
+            let text = if moved.edited {
+                tr!("Moved with changes from line %lld", moved.old.start + 1)
+            } else {
+                tr!("Moved from line %lld", moved.old.start + 1)
+            };
+            (index, false, text, "new")
+        }
+        _ => return None,
+    };
+    let entity = entity.clone();
+    let theme = &style.theme;
+    Some(
+        div()
+            .id(SharedString::from(format!("diff-move-{index}-{name}")))
+            .debug_selector(move || format!("diff-move-{index}-{name}"))
+            .absolute()
+            .top_0()
+            .right(style.metrics.spacing5())
+            .px(style.metrics.spacing5())
+            .rounded_sm()
+            .bg(theme.bg)
+            .border_1()
+            .border_color(theme.accent.opacity(0.5))
+            .text_color(theme.accent)
+            .text_size(style.size * 0.85)
+            .line_height(style.height - px(2.0))
+            .cursor_pointer()
+            .role(AriaRole::Button)
+            .aria_label(text.clone())
+            .child(text)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));
+            })
+            .into_any_element(),
+    )
 }
 
 fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str, Hsla) {
@@ -1350,11 +2080,14 @@ fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str,
     }
 }
 
-#[allow(clippy::too_many_lines, reason = "One side of one row, from colours to columns")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "One side of one row, from colours to columns"
+)]
 fn half(
     view: &FileView,
     index: usize,
-    row: Row,
+    (row_index, row): (u32, Row),
     side: Option<Side>,
     char_width: Pixels,
     scroll_x: Pixels,
@@ -1373,7 +2106,23 @@ fn half(
         (None, Some(_)) => Some(Side::New),
         _ => None,
     });
-    let (background, strong, mark, mark_color) = tone(kind, theme);
+    let moved = style.moves
+        && match kind {
+            Some(Side::Old) => comparison.moved(old, None).is_some(),
+            Some(Side::New) => comparison.moved(None, new).is_some(),
+            None => false,
+        };
+    let (background, strong, mark, mark_color) = if moved {
+        let (_, _, mark, _) = tone(kind, theme);
+        (
+            Some(theme.accent.opacity(0.13)),
+            theme.accent.opacity(0.32),
+            mark,
+            theme.accent,
+        )
+    } else {
+        tone(kind, theme)
+    };
     let background = if row.change.is_some() && row.change == style.flash {
         Some(theme.accent.opacity(0.25))
     } else {
@@ -1406,10 +2155,40 @@ fn half(
         let spans = view.spans.as_ref().map(|spans| &spans[source as usize]);
         let index = line as usize;
         let marks: &[Range<usize>] = if kind.is_some() { &marks[index] } else { &[] };
+        let mut overlays: Vec<(Range<usize>, Hsla)> = Vec::new();
+        if let Some((found, current)) = &style.found {
+            let first = found.partition_point(|found| found.row < row_index);
+            for (number, found) in found[first..]
+                .iter()
+                .enumerate()
+                .take_while(|(_, found)| found.row == row_index)
+            {
+                if side.is_none() || found.both || found.old == (source == Side::Old) {
+                    let current = *current == Some(first + number);
+                    overlays.push((
+                        found.range.clone(),
+                        theme.warning.opacity(if current { 0.7 } else { 0.3 }),
+                    ));
+                }
+            }
+        }
+        overlays.extend(
+            style
+                .selection
+                .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
+                .and_then(|selection| selection::columns(&selection, row_index))
+                .map(|columns| {
+                    (
+                        selection::bytes(&lines[index], columns),
+                        theme.accent.opacity(0.35),
+                    )
+                }),
+        );
         styled_line(
             &lines[index],
             marks,
             spans.and_then(|spans| spans.get(index)),
+            overlays,
             strong,
             theme,
             style.wrap,
@@ -1420,6 +2199,7 @@ fn half(
         .min_w_0()
         .min_h(style.height)
         .overflow_hidden()
+        .font_family(style.family.clone())
         .line_height(style.height)
         .text_size(style.size)
         .when(!style.wrap, Styled::whitespace_nowrap)
@@ -1478,10 +2258,15 @@ fn role_color(role: Role, theme: &Theme) -> Hsla {
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Each layer of one line's highlighting"
+)]
 fn styled_line(
     text: &str,
     marks: &[Range<usize>],
     spans: Option<&Spans>,
+    overlays: Vec<(Range<usize>, Hsla)>,
     strong: Hsla,
     theme: &Theme,
     wrap: bool,
@@ -1508,10 +2293,69 @@ fn styled_line(
             },
         )
     });
-    let highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
+    let mut highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
+    for (range, color) in overlays {
+        highlights = gpui::combine_highlights(
+            highlights,
+            [(
+                shift(&range),
+                HighlightStyle {
+                    background_color: Some(color),
+                    ..HighlightStyle::default()
+                },
+            )],
+        )
+        .collect();
+    }
     div()
         .when(!wrap, Styled::flex_none)
         .text_color(theme.fg)
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::diff_panel::Comparison;
+    use muxy_protocol::{GitFileVersionsRequest, ServerPath};
+    use muxy_ui::theme::ColorScheme;
+
+    #[test]
+    fn code_rows_are_drawn_in_the_terminal_font() {
+        let style = Style {
+            theme: Theme::from_scheme(&ColorScheme::default()),
+            metrics: Metrics::new(1.0),
+            family: "Terminal Mono".into(),
+            size: px(13.0),
+            height: px(18.0),
+            digits: 1,
+            widest: 10,
+            flash: None,
+            wrap: false,
+            selection: None,
+            found: None,
+            moves: true,
+        };
+        let view = FileView {
+            request: GitFileVersionsRequest {
+                directory: ServerPath(Vec::new()),
+                base: None,
+                tree: String::new(),
+                old_path: None,
+                new_path: None,
+            },
+            comparison: Rc::new(Comparison::new("a\nb\n", "a\nc\n", true)),
+            spans: None,
+            widest: 10,
+        };
+        for (index, row) in view.comparison.side_by_side.iter().enumerate() {
+            for side in [Some(Side::Old), Some(Side::New), None] {
+                let mut cell = half(&view, index, (0, *row), side, px(8.0), px(0.0), &style);
+                let text = cell.style().text.clone().unwrap_or_default();
+                assert_eq!(text.font_family, Some("Terminal Mono".into()));
+                assert_eq!(text.font_size, Some(px(13.0).into()));
+            }
+        }
+    }
 }

@@ -65,7 +65,7 @@ rm -rf "$out" && mkdir -p "$out"
 "$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
 theme "Dark Modern"
 launch
-for project in feature clean plain; do
+for project in feature clean plain many; do
   "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
   session=$("$bin/muxy" session create "$project") || die "session create $project failed"
   "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
@@ -80,26 +80,40 @@ shoot side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
 shoot files-list feature '{"file":"src/utils/strings.rs"}'
 shoot files-tree feature '{"file":"src/utils/strings.rs","tree":true}'
+shoot files-collapsed feature '{"file":"src/lib.rs","files_closed":true}'
+shoot files-resized feature '{"file":"web/app.ts","files_ratio":0.6}'
 shoot collapsed-ts feature '{"file":"web/app.ts"}'
 shoot expanded-ts feature '{"file":"web/app.ts","expanded":true}'
 shoot change-3-of-n feature '{"file":"src/lib.rs","change":2}'
 shoot ruler-expanded-ts feature '{"file":"web/app.ts","expanded":true,"change":2}'
+shoot selection feature '{"file":"src/lib.rs","selection":{"anchor":[10,8],"head":[13,12]}}'
+shoot moves-bottom feature '{"file":"src/lib.rs","change":5}'
+shoot moves-hidden feature '{"file":"src/lib.rs","hide_moves":true}'
+shoot find-open feature '{"file":"src/lib.rs","find":"retries","find_match":1}'
 shoot whitespace-ignored-py feature '{"file":"tools/format.py"}'
 shoot whitespace-shown-py feature '{"file":"tools/format.py","whitespace":true}'
 shoot added feature '{"file":"src/added.rs"}'
 shoot deleted feature '{"file":"src/old_module.rs"}'
 shoot renamed feature '{"file":"src/utils/strings.rs"}'
 shoot untracked feature '{"file":"notes/todo.txt"}'
-shoot binary feature '{"file":"assets/data.bin"}'
-shoot image feature '{"file":"assets/logo.png"}'
+shoot binary-sizes feature '{"file":"assets/data.bin"}'
+shoot image-changed feature '{"file":"assets/logo.png"}'
+shoot image-added feature '{"file":"assets/icon.png"}'
 shoot long-lines feature '{"file":"web/long.js"}'
 shoot wrap-long-lines feature '{"file":"web/long.js","wrap":true}'
 shoot json feature '{"file":"config.json"}'
 shoot markdown feature '{"file":"README.md"}'
 shoot narrow feature '{"file":"src/lib.rs","ratio":0.72}'
+shoot narrow-more feature '{"file":"src/utils/strings.rs","ratio":0.8}'
 shoot large feature '{"file":"gen/schema.ts"}' 6
+shoot many-files many '{"file":"many/part09/module_199.rs"}'
 shoot empty clean '{}'
 shoot not-a-repo plain '{}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
+shoot light-moves-bottom feature '{"file":"src/lib.rs","change":5}'
+shoot light-find-open feature '{"file":"src/lib.rs","find":"retries","find_match":1}'
+shoot light-selection feature '{"file":"src/lib.rs","selection":{"anchor":[10,8],"head":[13,12]}}'
+shoot light-image-changed feature '{"file":"assets/logo.png"}'
+shoot light-narrow-more feature '{"file":"src/utils/strings.rs","ratio":0.8}'

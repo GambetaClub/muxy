@@ -11,7 +11,8 @@ use super::AppModel;
 use super::preferences::Change;
 use crate::opener::ProjectApp;
 
-pub(crate) type Open = Arc<dyn Fn(&Path, &str) -> io::Result<()> + Send + Sync>;
+pub(crate) type Open =
+    Arc<dyn Fn(&Path, &muxy_app_core::opener::FileLocation, &str) -> io::Result<()> + Send + Sync>;
 
 #[derive(Clone)]
 pub(crate) struct Listed {
@@ -137,8 +138,23 @@ impl AppModel {
         app: String,
         cx: &mut Context<Self>,
     ) {
+        let target = muxy_app_core::opener::FileLocation {
+            path: directory.clone(),
+            line: None,
+            column: None,
+        };
+        self.open_location_with(directory, target, app, cx);
+    }
+
+    pub(crate) fn open_location_with(
+        &mut self,
+        directory: PathBuf,
+        target: muxy_app_core::opener::FileLocation,
+        app: String,
+        cx: &mut Context<Self>,
+    ) {
         let open = Arc::clone(&self.project_apps.open);
-        let result = crate::opener::submit(move || open(&directory, &app));
+        let result = crate::opener::submit(move || open(&directory, &target, &app));
         let failed = |model: &mut Self, error: String, cx: &mut Context<Self>| {
             model.forget_uninstalled_project_apps();
             model.fail(tr!("Could not open project: %@", error).to_string(), cx);

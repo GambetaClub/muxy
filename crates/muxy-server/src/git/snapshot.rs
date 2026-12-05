@@ -191,7 +191,7 @@ pub(super) fn file_versions(
     repository: &Path,
     request: &GitFileVersionsRequest,
 ) -> Result<GitFileVersions> {
-    let object = |revision: &str, path: &ServerPath| -> Result<String> {
+    let object = |revision: &str, path: &ServerPath| -> Result<(String, Option<Vec<u8>>, u64)> {
         if !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(error("Invalid revision"));
         }
@@ -200,8 +200,13 @@ pub(super) fn file_versions(
         let size = text(&run(
             repository,
             &[std::ffi::OsStr::new("cat-file"), "-s".as_ref(), &spec],
-        )?)?;
-        if size.parse::<u64>().map_err(error)? > VERSION_LIMIT {
+        )?)?
+        .parse::<u64>()
+        .map_err(error)?;
+        if size > VERSION_LIMIT {
+            if is_image(path) {
+                return Ok((String::new(), None, size));
+            }
             return Err(error(
                 "The file is larger than 4 MiB, too large to compare here",
             ));
@@ -210,17 +215,24 @@ pub(super) fn file_versions(
             repository,
             &[std::ffi::OsStr::new("cat-file"), "blob".as_ref(), &spec],
         )?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
+        let binary = is_image(path) || bytes.iter().take(8000).any(|byte| *byte == 0);
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        Ok((text, binary.then_some(bytes), size))
     };
-    let old = match (&request.base, &request.old_path) {
-        (Some(base), Some(path)) => Some(object(base, path)?),
-        _ => None,
-    };
-    let new = match &request.new_path {
-        Some(path) => Some(object(&request.tree, path)?),
-        None => None,
-    };
-    Ok(GitFileVersions { old, new })
+    let mut versions = GitFileVersions::default();
+    if let (Some(base), Some(path)) = (&request.base, &request.old_path) {
+        let (text, bytes, size) = object(base, path)?;
+        versions.old = Some(text);
+        versions.old_bytes = bytes;
+        versions.old_size = Some(size);
+    }
+    if let Some(path) = &request.new_path {
+        let (text, bytes, size) = object(&request.tree, path)?;
+        versions.new = Some(text);
+        versions.new_bytes = bytes;
+        versions.new_size = Some(size);
+    }
+    Ok(versions)
 }
 
 fn target_branch(repository: &Path) -> Result<Option<String>> {

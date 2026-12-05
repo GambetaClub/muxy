@@ -22,7 +22,7 @@ fn install(model: &mut AppModel) -> mpsc::Receiver<(PathBuf, String)> {
         listed("dev.zed.Zed", "Zed"),
         listed("com.apple.dt.Xcode", "Xcode"),
     ]);
-    model.project_apps.open = Arc::new(move |directory, app| {
+    model.project_apps.open = Arc::new(move |directory, _, app| {
         let _ = sender.send((directory.to_owned(), app.to_owned()));
         Ok(())
     });
@@ -214,7 +214,7 @@ fn a_failed_launch_forgets_editors_that_were_uninstalled(cx: &mut TestAppContext
             editor("gone", &uninstalled),
             editor("kept", &installed),
         ]);
-        model.project_apps.open = Arc::new(|_, _| Err(io::Error::other("not installed")));
+        model.project_apps.open = Arc::new(|_, _, _| Err(io::Error::other("not installed")));
         model.open_project_in_default(cx);
     });
     cx.run_until_parked();

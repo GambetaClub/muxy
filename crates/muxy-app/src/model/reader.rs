@@ -717,6 +717,10 @@ impl AppModel {
             .collect()
     }
 
+    pub(crate) fn terminal_font_size(&self) -> f32 {
+        self.terminal.font_size
+    }
+
     pub(crate) fn open_reader_link(&mut self, pane: PaneId, url: &str, cx: &mut Context<Self>) {
         self.open_terminal_link(pane, Target::Url(url.to_owned()), cx);
     }

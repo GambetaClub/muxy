@@ -87,6 +87,30 @@ pub struct DiffSettings {
     pub whitespace: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrap: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub files_closed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_ratio: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<DiffSelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub find: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub find_case: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub find_match: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hide_moves: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffSelection {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub old: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inline: bool,
+    pub anchor: [u32; 2],
+    pub head: [u32; 2],
 }
 
 impl DiffSettings {
