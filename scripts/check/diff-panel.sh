@@ -65,7 +65,7 @@ rm -rf "$out" && mkdir -p "$out"
 "$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
 theme "Dark Modern"
 launch
-for project in feature clean plain; do
+for project in feature clean plain many; do
   "$bin/muxy" project add "$fixture/r/$project" --name "$project" >/dev/null || die "project add $project failed"
   session=$("$bin/muxy" session create "$project") || die "session create $project failed"
   "$bin/muxy" session show "$session" >/dev/null || die "session show $project failed"
@@ -105,6 +105,7 @@ shoot json feature '{"file":"config.json"}'
 shoot markdown feature '{"file":"README.md"}'
 shoot narrow feature '{"file":"src/lib.rs","ratio":0.72}'
 shoot large feature '{"file":"gen/schema.ts"}' 6
+shoot many-files many '{"file":"many/part09/module_199.rs"}'
 shoot empty clean '{}'
 shoot not-a-repo plain '{}'
 theme "Atom One Light"
