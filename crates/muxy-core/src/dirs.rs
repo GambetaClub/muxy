@@ -3,8 +3,6 @@ use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
 
-use crate::release::{Channel, Version};
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Platform {
     MacOs,
@@ -29,7 +27,7 @@ pub fn muxy_dir() -> io::Result<PathBuf> {
         crate::paths::home_dir().ok(),
         env::var_os("XDG_STATE_HOME"),
         env::var_os("LOCALAPPDATA"),
-        directory_name(env!("CARGO_PKG_VERSION"), cfg!(debug_assertions), platform),
+        directory_name(platform),
         platform,
     )?;
     crate::files::private_dir(&directory)?;
@@ -41,11 +39,7 @@ pub fn extension_workspace() -> io::Result<PathBuf> {
         env::var_os("MUXY_DIR"),
         crate::paths::home_dir().ok().map(PathBuf::into_os_string),
         env::var_os("XDG_CONFIG_HOME"),
-        directory_name(
-            env!("CARGO_PKG_VERSION"),
-            cfg!(debug_assertions),
-            Platform::Linux,
-        ),
+        directory_name(Platform::Linux),
     )
 }
 
@@ -71,17 +65,11 @@ fn resolve_extension_workspace(
     Ok(PathBuf::from(home).join(".config").join(name).join(FOLDER))
 }
 
-fn directory_name(version: &str, debug: bool, platform: Platform) -> &'static str {
-    let channel = Version::parse(version)
-        .filter(|_| !debug)
-        .map(Version::channel);
-    match (channel, platform == Platform::Linux) {
-        (None, false) => "Gambeterm Dev",
-        (None, true) => "gambeterm-dev",
-        (Some(Channel::Beta), false) => "Gambeterm Beta",
-        (Some(Channel::Beta), true) => "gambeterm-beta",
-        (Some(Channel::Stable), false) => "Gambeterm",
-        (Some(Channel::Stable), true) => "gambeterm",
+fn directory_name(platform: Platform) -> &'static str {
+    if platform == Platform::Linux {
+        "gambeterm"
+    } else {
+        "Gambeterm"
     }
 }
 
@@ -182,36 +170,25 @@ mod tests {
     }
 
     #[test]
-    fn channels_and_development_builds_do_not_share_data_on_any_platform() -> io::Result<()> {
+    fn every_build_uses_one_data_folder_on_each_platform() -> io::Result<()> {
         let local_app_data = root().join("AppData").join("Local");
         for platform in PLATFORMS {
-            for (version, debug, desktop_name, linux_name) in [
-                ("2.0.0-beta-0", true, "Gambeterm Dev", "gambeterm-dev"),
-                ("2.0.0-beta-0", false, "Gambeterm Dev", "gambeterm-dev"),
-                ("2.0.0-beta.1001", true, "Gambeterm Dev", "gambeterm-dev"),
-                ("2.0.0-beta.1001", false, "Gambeterm Beta", "gambeterm-beta"),
-                ("2.0.0", true, "Gambeterm Dev", "gambeterm-dev"),
-                ("2.0.0", false, "Gambeterm", "gambeterm"),
-            ] {
-                let expected = match platform {
-                    Platform::MacOs => root()
-                        .join("Library/Application Support")
-                        .join(desktop_name),
-                    Platform::Linux => root().join(".local/state").join(linux_name),
-                    Platform::Windows => local_app_data.join(desktop_name),
-                };
-                assert_eq!(
-                    resolve_directory(
-                        None,
-                        Some(root()),
-                        None,
-                        Some(local_app_data.clone().into()),
-                        directory_name(version, debug, platform),
-                        platform,
-                    )?,
-                    expected
-                );
-            }
+            let expected = match platform {
+                Platform::MacOs => root().join("Library/Application Support/Gambeterm"),
+                Platform::Linux => root().join(".local/state/gambeterm"),
+                Platform::Windows => local_app_data.join("Gambeterm"),
+            };
+            assert_eq!(
+                resolve_directory(
+                    None,
+                    Some(root()),
+                    None,
+                    Some(local_app_data.clone().into()),
+                    directory_name(platform),
+                    platform,
+                )?,
+                expected
+            );
         }
         Ok(())
     }

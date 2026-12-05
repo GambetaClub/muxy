@@ -6,7 +6,7 @@ pub enum Channel {
 
 impl Channel {
     pub fn current() -> Self {
-        Version::current().map_or(Self::Beta, Version::channel)
+        Self::Stable
     }
 
     pub const fn app_name(self) -> &'static str {
@@ -57,17 +57,6 @@ impl Version {
         match build {
             None => Some(Self::Stable(parts)),
             Some(build) => beta(build),
-        }
-    }
-
-    pub fn current() -> Option<Self> {
-        Self::parse(env!("CARGO_PKG_VERSION"))
-    }
-
-    pub const fn channel(self) -> Channel {
-        match self {
-            Self::Beta { .. } => Channel::Beta,
-            Self::Stable(_) => Channel::Stable,
         }
     }
 

@@ -31,7 +31,7 @@ start() {
   rm -rf "$out" && mkdir -p "$out"
   "$root/scripts/check/build.sh" || die "swift helpers did not build"
   "$bin/muxy" config set appearance.onboarding_completed true >/dev/null || die "config set failed"
-  "$bin/muxy" config set terminal.font_families "$1" >/dev/null || die "font $1 not accepted"
+  [ -z "$1" ] || "$bin/muxy" config set terminal.font_families "$1" >/dev/null || die "font $1 not accepted"
   "$bin/muxy-app" >"$MUXY_DIR/app.log" 2>&1 &
   app_pid=$!
   for _ in $(seq 40); do
