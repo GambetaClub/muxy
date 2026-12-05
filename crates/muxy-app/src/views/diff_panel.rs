@@ -4,12 +4,13 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ListHorizontalSizingBehavior,
     ParentElement, ScrollStrategy, SharedString, StatefulInteractiveElement, Styled,
-    UniformListScrollHandle, div, relative, uniform_list,
+    UniformListScrollHandle, div, uniform_list,
 };
-use muxy_app_core::{Tab, TabId};
+use muxy_app_core::{Axis, Tab, TabId};
 use muxy_ui::theme::{Metrics, Theme};
 use muxy_ui::tr;
 
+use super::splits::SplitOwner;
 use crate::model::AppModel;
 use crate::model::diff_panel::{DiffContent, DiffPanel, DiffView, RowKind};
 
@@ -41,27 +42,24 @@ pub(crate) fn wrap(
         }) => message(error.clone().into(), model),
         _ => message(tr!("Loading the diff…"), model),
     };
-    div()
+    let panel = div()
+        .debug_selector(|| "diff-panel".into())
         .flex()
+        .flex_col()
         .size_full()
-        .child(div().flex_1().min_w_0().h_full().child(content))
-        .child(
-            div()
-                .debug_selector(|| "diff-panel".into())
-                .flex()
-                .flex_col()
-                .flex_none()
-                .w(relative(0.4))
-                .min_w(m.scaled(260.0))
-                .h_full()
-                .overflow_hidden()
-                .border_l_1()
-                .border_color(theme.border)
-                .bg(theme.bg)
-                .text_size(m.font_footnote())
-                .child(body),
-        )
-        .into_any_element()
+        .overflow_hidden()
+        .bg(theme.bg)
+        .text_size(m.font_footnote())
+        .child(body)
+        .into_any_element();
+    super::splits::split(
+        SplitOwner::DiffPanel(tab.id),
+        Vec::new(),
+        Axis::Horizontal,
+        tab.diff_panel_ratio.unwrap_or(0.6),
+        [content, panel],
+        model,
+    )
 }
 
 fn message(text: SharedString, model: &AppModel) -> AnyElement {

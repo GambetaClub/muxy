@@ -457,6 +457,46 @@ fn click_selector(cx: &mut VisualTestContext, selector: &str) {
 }
 
 #[gpui::test]
+fn dragging_the_diff_panel_divider_resizes_the_panel_and_saves_it(cx: &mut TestAppContext) {
+    let (mut state, tab, _) = split_state();
+    state.toggle_diff_panel(tab).expect("diff panel");
+    let (boot, _requests) = stub_boot(state);
+    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
+    cx.simulate_resize(size(px(1200.0), px(800.0)));
+    cx.run_until_parked();
+    let before = cx
+        .debug_bounds("diff-panel")
+        .expect("diff panel")
+        .size
+        .width;
+    let start = cx
+        .debug_bounds("diff-panel-divider")
+        .expect("divider")
+        .center();
+    let end = gpui::point(start.x - px(200.0), start.y);
+
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+
+    let after = cx
+        .debug_bounds("diff-panel")
+        .expect("diff panel")
+        .size
+        .width;
+    assert!(
+        (after - before - px(200.0)).abs() < px(2.0),
+        "{before:?} -> {after:?}"
+    );
+    view.read_with(cx, |model, _| {
+        let saved = store::load(&model.path).expect("saved");
+        assert_eq!(saved, model.state);
+        assert!(saved.home().tabs[0].diff_panel_ratio.is_some());
+    });
+}
+
+#[gpui::test]
 fn every_pane_has_a_header_whose_buttons_act_on_that_pane(cx: &mut TestAppContext) {
     let (state, _, panes) = split_state();
     let (boot, _requests) = stub_boot(state);

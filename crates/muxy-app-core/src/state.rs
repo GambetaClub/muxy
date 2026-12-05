@@ -596,6 +596,15 @@ impl AppState {
         Ok(())
     }
 
+    pub fn set_diff_panel_ratio(&mut self, tab: TabId, ratio: f32) -> Result<(), AppError> {
+        if !ratio.is_finite() {
+            return Err(AppError::InvalidState("split ratio must be finite".into()));
+        }
+        self.tab_mut(tab)?.diff_panel_ratio =
+            Some(ratio.clamp(crate::layout::MIN_RATIO, crate::layout::MAX_RATIO));
+        Ok(())
+    }
+
     pub fn toggle_reader(&mut self, tab: TabId) -> Result<(), AppError> {
         let target = self.tab_mut(tab)?;
         target.reader = !target.reader;
