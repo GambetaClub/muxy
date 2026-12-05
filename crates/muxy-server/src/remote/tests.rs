@@ -182,8 +182,12 @@ fn a_computer_keeps_its_kind_and_unknown_kinds_pair_as_phones() -> Result<(), Se
 fn nothing_is_saved_once_access_is_closed() -> Result<(), ServerError> {
     let remote = enabled()?;
     remote.close();
-    assert!(remote.set_push_notifications(true).is_err());
-    assert!(!remote.push_notifications());
+    let off = RemoteAccessSettings {
+        enabled: false,
+        port: 7419,
+    };
+    assert!(remote.configure(off).is_err());
+    assert!(remote.state(&HashSet::new()).settings.enabled);
     Ok(())
 }
 
@@ -314,78 +318,6 @@ fn failed_device_saves_keep_authorization_and_the_previous_last_seen()
     assert!(!remote.authorized(paired.credential.device));
     assert!(remote.authenticate(&paired.credential).is_none());
     assert!(store::load(&path)?.devices.is_empty());
-    std::fs::remove_dir_all(directory)?;
-    Ok(())
-}
-
-#[test]
-fn failed_push_saves_keep_registration_secrets_and_retention()
--> Result<(), Box<dyn std::error::Error>> {
-    let mut remote = enabled()?;
-    remote.set_push_notifications(true)?;
-    let secret = offer(&remote, ClientId::new());
-    let paired = remote
-        .pair(&request(secret), server())
-        .ok_or("pairing failed")?;
-    let device = paired.credential.device;
-    let active = PushRecord {
-        token: muxy_protocol::PushToken {
-            platform: muxy_protocol::PushPlatform::Apns,
-            token: "ab".repeat(32),
-            environment: Some(muxy_protocol::PushEnvironment::Sandbox),
-        },
-        key: [3; 32],
-        relay: Some(
-            Credentials::new(
-                "01jc8q4m6x2v7s0t3n5r9k1b2d".into(),
-                "q5XxAbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_A".into(),
-            )
-            .ok_or("invalid test credentials")?,
-        ),
-        status: PushStatus::Active,
-    };
-    assert!(remote.replace_push(device, None, Some(active.clone()))?);
-    let before = remote.state(&HashSet::new());
-    let directory = block_saves(&mut remote)?;
-    let error = remote
-        .set_push_notifications(false)
-        .err()
-        .ok_or("push was disabled")?;
-    assert_eq!(error.code(), ErrorCode::PersistenceFailed);
-    assert_eq!(remote.push_record(device), Some(active.clone()));
-    assert_eq!(remote.state(&HashSet::new()), before);
-    let refused = PushRecord {
-        status: PushStatus::Refused,
-        ..active.clone()
-    };
-    assert!(
-        remote
-            .replace_push(device, Some(&active), Some(refused))
-            .is_err()
-    );
-    assert!(remote.replace_push(device, Some(&active), None).is_err());
-    assert_eq!(remote.push_record(device), Some(active.clone()));
-    assert_eq!(remote.state(&HashSet::new()), before);
-
-    let path = directory.join("remote.json");
-    std::fs::remove_dir(&path)?;
-    let switch = remote.set_push_notifications(false)?;
-    assert_eq!(switch.deleted, active.relay.into_iter().collect::<Vec<_>>());
-    let paused = remote.push_record(device);
-    assert_eq!(store::load(&path)?.devices[0].push, paused);
-    let before = remote.state(&HashSet::new());
-    let until = before.push_kept_until.ok_or("missing retention deadline")?;
-    std::fs::remove_file(&path)?;
-    std::fs::create_dir(&path)?;
-    assert!(remote.expire_paused_push(until).is_err());
-    assert!(remote.set_push_notifications(true).is_err());
-    assert_eq!(remote.push_record(device), paused);
-    assert_eq!(remote.state(&HashSet::new()), before);
-
-    std::fs::remove_dir(&path)?;
-    assert!(remote.expire_paused_push(until)?);
-    assert_eq!(remote.push_record(device), None);
-    assert_eq!(store::load(&path)?.devices[0].push, None);
     std::fs::remove_dir_all(directory)?;
     Ok(())
 }

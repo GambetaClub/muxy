@@ -12,18 +12,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use muxy_protocol::transport::tls::TlsIdentity;
 use muxy_protocol::{
     ClientId, DeviceCredential, DeviceId, DeviceKind, ErrorCode, ListenerStatus, MAX_DEVICES,
-    PairRequest, Paired, PairedDevice, PairingInvite, PairingOffer, PushStatus,
-    RemoteAccessSettings, RemoteAccessState, ServerIdentity, Topic, UnreadableFile,
+    PairRequest, Paired, PairedDevice, PairingInvite, PairingOffer, RemoteAccessSettings, RemoteAccessState, ServerIdentity, Topic, UnreadableFile,
 };
 
 use crate::ServerError;
 use crate::notifier::Notifier;
-use crate::push::Credentials;
-pub(crate) use store::PushRecord;
 use store::{Device, Stored};
 
 const PAIRING_SECONDS: u64 = 5 * 60;
-pub(crate) const PUSH_KEPT_SECONDS: u64 = 90 * 24 * 60 * 60;
 const MAX_UNAUTHENTICATED: usize = 16;
 const AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -61,12 +57,6 @@ struct Offer {
     secret: [u8; 16],
     expires_at: u64,
     owner: ClientId,
-}
-
-#[derive(Debug, Default)]
-pub(crate) struct PushSwitch {
-    pub(crate) deleted: Vec<Credentials>,
-    pub(crate) resumed: Vec<DeviceId>,
 }
 
 #[derive(Debug)]
@@ -126,33 +116,6 @@ impl RemoteAccess {
         self.closed.store(true, Ordering::Release);
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_phones(phones: &[DeviceId]) -> Self {
-        let remote = Self::memory();
-        {
-            let mut state = remote.lock();
-            state.stored.settings.enabled = true;
-            state.stored.devices = phones
-                .iter()
-                .map(|id| Device {
-                    id: *id,
-                    name: "Phone".into(),
-                    token_hash: hash(&[7; 32]),
-                    paired_at: 0,
-                    last_seen: None,
-                    kind: DeviceKind::Phone,
-                    push: None,
-                })
-                .collect();
-        }
-        remote
-    }
-
-    #[cfg(test)]
-    pub(crate) fn set_accepting(&self, enabled: bool) {
-        self.lock().stored.settings.enabled = enabled;
-    }
-
     pub(crate) fn unreadable(&self) -> Option<&UnreadableFile> {
         self.unreadable.as_ref()
     }
@@ -197,24 +160,11 @@ impl RemoteAccess {
                     last_seen: device.last_seen,
                     connected: connected.contains(&device.id),
                     kind: device.kind,
-                    push: device.push.as_ref().map(|push| {
-                        if state.stored.push_notifications {
-                            push.status
-                        } else {
-                            PushStatus::Disabled
-                        }
-                    }),
+                    push: None,
                 })
                 .collect(),
-            push_notifications: state.stored.push_notifications,
-            push_kept_until: state
-                .stored
-                .devices
-                .iter()
-                .any(|device| device.push.is_some())
-                .then_some(state.stored.push_off_since)
-                .flatten()
-                .map(|since| since.saturating_add(PUSH_KEPT_SECONDS)),
+            push_notifications: false,
+            push_kept_until: None,
         }
     }
 
@@ -357,7 +307,6 @@ impl RemoteAccess {
                 paired_at: now,
                 last_seen: Some(now),
                 kind: store::StoredKind::from(request.kind).into(),
-                push: None,
             });
             Ok(())
         }) {
@@ -421,7 +370,7 @@ impl RemoteAccess {
                 .any(|stored| stored.id == device)
     }
 
-    pub(crate) fn revoke(&self, device: DeviceId) -> Result<Option<PushRecord>, ServerError> {
+    pub(crate) fn revoke(&self, device: DeviceId) -> Result<(), ServerError> {
         let mut state = self.lock();
         let Some(index) = state
             .stored
@@ -429,136 +378,15 @@ impl RemoteAccess {
             .iter()
             .position(|stored| stored.id == device)
         else {
-            return Ok(None);
+            return Ok(());
         };
-        let removed =
-            self.edit_stored(&mut state.stored, |stored| Ok(stored.devices.remove(index)))?;
-        drop(state);
-        self.changed();
-        Ok(removed.push)
-    }
-
-    pub(crate) fn accepting(&self) -> bool {
-        self.lock().stored.settings.enabled
-    }
-
-    pub(crate) fn push_notifications(&self) -> bool {
-        self.lock().stored.push_notifications
-    }
-
-    pub(crate) fn set_push_notifications(&self, on: bool) -> Result<PushSwitch, ServerError> {
-        let mut state = self.lock();
-        if state.stored.push_notifications == on {
-            return Ok(PushSwitch::default());
-        }
-        let switch = self.edit_stored(&mut state.stored, |stored| {
-            stored.push_notifications = on;
-            stored.push_off_since = (!on).then(now);
-            let mut switch = PushSwitch::default();
-            for device in &mut stored.devices {
-                let Some(push) = &mut device.push else {
-                    continue;
-                };
-                if on {
-                    switch.resumed.push(device.id);
-                } else {
-                    switch.deleted.extend(push.relay.take());
-                    push.status = PushStatus::Pending;
-                }
-            }
-            Ok(switch)
-        })?;
-        drop(state);
-        self.changed();
-        Ok(switch)
-    }
-
-    pub(crate) fn expire_paused_push(&self, now: u64) -> Result<bool, ServerError> {
-        let mut state = self.lock();
-        let expired = !state.stored.push_notifications
-            && state
-                .stored
-                .push_off_since
-                .is_some_and(|since| since.saturating_add(PUSH_KEPT_SECONDS) <= now)
-            && state
-                .stored
-                .devices
-                .iter()
-                .any(|device| device.push.is_some());
-        if !expired {
-            return Ok(false);
-        }
         self.edit_stored(&mut state.stored, |stored| {
-            for device in &mut stored.devices {
-                device.push = None;
-            }
+            stored.devices.remove(index);
             Ok(())
         })?;
         drop(state);
         self.changed();
-        Ok(true)
-    }
-
-    pub(crate) fn knows(&self, device: DeviceId) -> bool {
-        self.lock()
-            .stored
-            .devices
-            .iter()
-            .any(|stored| stored.id == device)
-    }
-
-    pub(crate) fn push_record(&self, device: DeviceId) -> Option<PushRecord> {
-        self.lock()
-            .stored
-            .devices
-            .iter()
-            .find(|stored| stored.id == device)
-            .and_then(|stored| stored.push.clone())
-    }
-
-    pub(crate) fn push_records(&self) -> Vec<(DeviceId, PushRecord)> {
-        self.lock()
-            .stored
-            .devices
-            .iter()
-            .filter_map(|device| device.push.clone().map(|push| (device.id, push)))
-            .collect()
-    }
-
-    pub(crate) fn replace_push(
-        &self,
-        device: DeviceId,
-        expected: Option<&PushRecord>,
-        next: Option<PushRecord>,
-    ) -> Result<bool, ServerError> {
-        let mut state = self.lock();
-        let Some(index) = state
-            .stored
-            .devices
-            .iter()
-            .position(|stored| stored.id == device)
-        else {
-            return Ok(false);
-        };
-        let current = &state.stored.devices[index].push;
-        let registering = next.as_ref().is_some_and(|push| push.relay.is_some());
-        if current.as_ref() != expected || (registering && !state.stored.push_notifications) {
-            return Ok(false);
-        }
-        if *current == next {
-            return Ok(true);
-        }
-        let shown =
-            current.as_ref().map(|push| push.status) != next.as_ref().map(|push| push.status);
-        self.edit_stored(&mut state.stored, |stored| {
-            stored.devices[index].push = next;
-            Ok(())
-        })?;
-        drop(state);
-        if shown {
-            self.changed();
-        }
-        Ok(true)
+        Ok(())
     }
 
     pub(crate) fn admit(&self) -> Option<Admission> {

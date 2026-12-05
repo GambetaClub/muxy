@@ -3,7 +3,7 @@ use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use muxy_protocol::{
@@ -38,13 +38,10 @@ impl State {
     }
 }
 
-type Observer = Box<dyn Fn(&ActivityEvent) + Send + Sync>;
-
 #[derive(Default)]
 pub(crate) struct Activity {
     state: Mutex<State>,
     notifier: Arc<Notifier>,
-    observer: OnceLock<Observer>,
     polling: AtomicBool,
     wake: Condvar,
 }
@@ -64,20 +61,6 @@ impl Activity {
             notifier,
             ..Self::default()
         }
-    }
-
-    pub(crate) fn observe(&self, observer: impl Fn(&ActivityEvent) + Send + Sync + 'static) {
-        if self.observer.set(Box::new(observer)).is_err() {
-            log::warn!("activity already has an observer");
-        }
-    }
-
-    pub(crate) fn event(&self, id: u64) -> Option<ActivityEvent> {
-        lock(&self.state)
-            .events
-            .iter()
-            .find(|event| event.id == id)
-            .cloned()
     }
 
     pub(crate) fn open(directory: &Path, notifier: Arc<Notifier>) -> io::Result<Self> {
@@ -100,7 +83,6 @@ impl Activity {
                 ..State::default()
             }),
             notifier,
-            observer: OnceLock::new(),
             polling: AtomicBool::new(false),
             wake: Condvar::new(),
         })
@@ -225,7 +207,7 @@ impl Activity {
         } else {
             None
         };
-        let created = kind.map(|kind| {
+        if let Some(kind) = kind {
             state.retain_events(|event| event.session != activity.session);
             state.next_id += 1;
             let event = ActivityEvent {
@@ -240,19 +222,15 @@ impl Activity {
                 kind,
                 read: false,
             };
-            state.events.insert(0, event.clone());
+            state.events.insert(0, event);
             if state.events.len() > ACTIVITY_HISTORY_LIMIT
                 && let Some(expired) = state.events.pop()
             {
                 state.claimed.remove(&expired.id);
             }
-            event
-        });
+        }
         state.agents.insert(activity.session, activity);
         self.changed(state);
-        if let (Some(event), Some(observer)) = (created, self.observer.get()) {
-            observer(&event);
-        }
     }
 
     pub(crate) fn clear_agent(&self, session: SessionId) {
@@ -370,37 +348,6 @@ mod tests {
         assert!(activity.snapshot().events.is_empty());
         assert!(lock(&activity.state).claimed.is_empty());
         assert!(activity.revision() > revision);
-    }
-
-    #[test]
-    fn the_observer_hears_each_new_event_once_and_events_stay_readable_until_gone() {
-        let activity = Activity::default();
-        let (sender, events) = std::sync::mpsc::channel();
-        activity.observe(move |event| {
-            let _ = sender.send(event.clone());
-        });
-        activity.update(agent(AgentState::Working), false);
-        activity.update(agent(AgentState::Blocked), false);
-        activity.update(agent(AgentState::Blocked), false);
-        let attention = events.try_recv().ok();
-        assert_eq!(
-            attention.as_ref().map(|event| event.kind),
-            Some(ActivityKind::Attention)
-        );
-        assert!(events.try_recv().is_err());
-        let Some(attention) = attention else { return };
-        assert_eq!(activity.event(attention.id), Some(attention.clone()));
-        activity.update(agent(AgentState::Working), false);
-        activity.update(agent(AgentState::Idle), true);
-        let completed = events.try_recv().ok();
-        assert_eq!(
-            completed.as_ref().map(|event| event.kind),
-            Some(ActivityKind::Completed)
-        );
-        assert_eq!(activity.event(attention.id), None);
-        let Some(completed) = completed else { return };
-        activity.acknowledge(&[completed.id]);
-        assert_eq!(activity.event(completed.id), None);
     }
 
     #[test]

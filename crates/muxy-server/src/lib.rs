@@ -35,7 +35,6 @@ mod activity;
 mod agent_tabs;
 mod detection;
 
-mod push;
 #[cfg(test)]
 mod test_support;
 

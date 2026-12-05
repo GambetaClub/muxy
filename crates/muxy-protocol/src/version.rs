@@ -33,5 +33,4 @@ pub const FEATURES: &[Feature] = &[
     Feature::SESSION_ENVIRONMENT,
     Feature::PAIRED_COMPUTERS,
     Feature::SESSION_MOVE,
-    Feature::PUSH_NOTIFICATIONS,
 ];
