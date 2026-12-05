@@ -1626,18 +1626,10 @@ pub(crate) fn project_tile(
             .into_any_element()
     } else if let Some(icon) = project
         .icon
-        .as_ref()
-        .filter(|icon| muxy_ui::symbols::PROJECT_ICONS || !icon.starts_with("sf:"))
+        .as_deref()
+        .and_then(|icon| icon_glyph(icon, m.font_title_large() * scale, foreground))
     {
-        if let Some(symbol) = icon.strip_prefix("sf:") {
-            SymbolGlyph::new(symbol.to_owned(), m.font_title_large() * scale, foreground)
-                .into_any_element()
-        } else {
-            div()
-                .text_size(m.font_title_large() * scale)
-                .child(icon.clone())
-                .into_any_element()
-        }
+        icon
     } else if let Some(image) = model.project_icons.image(project) {
         gpui::img(image)
             .size(size)
@@ -1671,6 +1663,19 @@ pub(crate) fn project_tile(
         })
         .child(glyph)
         .into_any_element()
+}
+
+pub(crate) fn icon_glyph(icon: &str, size: Pixels, color: Hsla) -> Option<AnyElement> {
+    match icon.strip_prefix("sf:") {
+        Some(symbol) => muxy_ui::symbols::PROJECT_ICONS
+            .then(|| SymbolGlyph::new(symbol.to_owned(), size, color).into_any_element()),
+        None => Some(
+            div()
+                .text_size(size)
+                .child(icon.to_owned())
+                .into_any_element(),
+        ),
+    }
 }
 
 fn tile_colors(color: gpui::Rgba, theme: &muxy_ui::theme::Theme) -> (Hsla, Hsla) {

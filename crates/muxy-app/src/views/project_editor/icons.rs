@@ -8,7 +8,7 @@ use gpui::{
     ParentElement, Pixels, Point, Role, SharedString, StatefulInteractiveElement, Styled, Window,
     div, px, size,
 };
-use muxy_app_core::ProjectId;
+use muxy_app_core::{ProjectId, TabId};
 use muxy_ui::{
     accessibility,
     components::{ButtonInteraction, SymbolGlyph},
@@ -17,8 +17,20 @@ use muxy_ui::{
     tr,
 };
 
+#[derive(Clone, Copy)]
+pub(crate) enum IconTarget {
+    Project(ProjectId),
+    Tab(TabId),
+}
+
+impl From<ProjectId> for IconTarget {
+    fn from(project: ProjectId) -> Self {
+        Self::Project(project)
+    }
+}
+
 pub(crate) struct Icons {
-    project: ProjectId,
+    target: IconTarget,
     input: Entity<TextInput>,
     position: Point<Pixels>,
     matches: Vec<&'static muxy_ui::symbols::Symbol>,
@@ -28,7 +40,7 @@ pub(crate) struct Icons {
 impl AppModel {
     pub(crate) fn open_project_icons(
         &mut self,
-        project: ProjectId,
+        target: impl Into<IconTarget>,
         position: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -59,7 +71,7 @@ impl AppModel {
             }));
         self.open_overlay(
             Overlay::ProjectIcons(Icons {
-                project,
+                target: target.into(),
                 input,
                 position,
                 matches: muxy_ui::symbols::matching(""),
@@ -74,11 +86,14 @@ impl AppModel {
         let Some(Overlay::ProjectIcons(picker)) = &self.overlay else {
             return;
         };
-        let project = picker.project;
-        if self.edit_project(
-            |state| state.set_project_icon(project, symbol.map(|symbol| format!("sf:{symbol}"))),
-            cx,
-        ) {
+        let icon = symbol.map(|symbol| format!("sf:{symbol}"));
+        let saved = match picker.target {
+            IconTarget::Project(project) => {
+                self.edit_project(|state| state.set_project_icon(project, icon), cx)
+            }
+            IconTarget::Tab(tab) => self.edit_tab(|state| state.set_tab_icon(tab, icon), cx),
+        };
+        if saved {
             self.dismiss_overlay(cx);
         } else if let Some(Overlay::ProjectIcons(picker)) = &mut self.overlay {
             picker.error.clone_from(&self.error);
@@ -111,10 +126,13 @@ fn render(
 ) -> AnyElement {
     let m = model.metrics;
     let theme = &model.theme;
-    let selected = model
-        .state
-        .project(picker.project)
-        .and_then(|project| project.icon.as_deref());
+    let selected = match picker.target {
+        IconTarget::Project(project) => model
+            .state
+            .project(project)
+            .and_then(|project| project.icon.as_deref()),
+        IconTarget::Tab(tab) => model.tab(tab).and_then(|tab| tab.icon.as_deref()),
+    };
     let width = m
         .scaled(300.0)
         .min((window.viewport_size().width - px(16.0)).max(px(0.0)));

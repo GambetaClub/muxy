@@ -567,6 +567,11 @@ impl AppModel {
                     Action::ResetColor => {
                         self.edit_tab(|state| state.set_tab_color(id, None), cx);
                     }
+                    Action::ChooseIcon => {
+                        let target = super::project_editor::icons::IconTarget::Tab(id);
+                        self.open_project_icons(target, position, window, cx);
+                        return;
+                    }
                     Action::TogglePin => {
                         self.edit_tab(|state| state.toggle_tab_pin(id), cx);
                     }

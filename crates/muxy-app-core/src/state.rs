@@ -585,6 +585,11 @@ impl AppState {
         Ok(())
     }
 
+    pub fn set_tab_icon(&mut self, tab: TabId, icon: Option<String>) -> Result<(), AppError> {
+        self.tab_mut(tab)?.icon = icon;
+        Ok(())
+    }
+
     pub fn toggle_diff_panel(&mut self, tab: TabId) -> Result<(), AppError> {
         let target = self.tab_mut(tab)?;
         target.diff_panel = !target.diff_panel;

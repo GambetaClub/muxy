@@ -536,6 +536,15 @@ fn tab_cell(
                             model.metrics.scaled(14.0),
                             model
                                 .webview_glyph(tab, model.metrics.scaled(14.0), foreground, cx)
+                                .or_else(|| {
+                                    tab.icon.as_deref().filter(|_| !bell).and_then(|icon| {
+                                        super::sidebar::icon_glyph(
+                                            icon,
+                                            model.metrics.scaled(14.0),
+                                            foreground,
+                                        )
+                                    })
+                                })
                                 .unwrap_or_else(|| {
                                     tab_glyph(
                                         if bell {

@@ -26,6 +26,7 @@ fn tab_shortcut(action: TabAction) -> Option<ShortcutId> {
         TabAction::Close
         | TabAction::SetColor(_)
         | TabAction::ResetColor
+        | TabAction::ChooseIcon
         | TabAction::MoveToProject(_) => None,
     }
 }

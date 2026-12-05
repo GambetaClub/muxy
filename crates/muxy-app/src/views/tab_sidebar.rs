@@ -1001,6 +1001,11 @@ fn webview_tab_icon(tab: &Tab, model: &AppModel, active: bool, cx: &gpui::App) -
     let id = tab.id;
     model
         .webview_glyph(tab, model.metrics.font_footnote(), color, cx)
+        .or_else(|| {
+            tab.icon.as_deref().and_then(|icon| {
+                super::sidebar::icon_glyph(icon, model.metrics.font_footnote(), color)
+            })
+        })
         .unwrap_or_else(|| {
             if tab.uses_proxy() {
                 div()
