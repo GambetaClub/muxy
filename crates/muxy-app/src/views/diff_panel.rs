@@ -771,6 +771,21 @@ fn file_body(
             },
         )
         .child(tool_button(
+            "diff-panel-wrap",
+            Icon::Quote,
+            if tab.diff.wrap {
+                tr!("Turn Off Word Wrap")
+            } else {
+                tr!("Turn On Word Wrap")
+            },
+            tab.diff.wrap,
+            model,
+            move |model, _, cx| {
+                model.edit_diff_settings(id, |settings| settings.wrap = !settings.wrap, cx);
+            },
+            cx,
+        ))
+        .child(tool_button(
             "diff-panel-whitespace",
             Icon::Eye,
             if tab.diff.whitespace {
@@ -865,6 +880,7 @@ struct Style {
     digits: usize,
     widest: usize,
     flash: Option<u32>,
+    wrap: bool,
 }
 
 impl Style {
@@ -1075,6 +1091,7 @@ fn compared(
             + 1,
         widest: view.widest,
         flash: panel.flash,
+        wrap: tab.diff.wrap,
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -1145,6 +1162,9 @@ fn compared(
         .on_scroll_wheel(
             cx.listener(move |model, event: &ScrollWheelEvent, window, cx| {
                 let delta = event.delta.pixel_delta(style.height).x;
+                if style.wrap {
+                    return;
+                }
                 let Some(panel) = model.diff_panels.get(&id) else {
                     return;
                 };
@@ -1330,6 +1350,7 @@ fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str,
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "One side of one row, from colours to columns")]
 fn half(
     view: &FileView,
     index: usize,
@@ -1391,6 +1412,7 @@ fn half(
             spans.and_then(|spans| spans.get(index)),
             strong,
             theme,
+            style.wrap,
         )
     });
     let base = div()
@@ -1400,7 +1422,7 @@ fn half(
         .overflow_hidden()
         .line_height(style.height)
         .text_size(style.size)
-        .whitespace_nowrap()
+        .when(!style.wrap, Styled::whitespace_nowrap)
         .when_some(background, Styled::bg);
     if text.is_none() {
         return base.bg(pattern_slash(theme.fg.opacity(0.2), 1.5, 5.0));
@@ -1435,7 +1457,8 @@ fn half(
                     };
                     format!("diff-row-{index}-{name}-code")
                 })
-                .ml(-scroll_x)
+                .when(style.wrap, Styled::w_full)
+                .when(!style.wrap, |code| code.ml(-scroll_x))
                 .children(code),
         ),
     )
@@ -1461,6 +1484,7 @@ fn styled_line(
     spans: Option<&Spans>,
     strong: Hsla,
     theme: &Theme,
+    wrap: bool,
 ) -> AnyElement {
     let shift = |range: &Range<usize>| {
         let tabs = |offset: usize| text[..offset.min(text.len())].matches('\t').count() * 3;
@@ -1486,7 +1510,7 @@ fn styled_line(
     });
     let highlights: Vec<_> = gpui::combine_highlights(colors, backgrounds).collect();
     div()
-        .flex_none()
+        .when(!wrap, Styled::flex_none)
         .text_color(theme.fg)
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
         .into_any_element()

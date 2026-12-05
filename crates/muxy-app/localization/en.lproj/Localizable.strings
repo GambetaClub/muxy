@@ -2024,6 +2024,8 @@
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
 "Try another category or a different search." = "Try another category or a different search.";
+"Turn Off Word Wrap" = "Turn Off Word Wrap";
+"Turn On Word Wrap" = "Turn On Word Wrap";
 "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours." = "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours.";
 "Turn on Allow clients in Settings → Servers to copy a pairing link." = "Turn on Allow clients in Settings → Servers to copy a pairing link.";
 "Type" = "Type";

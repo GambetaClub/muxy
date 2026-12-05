@@ -85,6 +85,8 @@ pub struct DiffSettings {
     pub change: Option<u32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub whitespace: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrap: bool,
 }
 
 impl DiffSettings {
