@@ -731,7 +731,7 @@ fn render_row(
             line.bg(pattern_slash(theme.fg.opacity(0.12), 1.5, 5.0))
         })
         .when(!filler, |line| {
-            line.child(number(old.or(new)))
+            line.child(number(if side.is_none() { old } else { old.or(new) }))
                 .when(side.is_none(), |line| line.child(number(new)))
                 .child(
                     div()
