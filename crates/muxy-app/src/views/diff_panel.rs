@@ -2642,10 +2642,12 @@ fn role_color(role: Role, theme: &Theme) -> Hsla {
         Role::String => syntax.string,
         Role::Constant => syntax.constant,
         Role::Keyword => syntax.keyword,
-        Role::Function => syntax.function,
+        Role::Function | Role::Markup => syntax.function,
         Role::Type => syntax.type_name,
         Role::Tag => syntax.tag,
         Role::Attribute => syntax.attribute,
+        Role::Variable => syntax.variable,
+        Role::Plain => theme.fg,
     }
 }
 
