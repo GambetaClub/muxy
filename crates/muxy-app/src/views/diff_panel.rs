@@ -1017,7 +1017,12 @@ fn hidden_bar(
                         .text_color(theme.fg_muted),
                 )
             })
-            .when(icon.is_none(), |button| button.child(label))
+            .when(icon.is_none(), |button| {
+                button
+                    .font_family(style.family.clone())
+                    .text_size(style.size)
+                    .child(label)
+            })
     };
     let count = region.end - region.start;
     div()
@@ -1080,8 +1085,8 @@ fn compared(
             .first()
             .cloned()
             .unwrap_or_else(muxy_ui::font::monospace),
-        size: m.font_body(),
-        height: m.line_height_field(),
+        size: px(model.terminal_font_size()),
+        height: px((model.terminal_font_size() * 1.4).round()),
         digits: comparison
             .old
             .len()
@@ -1138,8 +1143,7 @@ fn compared(
             .child(half(Some(Side::New)).flex_1())
             .into_any_element()
     })
-    .size_full()
-    .font_family(style.family.clone());
+    .size_full();
     let wheel_width = Rc::clone(&panel.width);
     let ruler_strip = ruler(id, panel, &lines_for_ruler, &style, cx);
     let container = div()
@@ -1350,7 +1354,10 @@ fn tone(kind: Option<Side>, theme: &Theme) -> (Option<Hsla>, Hsla, &'static str,
     }
 }
 
-#[allow(clippy::too_many_lines, reason = "One side of one row, from colours to columns")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "One side of one row, from colours to columns"
+)]
 fn half(
     view: &FileView,
     index: usize,
@@ -1420,6 +1427,7 @@ fn half(
         .min_w_0()
         .min_h(style.height)
         .overflow_hidden()
+        .font_family(style.family.clone())
         .line_height(style.height)
         .text_size(style.size)
         .when(!style.wrap, Styled::whitespace_nowrap)
@@ -1514,4 +1522,47 @@ fn styled_line(
         .text_color(theme.fg)
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::diff_panel::Comparison;
+    use muxy_protocol::{GitFileVersionsRequest, ServerPath};
+    use muxy_ui::theme::ColorScheme;
+
+    #[test]
+    fn code_rows_are_drawn_in_the_terminal_font() {
+        let style = Style {
+            theme: Theme::from_scheme(&ColorScheme::default()),
+            metrics: Metrics::new(1.0),
+            family: "Terminal Mono".into(),
+            size: px(13.0),
+            height: px(18.0),
+            digits: 1,
+            widest: 10,
+            flash: None,
+            wrap: false,
+        };
+        let view = FileView {
+            request: GitFileVersionsRequest {
+                directory: ServerPath(Vec::new()),
+                base: None,
+                tree: String::new(),
+                old_path: None,
+                new_path: None,
+            },
+            comparison: Rc::new(Comparison::new("a\nb\n", "a\nc\n", true)),
+            spans: None,
+            widest: 10,
+        };
+        for (index, row) in view.comparison.side_by_side.iter().enumerate() {
+            for side in [Some(Side::Old), Some(Side::New), None] {
+                let mut cell = half(&view, index, *row, side, px(8.0), px(0.0), &style);
+                let text = cell.style().text.clone().unwrap_or_default();
+                assert_eq!(text.font_family, Some("Terminal Mono".into()));
+                assert_eq!(text.font_size, Some(px(13.0).into()));
+            }
+        }
+    }
 }
