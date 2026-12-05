@@ -563,6 +563,12 @@ impl AppState {
         Ok(())
     }
 
+    pub fn toggle_diff_panel(&mut self, tab: TabId) -> Result<(), AppError> {
+        let target = self.tab_mut(tab)?;
+        target.diff_panel = !target.diff_panel;
+        Ok(())
+    }
+
     pub fn toggle_tab_pin(&mut self, tab: TabId) -> Result<(), AppError> {
         let target = self.tab_mut(tab)?;
         target.pinned = !target.pinned;

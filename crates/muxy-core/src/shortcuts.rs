@@ -268,6 +268,7 @@ pub enum ShortcutId {
     InsertPath,
     NewWindow,
     CloseWindow,
+    ToggleDiffPanel,
 }
 
 impl ShortcutId {
@@ -1770,6 +1771,12 @@ pub const ALL: &[Shortcut] = &[
     Shortcut {
         id: "close_window",
         keys: platform_keys!(&["cmd-ctrl-w"], &[]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "toggle_diff_panel",
+        keys: platform_keys!(&["cmd-alt-p"], &["ctrl-shift-alt-p"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },

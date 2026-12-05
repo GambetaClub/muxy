@@ -53,6 +53,8 @@ pub struct Tab {
     pub zoomed: Option<PaneId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<crate::TabWindow>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub diff_panel: bool,
 }
 
 #[derive(Deserialize)]
@@ -73,6 +75,8 @@ struct StoredTab {
     zoomed: Option<PaneId>,
     #[serde(default)]
     window: Option<crate::TabWindow>,
+    #[serde(default)]
+    diff_panel: bool,
 }
 
 impl TryFrom<StoredTab> for Tab {
@@ -93,6 +97,7 @@ impl TryFrom<StoredTab> for Tab {
             legacy_active_pane: stored.active_pane,
             zoomed: stored.zoomed,
             window: stored.window,
+            diff_panel: stored.diff_panel,
         };
         tab.sanitize_titles();
         tab.validate()?;
@@ -203,6 +208,7 @@ impl Tab {
             zoomed: None,
             window: None,
             panes: vec![pane],
+            diff_panel: false,
         }
     }
 }

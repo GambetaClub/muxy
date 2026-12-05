@@ -9,6 +9,7 @@
 "%@ Images are sent as inline file paths." = "%@ Images are sent as inline file paths.";
 "%@ Isn't Ready to Publish" = "%@ Isn't Ready to Publish";
 "%@ added" = "%@ added";
+"%@ against %@" = "%@ against %@";
 "%@ already exists and isn't an extension. Move it and try again." = "%@ already exists and isn't an extension. Move it and try again.";
 "%@ already exists; move it before installing Muxy." = "%@ already exists; move it before installing Muxy.";
 "%@ and %@, but %@" = "%@ and %@, but %@";
@@ -77,6 +78,8 @@
 "%lld Existing Terminals" = "%lld Existing Terminals";
 "%lld connecting" = "%lld connecting";
 "%lld failing" = "%lld failing";
+"%lld files" = "%lld files";
+"%lld more lines in this file" = "%lld more lines in this file";
 "%lld more projects" = "%lld more projects";
 "%lld need input" = "%lld need input";
 "%lld of %lld" = "%lld of %lld";
@@ -715,6 +718,7 @@
 "Detach" = "Detach";
 "Detach Terminal" = "Detach Terminal";
 "Detached %@" = "Detached %@";
+"Detached HEAD" = "Detached HEAD";
 "Developer tools" = "Developer tools";
 "Diamond" = "Diamond";
 "Diamond Fill" = "Diamond Fill";
@@ -876,6 +880,7 @@
 "Folder missing" = "Folder missing";
 "Folder: %@" = "Folder: %@";
 "Folder…" = "Folder…";
+"Follow the terminal's folder" = "Follow the terminal's folder";
 "Font" = "Font";
 "Font family" = "Font family";
 "Font family used for composing text." = "Font family used for composing text.";
@@ -1092,6 +1097,7 @@
 "Loading settings" = "Loading settings";
 "Loading setup commands…" = "Loading setup commands…";
 "Loading terminals…" = "Loading terminals…";
+"Loading the diff…" = "Loading the diff…";
 "Loading this computer's server settings…" = "Loading this computer's server settings…";
 "Loading…" = "Loading…";
 "Local" = "Local";
@@ -1229,6 +1235,7 @@
 "No custom commands yet." = "No custom commands yet.";
 "No custom key bindings yet." = "No custom key bindings yet.";
 "No custom rules. Matching extensions open automatically; overlaps show a chooser. Unmatched local files go to the file manager." = "No custom rules. Matching extensions open automatically; overlaps show a chooser. Unmatched local files go to the file manager.";
+"No develop, main or master branch to compare with" = "No develop, main or master branch to compare with";
 "No enabled extension provides a sidebar. Install or enable one in Extensions." = "No enabled extension provides a sidebar. Install or enable one in Extensions.";
 "No enabled extensions register file types." = "No enabled extensions register file types.";
 "No extensions found" = "No extensions found";
@@ -1263,6 +1270,7 @@
 "No tabs in %@" = "No tabs in %@";
 "Normal" = "Normal";
 "Not Now" = "Not Now";
+"Not a Git repository" = "Not a Git repository";
 "Not assigned" = "Not assigned";
 "Not available in Muxy 2 (%lld): %@" = "Not available in Muxy 2 (%lld): %@";
 "Not connected" = "Not connected";
@@ -1882,6 +1890,7 @@
 "The desktop app, terminal UI, command line, and phone all connected to one server." = "The desktop app, terminal UI, command line, and phone all connected to one server.";
 "The desktop refused a notification: %@" = "The desktop refused a notification: %@";
 "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer." = "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer.";
+"The diff stops here: it is longer than %lld lines or 1 MiB" = "The diff stops here: it is longer than %lld lines or 1 MiB";
 "The draft changed while it was being rewritten, so it was left as you wrote it." = "The draft changed while it was being rewritten, so it was left as you wrote it.";
 "The extension changed. Check for updates and try again." = "The extension changed. Check for updates and try again.";
 "The extension could not be found." = "The extension could not be found.";
@@ -1985,6 +1994,7 @@
 "Toggle Agent Sessions" = "Toggle Agent Sessions";
 "Toggle Agents Panel" = "Toggle Agents Panel";
 "Toggle Composer" = "Toggle Composer";
+"Toggle Diff Panel" = "Toggle Diff Panel";
 "Toggle Floating Terminals" = "Toggle Floating Terminals";
 "Toggle Full Screen" = "Toggle Full Screen";
 "Toggle Pane Zoom" = "Toggle Pane Zoom";
@@ -2019,6 +2029,7 @@
 "Uncommitted changes" = "Uncommitted changes";
 "Underline" = "Underline";
 "Unexpected backup entry: %@" = "Unexpected backup entry: %@";
+"Unexpected reply" = "Unexpected reply";
 "Ungrouped" = "Ungrouped";
 "Uninstall" = "Uninstall";
 "Uninstalling…" = "Uninstalling…";
@@ -2375,6 +2386,7 @@
 "toggle agents panel" = "toggle agents panel";
 "toggle command palette" = "toggle command palette";
 "toggle composer" = "toggle composer";
+"toggle diff panel" = "toggle diff panel";
 "toggle floating terminals" = "toggle floating terminals";
 "toggle full screen" = "toggle full screen";
 "toggle project focus" = "toggle project focus";

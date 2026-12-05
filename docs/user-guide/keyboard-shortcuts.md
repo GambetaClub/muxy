@@ -53,6 +53,7 @@ you can give any of them one.
 | Toggle sidebar | `Cmd+B` |
 | Agents panel | `Cmd+Opt+A` |
 | Agent sessions | `Cmd+Opt+S` |
+| Diff panel for the tab | `Cmd+Opt+P` |
 | Command palette | `Cmd+Shift+P` |
 | Theme picker | `Cmd+Shift+K` |
 | Settings | `Cmd+,` |
