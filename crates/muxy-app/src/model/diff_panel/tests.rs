@@ -497,7 +497,7 @@ fn the_open_file_button_and_a_line_number_open_the_working_file_in_the_editor(
             first.1.line,
             first.2.as_str()
         ),
-        (directory.clone(), file.clone(), None, "dev.zed.Zed")
+        (directory.clone(), file.clone(), Some(1), "dev.zed.Zed")
     );
     assert_eq!((second.1.path, second.1.line), (file, Some(3)));
 }

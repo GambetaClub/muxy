@@ -693,6 +693,19 @@ impl AppModel {
         Some(directory.join(path.to_path_buf().ok()?))
     }
 
+    pub(crate) fn diff_reading_line(&self, tab: TabId) -> Option<u32> {
+        let panel = self.diff_panels.get(&tab)?;
+        let shown = panel.shown.borrow();
+        let lines = &shown.as_ref()?.lines;
+        let selected = self.tab(tab)?.diff.selection.and_then(|selection| {
+            lines
+                .iter()
+                .position(|line| matches!(line, Line::Row(row, _) if *row == selection.head[0]))
+        });
+        let index = selected.unwrap_or_else(|| panel.list.logical_scroll_top().item_ix);
+        Some(compare::file_line(lines, index)).filter(|line| *line != u32::MAX)
+    }
+
     pub(crate) fn open_diff_file(&mut self, tab: TabId, line: Option<u32>, cx: &mut Context<Self>) {
         let Some(path) = self.diff_file_location(tab) else {
             return;

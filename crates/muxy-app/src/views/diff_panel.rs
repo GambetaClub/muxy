@@ -869,7 +869,18 @@ fn file_body(
         .child(file_title(file, compact, model))
         .child(div().flex_1())
         .when(!file.binary, |toolbar| {
-            toolbar.child(counts(file.added, file.removed, &model.theme))
+            let (added, removed) = shown.map_or((file.added, file.removed), |view| {
+                view.comparison
+                    .changes
+                    .iter()
+                    .fold((0, 0), |(added, removed), change| {
+                        (
+                            added + u64::from(change.new.end - change.new.start),
+                            removed + u64::from(change.old.end - change.old.start),
+                        )
+                    })
+            });
+            toolbar.child(counts(added, removed, &model.theme))
         })
         .when_some(
             shown.map(|view| view.comparison.changes.len()),
@@ -879,6 +890,7 @@ fn file_body(
                         div()
                             .debug_selector(|| "diff-panel-counter".into())
                             .flex_none()
+                            .ml(model.metrics.spacing3())
                             .min_w(counter_width(count, model.metrics))
                             .text_right()
                             .map(|mut counter| {
@@ -1234,7 +1246,9 @@ fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> An
 }
 
 fn counter_width(count: usize, m: Metrics) -> Pixels {
-    let longest = tr!("%lld of %lld", count, count).len();
+    let longest = tr!("%lld of %lld", count, count)
+        .len()
+        .max(tr!("%lld changes", count).len());
     #[allow(
         clippy::cast_precision_loss,
         reason = "A label is a few dozen characters"
@@ -1301,7 +1315,10 @@ fn open_file_button(
             tr!("Open File"),
             false,
             model,
-            move |model, _, cx| model.open_diff_file(id, None, cx),
+            move |model, _, cx| {
+                let line = model.diff_reading_line(id);
+                model.open_diff_file(id, line, cx);
+            },
             cx,
         );
     };
@@ -1457,7 +1474,7 @@ fn hidden_bar(
     symbols: &[String],
     entity: &gpui::WeakEntity<AppModel>,
     style: &Style,
-) -> gpui::Div {
+) -> gpui::Stateful<gpui::Div> {
     let theme = &style.theme;
     let m = style.metrics;
     let start = region.start;
@@ -1499,14 +1516,23 @@ fn hidden_bar(
             })
     };
     let count = region.end - region.start;
+    let reveal_all = entity.clone();
     div()
+        .id(SharedString::from(format!("diff-hidden-{start}")))
         .flex()
         .items_center()
         .w_full()
         .h(style.height)
         .pl(m.spacing3())
         .gap(m.spacing1())
+        .cursor_pointer()
         .bg(theme.surface)
+        .hover(|bar| bar.bg(theme.fg.opacity(0.12)))
+        .on_click(move |_, _, cx| {
+            let _ = reveal_all.update(cx, |model, cx| {
+                model.reveal_diff_lines(tab, start, Reveal::All, cx);
+            });
+        })
         .border_y_1()
         .border_color(theme.border)
         .font_family(".SystemUIFont")
