@@ -2591,6 +2591,7 @@ mod tests {
             pane.receive_history(
                 request,
                 Ok(HistoryPage {
+                    continued: None,
                     links: None,
                     prompts: Vec::new(),
                     rows: vec![row(0, "new history")],

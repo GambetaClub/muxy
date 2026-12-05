@@ -57,6 +57,8 @@ pub struct Tab {
     pub window: Option<crate::TabWindow>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub diff_panel: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reader: bool,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +83,8 @@ struct StoredTab {
     window: Option<crate::TabWindow>,
     #[serde(default)]
     diff_panel: bool,
+    #[serde(default)]
+    reader: bool,
 }
 
 impl TryFrom<StoredTab> for Tab {
@@ -103,6 +107,7 @@ impl TryFrom<StoredTab> for Tab {
             zoomed: stored.zoomed,
             window: stored.window,
             diff_panel: stored.diff_panel,
+            reader: stored.reader,
         };
         tab.sanitize_titles();
         tab.validate()?;
@@ -215,6 +220,7 @@ impl Tab {
             window: None,
             panes: vec![pane],
             diff_panel: false,
+            reader: false,
         }
     }
 }

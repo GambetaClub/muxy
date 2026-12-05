@@ -217,6 +217,7 @@ fn older_pages_do_not_move_selection_and_selected_rows_detect_changes() {
     let selected = selection((-1, 0), (0, 3));
     let before = selected.rows(&grid);
     grid.fetch_older(HistoryPage {
+        continued: None,
         links: None,
         prompts: Vec::new(),
         rows: vec![Row {

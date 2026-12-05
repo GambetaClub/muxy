@@ -596,6 +596,12 @@ impl AppState {
         Ok(())
     }
 
+    pub fn toggle_reader(&mut self, tab: TabId) -> Result<(), AppError> {
+        let target = self.tab_mut(tab)?;
+        target.reader = !target.reader;
+        Ok(())
+    }
+
     pub fn toggle_tab_pin(&mut self, tab: TabId) -> Result<(), AppError> {
         let target = self.tab_mut(tab)?;
         target.pinned = !target.pinned;

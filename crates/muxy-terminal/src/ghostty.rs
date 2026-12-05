@@ -33,12 +33,15 @@ pub struct TerminalArchive {
     pub history: Vec<Vec<Run>>,
 }
 
+type ScreenRows = (Vec<Row>, Vec<u16>, Vec<u16>);
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerminalHistory {
     pub rows: Vec<Row>,
     pub prompts: Vec<u16>,
     pub links: Vec<crate::LinkRow>,
     pub graphics: Option<crate::Graphics>,
+    pub continued: Vec<u16>,
 }
 
 #[derive(Debug)]
@@ -691,7 +694,11 @@ impl Terminal {
     }
 
     pub fn screen(&mut self) -> Result<Vec<Row>, TerminalError> {
-        self.screen_with_prompts().map(|(rows, _)| rows)
+        self.screen_with_prompts().map(|(rows, ..)| rows)
+    }
+
+    pub fn screen_continued(&mut self) -> Result<Vec<u16>, TerminalError> {
+        self.screen_with_prompts().map(|(.., continued)| continued)
     }
 
     pub fn detection_text(&mut self) -> Result<String, TerminalError> {
@@ -733,22 +740,31 @@ impl Terminal {
         Ok(prompts)
     }
 
-    fn screen_with_prompts(&mut self) -> Result<(Vec<Row>, Vec<u16>), TerminalError> {
+    fn screen_with_prompts(&mut self) -> Result<ScreenRows, TerminalError> {
         let render = |error| TerminalError::wrap(TerminalStep::Render, error);
         let snapshot = self.render.update(&self.engine).map_err(render)?;
         let mut iteration = self.rows.update(&snapshot).map_err(render)?;
         let mut rows = Vec::with_capacity(usize::from(snapshot.rows().map_err(render)?));
         let mut prompts = Vec::new();
+        let mut continued = Vec::new();
         let mut index = 0;
         while let Some(row) = iteration.next() {
             if is_prompt(row).map_err(render)? {
                 prompts.push(index);
             }
+            if row
+                .raw_row()
+                .map_err(render)?
+                .is_wrap_continuation()
+                .map_err(render)?
+            {
+                continued.push(index);
+            }
             let runs = row_runs(&mut self.cells, row, &mut self.text).map_err(render)?;
             rows.push(Row { index, runs });
             index += 1;
         }
-        Ok((rows, prompts))
+        Ok((rows, prompts, continued))
     }
 
     pub fn take_changed_rows(&mut self) -> Result<Vec<Row>, TerminalError> {
@@ -892,7 +908,7 @@ impl Terminal {
         &mut self,
         range: Range<usize>,
     ) -> Result<(Vec<Row>, Vec<u16>), TerminalError> {
-        self.history_with_metadata(range, None, None)
+        self.history_with_metadata(range, None, None, None)
     }
 
     pub fn history_with_links(
@@ -901,8 +917,13 @@ impl Terminal {
     ) -> Result<TerminalHistory, TerminalError> {
         let mut links = Vec::new();
         let mut placed = Vec::new();
-        let (rows, prompts) =
-            self.history_with_metadata(range, Some(&mut links), Some(&mut placed))?;
+        let mut continued = Vec::new();
+        let (rows, prompts) = self.history_with_metadata(
+            range,
+            Some(&mut links),
+            Some(&mut placed),
+            Some(&mut continued),
+        )?;
         let graphics = if placed.is_empty() {
             None
         } else {
@@ -917,14 +938,17 @@ impl Terminal {
             prompts,
             links,
             graphics,
+            continued,
         })
     }
 
+    #[allow(clippy::too_many_lines)]
     fn history_with_metadata(
         &mut self,
         range: Range<usize>,
         links: Option<&mut Vec<crate::LinkRow>>,
         placed: Option<&mut Vec<crate::graphics::Found>>,
+        continued: Option<&mut Vec<u16>>,
     ) -> Result<(Vec<Row>, Vec<u16>), TerminalError> {
         let end = range.end.min(self.history_rows()?);
         if range.start >= end {
@@ -941,6 +965,7 @@ impl Terminal {
         let captured = (|| {
             let mut history = Vec::with_capacity(end - range.start);
             let mut prompts = Vec::new();
+            let mut continuations = Vec::new();
             let mut history_links = Vec::new();
             let mut link_count = 0;
             let mut viewed = Vec::new();
@@ -949,7 +974,7 @@ impl Terminal {
                 .rev()
             {
                 self.engine.scroll_viewport(ScrollViewport::Row(start));
-                let (screen, screen_prompts) = self.screen_with_prompts()?;
+                let (screen, screen_prompts, screen_continued) = self.screen_with_prompts()?;
                 if placed.is_some() {
                     let found = self
                         .graphics_cache
@@ -980,6 +1005,9 @@ impl Terminal {
                     if screen_prompts.binary_search(&row.index).is_ok() {
                         prompts.push(history.len());
                     }
+                    if screen_continued.binary_search(&row.index).is_ok() {
+                        continuations.push(history.len());
+                    }
                     history.push(row);
                 }
             }
@@ -1009,11 +1037,16 @@ impl Terminal {
                         }),
                 );
             }
-            let prompts = prompts
-                .into_iter()
-                .rev()
-                .filter_map(|index| u16::try_from(history.len() - index - 1).ok())
-                .collect();
+            let flip = |indices: Vec<usize>| {
+                indices
+                    .into_iter()
+                    .rev()
+                    .filter_map(|index| u16::try_from(history.len() - index - 1).ok())
+            };
+            if let Some(continued) = continued {
+                continued.extend(flip(continuations));
+            }
+            let prompts = flip(prompts).collect();
             Ok((history, prompts))
         })();
         self.engine.scroll_viewport(ScrollViewport::Bottom);

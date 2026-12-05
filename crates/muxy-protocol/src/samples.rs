@@ -457,6 +457,7 @@ fn history_samples(mut snapshot: AttachSnapshot) -> Vec<Message> {
         Message::Reply {
             id: RequestId(3),
             body: ReplyBody::HistoryPage(HistoryPage {
+                continued: None,
                 links: snapshot.links.clone(),
                 prompts: vec![0],
                 rows: snapshot.history.clone(),

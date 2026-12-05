@@ -26,8 +26,8 @@ use super::{
     ShowFloatingTerminalInItsProject, ShowServers, ShowTip, ShowWelcomeTour, SplitDown, SplitRight,
     SwitchProject, SwitchWorkspace, SwitchWorktree, ToggleAgentSessions, ToggleAgentsPanel,
     ToggleCommandPalette, ToggleComposer, ToggleDiffPanel, ToggleFloatingTerminals,
-    ToggleFullScreen, ToggleProjectFocus, ToggleSidebar, ToggleStatusBar, ToggleTabPin,
-    ToggleThemePicker, ToggleWorktrees, ToggleZoomPane, Zoom,
+    ToggleFullScreen, ToggleProjectFocus, ToggleReader, ToggleSidebar, ToggleStatusBar,
+    ToggleTabPin, ToggleThemePicker, ToggleWorktrees, ToggleZoomPane, Zoom,
 };
 use crate::model::AppModel;
 use crate::model::tab_windows::Surface;
@@ -342,6 +342,13 @@ static COMMANDS: &[CommandDef] = &[
     .keywords("git changes worktree branch")
     .available(has_tab)
     .run(|model, _, cx| model.toggle_diff_panel(cx)),
+    row::<ToggleReader>(
+        ShortcutId::ToggleReader,
+        Label::Key(tr_key!("Toggle Reader")),
+    )
+    .keywords("markdown read formatted output")
+    .available(has_tab)
+    .run(AppModel::toggle_reader),
     row::<NewWorktree>(
         ShortcutId::NewWorktree,
         Label::Key(tr_key!("New Worktree…")),

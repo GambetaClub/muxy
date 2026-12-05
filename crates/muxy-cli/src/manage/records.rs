@@ -125,6 +125,7 @@ mod tests {
             Action::Activity(vec![id])
         );
         let history = history(&HistoryPage {
+            continued: None,
             links: None,
             prompts: Vec::new(),
             rows: Vec::new(),

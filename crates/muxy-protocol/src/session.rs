@@ -160,6 +160,10 @@ pub struct HistoryPage {
     #[cbor(default)]
     #[serde(default)]
     pub graphics: Option<crate::Graphics>,
+    #[n(7)]
+    #[cbor(default)]
+    #[serde(default)]
+    pub continued: Option<Vec<u16>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
