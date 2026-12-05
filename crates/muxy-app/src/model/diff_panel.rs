@@ -1,15 +1,18 @@
 use super::{AppModel, Work};
-use gpui::{Context, SharedString, UniformListScrollHandle};
-use muxy_app_core::{Tab, TabId};
+use gpui::{AppContext as _, Context, UniformListScrollHandle};
+use muxy_app_core::{DiffSettings, Tab, TabId};
 use muxy_protocol::{
-    GitAction, GitPreviewFile, GitReply, GitRequest, GitTargetDiff, GitWorktree, ProjectId,
-    ServerPath,
+    ErrorCode, GitAction, GitBranchChanges, GitChangedFile, GitFileVersionsRequest, GitReply,
+    GitRequest, ProjectId, ServerPath,
 };
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub(crate) const LINE_LIMIT: u32 = 20_000;
-pub(crate) const FILE_LINE_LIMIT: usize = 1_000;
+pub(crate) use compare::{Comparison, Row};
+pub(crate) use highlight::{Role, Spans};
+
+mod compare;
+mod highlight;
 
 #[derive(Default)]
 pub(crate) struct DiffPanel {
@@ -18,7 +21,10 @@ pub(crate) struct DiffPanel {
     pending: bool,
     stale: bool,
     pub(crate) content: DiffContent,
+    pub(crate) file: FileContent,
+    requested: Option<GitFileVersionsRequest>,
     pub(crate) scroll: UniformListScrollHandle,
+    pub(crate) width: Rc<std::cell::Cell<f32>>,
 }
 
 #[derive(Clone, Default)]
@@ -27,133 +33,61 @@ pub(crate) enum DiffContent {
     Loading,
     NotRepository,
     Failed(String),
-    Ready(Rc<DiffView>),
+    Ready(Rc<GitBranchChanges>),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RowKind {
-    File(usize),
-    Header,
-    Hunk,
-    Context,
-    Added,
-    Removed,
-    Note,
+#[derive(Clone, Default)]
+pub(crate) enum FileContent {
+    #[default]
+    Loading,
+    Failed(String),
+    Ready(FileView),
 }
 
-pub(crate) struct Row {
-    pub(crate) kind: RowKind,
-    pub(crate) text: SharedString,
-}
-
-pub(crate) struct DiffView {
-    pub(crate) worktree: ServerPath,
-    pub(crate) branch: Option<String>,
-    pub(crate) target: Option<String>,
-    pub(crate) files: Vec<GitPreviewFile>,
-    pub(crate) added: u64,
-    pub(crate) removed: u64,
-    pub(crate) rows: Vec<Row>,
-    pub(crate) headers: Vec<Option<usize>>,
+#[derive(Clone)]
+pub(crate) struct FileView {
+    pub(crate) request: GitFileVersionsRequest,
+    pub(crate) comparison: Rc<Comparison>,
+    pub(crate) spans: Option<Rc<[Vec<Spans>; 2]>>,
     pub(crate) widest: usize,
-    pub(crate) worktrees: Vec<GitWorktree>,
 }
 
-impl DiffView {
-    fn new(diff: GitTargetDiff) -> Self {
-        let mut rows: Vec<Row> = (0..diff.files.len())
-            .map(|index| Row {
-                kind: RowKind::File(index),
-                text: SharedString::default(),
-            })
-            .collect();
-        let mut headers = vec![None; diff.files.len()];
-        let mut file = None;
-        let mut in_hunk = false;
-        let mut shown = 0;
-        let mut hidden = 0;
-        let more = |rows: &mut Vec<Row>, hidden: &mut usize| {
-            if *hidden > 0 {
-                rows.push(Row {
-                    kind: RowKind::Note,
-                    text: muxy_ui::tr!("%lld more lines in this file", *hidden),
-                });
-                *hidden = 0;
-            }
-        };
-        for line in diff.diff.diff.lines() {
-            if line.starts_with("diff --git ") {
-                more(&mut rows, &mut hidden);
-                let index = file.map_or(0, |index: usize| index + 1);
-                file = Some(index);
-                in_hunk = false;
-                shown = 0;
-                if let Some(header) = headers.get_mut(index) {
-                    *header = Some(rows.len());
-                }
-                rows.push(Row {
-                    kind: RowKind::Header,
-                    text: diff
-                        .files
-                        .get(index)
-                        .map_or_else(
-                            || line.trim_start_matches("diff --git ").to_owned(),
-                            |file| String::from_utf8_lossy(&file.path.0).into_owned(),
-                        )
-                        .into(),
-                });
-                continue;
-            }
-            let kind = match line.as_bytes().first() {
-                Some(b'@') if line.starts_with("@@ ") => {
-                    in_hunk = true;
-                    RowKind::Hunk
-                }
-                Some(b'+') if in_hunk => RowKind::Added,
-                Some(b'-') if in_hunk => RowKind::Removed,
-                Some(b' ') if in_hunk => RowKind::Context,
-                Some(b'\\') if in_hunk => RowKind::Note,
-                _ if line.starts_with("Binary files ") => RowKind::Note,
-                _ => continue,
-            };
-            if shown >= FILE_LINE_LIMIT {
-                hidden += 1;
-                continue;
-            }
-            shown += 1;
-            rows.push(Row {
-                kind,
-                text: line.to_owned().into(),
-            });
-        }
-        more(&mut rows, &mut hidden);
-        if diff.diff.truncated {
-            rows.push(Row {
-                kind: RowKind::Note,
-                text: muxy_ui::tr!(
-                    "The diff stops here: it is longer than %lld lines or 1 MiB",
-                    LINE_LIMIT
-                ),
-            });
-        }
-        let widest = rows
-            .iter()
-            .enumerate()
-            .max_by_key(|(_, row)| row.text.len())
-            .map_or(0, |(index, _)| index);
-        Self {
-            added: diff.files.iter().filter_map(|file| file.added).sum(),
-            removed: diff.files.iter().filter_map(|file| file.removed).sum(),
-            worktree: diff.worktree,
-            branch: diff.branch,
-            target: diff.target,
-            files: diff.files,
-            rows,
-            headers,
-            widest,
-            worktrees: diff.worktrees,
-        }
+pub(crate) fn display_path(file: &GitChangedFile) -> String {
+    file.new_path
+        .as_ref()
+        .or(file.old_path.as_ref())
+        .map(|path| String::from_utf8_lossy(&path.0).into_owned())
+        .unwrap_or_default()
+}
+
+pub(crate) fn selected<'a>(
+    changes: &'a GitBranchChanges,
+    settings: &DiffSettings,
+) -> Option<&'a GitChangedFile> {
+    settings
+        .file
+        .as_ref()
+        .and_then(|path| {
+            changes
+                .files
+                .iter()
+                .find(|file| display_path(file) == *path)
+        })
+        .or_else(|| changes.files.first())
+}
+
+fn versions_request(changes: &GitBranchChanges, file: &GitChangedFile) -> GitFileVersionsRequest {
+    GitFileVersionsRequest {
+        directory: changes.worktree.clone(),
+        base: changes.base.clone(),
+        tree: changes.tree.clone(),
+        old_path: file.old_path.clone(),
+        new_path: file.new_path.clone(),
     }
+}
+
+fn outdated(error: &muxy_client::ClientError) -> bool {
+    matches!(error, muxy_client::ClientError::Server(error) if error.code == ErrorCode::Unsupported)
 }
 
 impl AppModel {
@@ -164,6 +98,59 @@ impl AppModel {
         if self.edit_tab(|state| state.toggle_diff_panel(tab), cx) {
             self.sync_diff_panels(cx);
         }
+    }
+
+    pub(crate) fn edit_diff_settings(
+        &mut self,
+        tab: TabId,
+        edit: impl FnOnce(&mut DiffSettings),
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
+            return;
+        };
+        edit(&mut settings);
+        if self.edit_tab(|state| state.set_diff_settings(tab, settings), cx) {
+            self.sync_diff_file(tab, cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn select_diff_file(&mut self, tab: TabId, index: usize, cx: &mut Context<Self>) {
+        let Some(DiffContent::Ready(changes)) =
+            self.diff_panels.get(&tab).map(|panel| &panel.content)
+        else {
+            return;
+        };
+        let Some(path) = changes.files.get(index).map(display_path) else {
+            return;
+        };
+        if let Some(panel) = self.diff_panels.get(&tab) {
+            panel.scroll.scroll_to_item(0, gpui::ScrollStrategy::Top);
+        }
+        self.edit_diff_settings(tab, |settings| settings.file = Some(path), cx);
+    }
+
+    pub(crate) fn select_diff_worktree(
+        &mut self,
+        tab: TabId,
+        index: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        let directory = match (
+            index,
+            self.diff_panels.get(&tab).map(|panel| &panel.content),
+        ) {
+            (None, _) => None,
+            (Some(index), Some(DiffContent::Ready(changes))) => {
+                let Some(worktree) = changes.worktrees.get(index) else {
+                    return;
+                };
+                Some(worktree.directory.clone())
+            }
+            _ => return,
+        };
+        self.pin_diff_panel(tab, directory, cx);
     }
 
     pub(crate) fn pin_diff_panel(
@@ -237,11 +224,12 @@ impl AppModel {
     fn sync_diff_watches(&mut self, cx: &mut Context<Self>) {
         let mut wanted: HashMap<ProjectId, Vec<ServerPath>> = HashMap::new();
         for panel in self.diff_panels.values() {
-            if let (Some((project, _)), DiffContent::Ready(view)) = (&panel.source, &panel.content)
+            if let (Some((project, _)), DiffContent::Ready(changes)) =
+                (&panel.source, &panel.content)
             {
                 let directories = wanted.entry(*project).or_default();
-                if !directories.contains(&view.worktree) {
-                    directories.push(view.worktree.clone());
+                if !directories.contains(&changes.worktree) {
+                    directories.push(changes.worktree.clone());
                 }
             }
         }
@@ -325,9 +313,8 @@ impl AppModel {
                 server,
                 Work::Git(GitRequest {
                     project,
-                    action: GitAction::TargetDiff {
+                    action: GitAction::BranchChanges {
                         directory: Some(directory),
-                        line_limit: Some(LINE_LIMIT),
                     },
                 }),
                 cx,
@@ -354,34 +341,187 @@ impl AppModel {
         result: Result<GitReply, muxy_client::ClientError>,
         cx: &mut Context<Self>,
     ) {
-        let GitAction::TargetDiff {
+        let GitAction::BranchChanges {
             directory: Some(directory),
-            ..
         } = &request.action
         else {
             return;
         };
         let source = Some((request.project, directory.clone()));
         let content = match result {
-            Ok(GitReply::TargetDiff(Some(diff))) => {
-                DiffContent::Ready(Rc::new(DiffView::new(*diff)))
-            }
-            Ok(GitReply::TargetDiff(None)) => DiffContent::NotRepository,
+            Ok(GitReply::BranchChanges(Some(changes))) => DiffContent::Ready(Rc::from(changes)),
+            Ok(GitReply::BranchChanges(None)) => DiffContent::NotRepository,
             Ok(_) => DiffContent::Failed(muxy_ui::tr!("Unexpected reply").to_string()),
+            Err(error) if outdated(&error) => DiffContent::Failed(
+                muxy_ui::tr!(
+                    "This server is older than the app. Restart the server to see the diff."
+                )
+                .to_string(),
+            ),
             Err(error) => DiffContent::Failed(error.to_string()),
         };
         let mut again = false;
-        for panel in self
+        let mut tabs = Vec::new();
+        for (tab, panel) in self
             .diff_panels
-            .values_mut()
-            .filter(|panel| panel.source == source)
+            .iter_mut()
+            .filter(|(_, panel)| panel.source == source)
         {
             panel.pending = false;
             again |= std::mem::take(&mut panel.stale);
             panel.content = content.clone();
+            tabs.push(*tab);
+        }
+        for tab in tabs {
+            self.sync_diff_file(tab, cx);
         }
         if again && let Some(source) = source {
             self.request_diff(&source, cx);
+        }
+        cx.notify();
+    }
+
+    fn sync_diff_file(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let Some(settings) = self.tab(tab).map(|tab| tab.diff.clone()) else {
+            return;
+        };
+        let Some(panel) = self.diff_panels.get_mut(&tab) else {
+            return;
+        };
+        let DiffContent::Ready(changes) = &panel.content else {
+            return;
+        };
+        let Some(file) = selected(changes, &settings).filter(|file| !file.binary) else {
+            panel.requested = None;
+            return;
+        };
+        let request = versions_request(changes, file);
+        let shown = matches!(&panel.file, FileContent::Ready(view) if view.request == request);
+        if shown || panel.requested.as_ref() == Some(&request) {
+            return;
+        }
+        if !matches!(&panel.file, FileContent::Ready(view) if view.request.new_path == request.new_path && view.request.old_path == request.old_path)
+        {
+            panel.file = FileContent::Loading;
+        }
+        panel.requested = Some(request.clone());
+        let Some((project, _)) = panel.source.clone() else {
+            return;
+        };
+        let server = self.project_server_or_local(project);
+        let sent = self.ready(server)
+            && self.send(
+                server,
+                Work::Git(GitRequest {
+                    project,
+                    action: GitAction::FileVersions(request),
+                }),
+                cx,
+            );
+        if !sent && let Some(panel) = self.diff_panels.get_mut(&tab) {
+            panel.requested = None;
+        }
+    }
+
+    pub(super) fn receive_file_versions(
+        &mut self,
+        request: &GitRequest,
+        result: Result<GitReply, muxy_client::ClientError>,
+        cx: &mut Context<Self>,
+    ) {
+        let GitAction::FileVersions(versions) = &request.action else {
+            return;
+        };
+        let versions = versions.clone();
+        let failed = match result {
+            Ok(GitReply::FileVersions(contents)) => {
+                let path = versions
+                    .new_path
+                    .as_ref()
+                    .or(versions.old_path.as_ref())
+                    .map(|path| String::from_utf8_lossy(&path.0).into_owned())
+                    .unwrap_or_default();
+                let compared = cx.background_spawn(async move {
+                    let old = contents.old.unwrap_or_default();
+                    let new = contents.new.unwrap_or_default();
+                    Comparison::new(&old, &new)
+                });
+                cx.spawn(async move |model, cx| {
+                    let comparison = Rc::new(compared.await);
+                    let (old, new) = (comparison.old.clone(), comparison.new.clone());
+                    let _ = model.update(cx, |model, cx| {
+                        model.show_diff_file(&versions, &comparison, cx);
+                    });
+                    let spans = cx
+                        .background_spawn(async move {
+                            Some([
+                                highlight::highlight(&path, &old)?,
+                                highlight::highlight(&path, &new)?,
+                            ])
+                        })
+                        .await;
+                    let _ = model.update(cx, |model, cx| {
+                        model.highlight_diff_file(&versions, spans.map(Rc::new).as_ref(), cx);
+                    });
+                })
+                .detach();
+                return;
+            }
+            Ok(_) => muxy_ui::tr!("Unexpected reply").to_string(),
+            Err(error) if outdated(&error) => muxy_ui::tr!(
+                "This server is older than the app. Restart the server to see the diff."
+            )
+            .to_string(),
+            Err(error) => error.to_string(),
+        };
+        for panel in self.diff_panels.values_mut() {
+            if panel.requested.as_ref() == Some(&versions) {
+                panel.requested = None;
+                panel.file = FileContent::Failed(failed.clone());
+            }
+        }
+        cx.notify();
+    }
+
+    fn show_diff_file(
+        &mut self,
+        request: &GitFileVersionsRequest,
+        comparison: &Rc<Comparison>,
+        cx: &mut Context<Self>,
+    ) {
+        let widest = comparison
+            .old
+            .iter()
+            .chain(&comparison.new)
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0);
+        for panel in self.diff_panels.values_mut() {
+            if panel.requested.as_ref() == Some(request) {
+                panel.requested = None;
+                panel.file = FileContent::Ready(FileView {
+                    request: request.clone(),
+                    comparison: Rc::clone(comparison),
+                    spans: None,
+                    widest,
+                });
+            }
+        }
+        cx.notify();
+    }
+
+    fn highlight_diff_file(
+        &mut self,
+        request: &GitFileVersionsRequest,
+        spans: Option<&Rc<[Vec<Spans>; 2]>>,
+        cx: &mut Context<Self>,
+    ) {
+        for panel in self.diff_panels.values_mut() {
+            if let FileContent::Ready(view) = &mut panel.file
+                && view.request == *request
+            {
+                view.spans = spans.cloned();
+            }
         }
         cx.notify();
     }

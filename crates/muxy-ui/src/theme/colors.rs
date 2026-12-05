@@ -26,6 +26,19 @@ pub struct Theme {
     pub diff_add: Hsla,
     pub diff_remove: Hsla,
     pub diff_hunk: Hsla,
+    pub syntax: SyntaxColors,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SyntaxColors {
+    pub comment: Hsla,
+    pub string: Hsla,
+    pub constant: Hsla,
+    pub keyword: Hsla,
+    pub function: Hsla,
+    pub type_name: Hsla,
+    pub tag: Hsla,
+    pub attribute: Hsla,
 }
 
 const FALLBACK_BACKGROUND: u32 = 0x19_17_1f;
@@ -59,6 +72,16 @@ impl Theme {
             diff_add: diff_add.into(),
             diff_remove: danger.into(),
             diff_hunk: diff_hunk.into(),
+            syntax: SyntaxColors {
+                comment: with_alpha(fg, 0.5).into(),
+                string: readable(diff_add, bg),
+                constant: readable(warning, bg),
+                keyword: readable(theme.palette_color(5).unwrap_or(accent), bg),
+                function: readable(accent, bg),
+                type_name: readable(diff_hunk, bg),
+                tag: readable(danger, bg),
+                attribute: readable(theme.palette_color(11).unwrap_or(warning), bg),
+            },
         }
     }
 
@@ -95,6 +118,26 @@ fn blend(top: Hsla, bottom: Hsla) -> Hsla {
         a: 1.0,
     }
     .into()
+}
+
+fn readable(color: Rgba, background: Rgba) -> Hsla {
+    let contrast = |color: Hsla| {
+        let (a, b) = (luminance(color.into()), luminance(background));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    let step = if luminance(background) > 0.5 {
+        -0.04
+    } else {
+        0.04
+    };
+    let mut shown: Hsla = color.into();
+    for _ in 0..20 {
+        if contrast(shown) >= 3.0 {
+            break;
+        }
+        shown.l = (shown.l + step).clamp(0.0, 1.0);
+    }
+    shown
 }
 
 pub fn contrasting_foreground(color: Rgba) -> Rgba {

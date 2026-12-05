@@ -37,6 +37,7 @@ struct Action {
     label: SharedString,
     shortcut: Option<ShortcutId>,
     perform: Perform,
+    active: bool,
 }
 
 pub(super) fn colors(pane: PaneId, model: &AppModel, cx: &App) -> (Hsla, Hsla) {
@@ -323,6 +324,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Split Right"),
             shortcut: Some(ShortcutId::SplitRight),
             perform: Perform::Active(|model, cx| model.split_pane(Direction::Right, cx)),
+            active: false,
         },
         Action {
             name: "split-down",
@@ -330,8 +332,26 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Split Down"),
             shortcut: Some(ShortcutId::SplitDown),
             perform: Perform::Active(|model, cx| model.split_pane(Direction::Down, cx)),
+            active: false,
         },
     ];
+    if !tab.floating() {
+        actions.insert(
+            0,
+            Action {
+                name: "diff",
+                icon: Icon::GitCompare,
+                label: if tab.diff_panel {
+                    tr!("Hide Changes")
+                } else {
+                    tr!("Show Changes")
+                },
+                shortcut: Some(ShortcutId::ToggleDiffPanel),
+                perform: Perform::Active(AppModel::toggle_diff_panel),
+                active: tab.diff_panel,
+            },
+        );
+    }
     if !tab.floating() && matches!(pane.content, PaneContent::Terminal { .. }) {
         actions.push(Action {
             name: "float",
@@ -341,6 +361,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             perform: Perform::Pane(|model, pane, cx| {
                 model.float_pane(pane, muxy_app_core::FloatScope::Project, cx);
             }),
+            active: false,
         });
     }
     if let Some(window) = tab.window.as_ref().filter(|window| window.is_floating()) {
@@ -368,6 +389,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
                 ShortcutId::ShowFloatingTerminalInAllProjects
             }),
             perform: Perform::Pane(AppModel::toggle_pane_float_scope),
+            active: false,
         });
         actions.push(Action {
             name: "minimize",
@@ -375,6 +397,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Minimize"),
             shortcut: None,
             perform: Perform::Pane(AppModel::minimize_pane_float),
+            active: false,
         });
     }
     if tab.detached() {
@@ -392,6 +415,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
                 ShortcutId::MoveTabToMainWindow
             }),
             perform: Perform::Pane(AppModel::return_pane_window),
+            active: false,
         });
     }
     if tab.zoomed == Some(pane.id) {
@@ -401,6 +425,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Restore Pane"),
             shortcut: Some(ShortcutId::ToggleZoomPane),
             perform: Perform::Active(AppModel::toggle_zoom_pane),
+            active: false,
         });
     } else if tab.layout.leaves().len() > 1 {
         actions.push(Action {
@@ -409,6 +434,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Maximize Pane"),
             shortcut: Some(ShortcutId::ToggleZoomPane),
             perform: Perform::Active(AppModel::toggle_zoom_pane),
+            active: false,
         });
     }
     if !tab.pinned || tab.panes.len() > 1 {
@@ -418,6 +444,7 @@ fn actions(pane: &Pane, tab: &Tab, model: &AppModel) -> Vec<Action> {
             label: tr!("Close Pane"),
             shortcut: Some(ShortcutId::ClosePane),
             perform: Perform::Pane(AppModel::close_pane),
+            active: false,
         });
     }
     actions
@@ -437,6 +464,7 @@ fn button(
     );
     let name = action.name;
     let perform = action.perform;
+    let active = action.active;
     let hover = foreground.opacity(0.12);
     super::super::titlebar::with_tooltip(
         div()
@@ -451,6 +479,7 @@ fn button(
             .size(m.control_small())
             .rounded(m.radius_sm())
             .cursor_pointer()
+            .when(active, |button| button.bg(model.theme.accent_soft))
             .hover(move |style| style.bg(hover))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |model, _, window: &mut Window, cx| {
@@ -462,7 +491,11 @@ fn button(
                 svg()
                     .path(action.icon.path())
                     .size(m.icon_md())
-                    .text_color(foreground.opacity(0.55)),
+                    .text_color(if active {
+                        model.theme.accent
+                    } else {
+                        foreground.opacity(0.55)
+                    }),
             ),
         tooltip,
         model,

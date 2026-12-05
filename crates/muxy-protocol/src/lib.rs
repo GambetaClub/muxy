@@ -70,12 +70,12 @@ pub mod transport;
 
 mod git;
 pub use git::{
-    GitAction, GitBaseSwitch, GitBranch, GitChangesPreview, GitChecks, GitCommit, GitDiff,
-    GitDiffKind, GitDiffRequest, GitDiffRow, GitFile, GitFileStatus, GitLineStat, GitMergeMethod,
+    GitAction, GitBaseSwitch, GitBranch, GitBranchChanges, GitChangeStatus, GitChangedFile,
+    GitChangesPreview, GitChecks, GitCommit, GitDiff, GitDiffKind, GitDiffRequest, GitDiffRow,
+    GitFile, GitFileStatus, GitFileVersions, GitFileVersionsRequest, GitLineStat, GitMergeMethod,
     GitPreviewFile, GitPullRequest, GitPullRequestAction, GitPullRequestFilter, GitPushDestination,
     GitRawDiff, GitRef, GitRefKind, GitReply, GitRepoInfo, GitRequest, GitStatus, GitSummary,
-    GitTargetDiff, GitWorktree, WorktreeAction, WorktreeHook, WorktreeIntent, WorktreeOptions,
-    WorktreeRemoval,
+    GitWorktree, WorktreeAction, WorktreeHook, WorktreeIntent, WorktreeOptions, WorktreeRemoval,
 };
 
 mod activity;

@@ -89,7 +89,8 @@ pub(crate) fn is_read(action: &GitAction) -> bool {
             | GitAction::BranchDiff { .. }
             | GitAction::ChangesPreview { .. }
             | GitAction::StagedPreview { .. }
-            | GitAction::TargetDiff { .. }
+            | GitAction::BranchChanges { .. }
+            | GitAction::FileVersions(_)
             | GitAction::PullRequest(Pr::Info | Pr::Number | Pr::Diff { .. } | Pr::List { .. })
     )
 }
@@ -107,15 +108,17 @@ impl Registry {
         if !directory.is_dir() {
             return Err(error("Project directory is missing"));
         }
-        if let GitAction::TargetDiff {
-            directory: requested,
-            line_limit,
-        } = &request.action
-        {
-            return self.target_diff(
-                &requested.as_ref().map_or(Ok(directory.clone()), path)?,
-                *line_limit,
-            );
+        match &request.action {
+            GitAction::BranchChanges {
+                directory: requested,
+            } => {
+                return self
+                    .branch_changes(&requested.as_ref().map_or(Ok(directory.clone()), path)?);
+            }
+            GitAction::FileVersions(versions) => {
+                return self.file_versions(versions);
+            }
+            _ => {}
         }
         if request.action == GitAction::Init {
             if project.kind == Some(ProjectKind::Worktree) {
@@ -169,17 +172,29 @@ impl Registry {
         reply
     }
 
-    fn target_diff(&self, directory: &Path, line_limit: Option<u32>) -> Result<GitReply> {
+    fn branch_changes(&self, directory: &Path) -> Result<GitReply> {
         if !directory.is_dir() {
             return Err(error("Folder is missing"));
         }
         if !is_repository(directory)? {
-            return Ok(GitReply::TargetDiff(None));
+            return Ok(GitReply::BranchChanges(None));
         }
         let root = git_path(&run(directory, &["rev-parse", "--show-toplevel"])?)?;
         let lock = self.git.lock_for(&root)?;
         let _read = lock.read().unwrap_or_else(PoisonError::into_inner);
-        snapshot::target(&root, line_limit).map(|diff| GitReply::TargetDiff(Some(Box::new(diff))))
+        snapshot::branch_changes(&root)
+            .map(|changes| GitReply::BranchChanges(Some(Box::new(changes))))
+    }
+
+    fn file_versions(&self, request: &muxy_protocol::GitFileVersionsRequest) -> Result<GitReply> {
+        let directory = path(&request.directory)?;
+        if !directory.is_dir() || !is_repository(&directory)? {
+            return Err(error("Git worktree is missing"));
+        }
+        let lock = self.git.lock_for(&directory)?;
+        let _read = lock.read().unwrap_or_else(PoisonError::into_inner);
+        snapshot::file_versions(&directory, request)
+            .map(|versions| GitReply::FileVersions(Box::new(versions)))
     }
 
     fn read_remote(
@@ -324,7 +339,8 @@ impl Registry {
             GitAction::Worktree(_)
             | GitAction::Init
             | GitAction::Status { .. }
-            | GitAction::TargetDiff { .. }
+            | GitAction::BranchChanges { .. }
+            | GitAction::FileVersions(_)
             | GitAction::RemoteBranches => unreachable!(),
             GitAction::Watch | GitAction::WatchWorktrees(_) => {
                 Err(error("Git watches require a client connection"))

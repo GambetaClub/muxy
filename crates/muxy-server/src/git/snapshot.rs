@@ -2,8 +2,9 @@ use super::{
     Result, command, diff, error, parse, read, run, same_canonical, text, validate_branch,
 };
 use muxy_protocol::{
-    GitBaseSwitch, GitChangesPreview, GitPreviewFile, GitPushDestination, GitRawDiff,
-    GitTargetDiff, ServerPath,
+    GitBaseSwitch, GitBranchChanges, GitChangeStatus, GitChangedFile, GitChangesPreview,
+    GitFileVersions, GitFileVersionsRequest, GitPreviewFile, GitPushDestination, GitRawDiff,
+    ServerPath,
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -39,27 +40,22 @@ pub(super) fn preview(
     })
 }
 
-pub(super) fn target(repository: &Path, line_limit: Option<u32>) -> Result<GitTargetDiff> {
+pub(super) fn branch_changes(repository: &Path) -> Result<GitBranchChanges> {
     let summary = read::summary(repository)?;
     let target = target_branch(repository)?;
-    let (diff, files) = match &target {
+    let (base, tree, files) = match &target {
         Some(reference) => {
             let base = match &summary.head {
                 Some(_) => text(&run(repository, &["merge-base", reference, "HEAD"])?)?,
                 None => empty_tree(repository)?,
             };
-            let (_, diff, files) = changes(repository, &base, false, line_limit)?;
-            (diff, files)
+            let tree = snapshot(repository)?;
+            let files = changed_files(repository, &base, &tree)?;
+            (Some(base), tree, files)
         }
-        None => (
-            GitRawDiff {
-                diff: String::new(),
-                truncated: false,
-            },
-            Vec::new(),
-        ),
+        None => (None, String::new(), Vec::new()),
     };
-    Ok(GitTargetDiff {
+    Ok(GitBranchChanges {
         worktree: super::server_path(repository)?,
         branch: summary.branch,
         target: target.map(|reference| {
@@ -69,10 +65,162 @@ pub(super) fn target(repository: &Path, line_limit: Option<u32>) -> Result<GitTa
                 .unwrap_or(&reference)
                 .to_owned()
         }),
-        diff,
+        base,
+        tree,
         files,
         worktrees: read::worktrees(repository)?,
     })
+}
+
+fn changed_files(repository: &Path, base: &str, tree: &str) -> Result<Vec<GitChangedFile>> {
+    let untracked: HashSet<Vec<u8>> = parse::files(&read::status(repository)?)?
+        .into_iter()
+        .filter(muxy_protocol::GitFile::untracked)
+        .map(|file| file.path.0)
+        .collect();
+    let bytes = run(
+        repository,
+        &[
+            "diff",
+            "--raw",
+            "--numstat",
+            "-z",
+            "-M",
+            "--no-ext-diff",
+            base,
+            tree,
+            "--",
+        ],
+    )?;
+    let invalid = || error("Invalid Git change summary");
+    let mut fields = bytes.split(|byte| *byte == 0);
+    let mut files = Vec::new();
+    let mut next = fields.next();
+    while let Some(raw) = next.filter(|raw| raw.first() == Some(&b':')) {
+        let letter = raw
+            .rsplit(|byte| *byte == b' ')
+            .next()
+            .and_then(|code| code.first());
+        let mut path = || {
+            fields
+                .next()
+                .map(|path| ServerPath(path.to_vec()))
+                .ok_or_else(invalid)
+        };
+        let (status, old_path, new_path) = match letter {
+            Some(b'A') => (GitChangeStatus::Added, None, Some(path()?)),
+            Some(b'D') => (GitChangeStatus::Deleted, Some(path()?), None),
+            Some(b'R') => (GitChangeStatus::Renamed, Some(path()?), Some(path()?)),
+            Some(b'T') => {
+                let path = path()?;
+                (GitChangeStatus::TypeChanged, Some(path.clone()), Some(path))
+            }
+            Some(b'M') => {
+                let path = path()?;
+                (GitChangeStatus::Modified, Some(path.clone()), Some(path))
+            }
+            _ => return Err(invalid()),
+        };
+        let status = match &new_path {
+            Some(path) if status == GitChangeStatus::Added && untracked.contains(&path.0) => {
+                GitChangeStatus::Untracked
+            }
+            _ => status,
+        };
+        let image = new_path
+            .as_ref()
+            .or(old_path.as_ref())
+            .is_some_and(is_image);
+        files.push(GitChangedFile {
+            old_path,
+            new_path,
+            status,
+            binary: false,
+            image,
+            added: 0,
+            removed: 0,
+        });
+        if files.len() > FILE_LIMIT {
+            return Err(error(
+                "More than 4096 changed files; narrow changes using Git",
+            ));
+        }
+        next = fields.next();
+    }
+    for file in &mut files {
+        let record = next.ok_or_else(invalid)?;
+        let mut counts = record.splitn(3, |byte| *byte == b'\t');
+        let (Some(added), Some(removed), Some(path)) =
+            (counts.next(), counts.next(), counts.next())
+        else {
+            return Err(invalid());
+        };
+        if path.is_empty() {
+            fields.next();
+            fields.next();
+        }
+        let count = |value: &[u8]| std::str::from_utf8(value).ok()?.parse().ok();
+        file.binary = added == b"-";
+        file.added = count(added).unwrap_or(0);
+        file.removed = count(removed).unwrap_or(0);
+        next = fields.next();
+    }
+    Ok(files)
+}
+
+fn is_image(path: &ServerPath) -> bool {
+    let name = path
+        .0
+        .rsplit(|byte| *byte == b'/')
+        .next()
+        .unwrap_or_default();
+    let extension = name
+        .rsplit(|byte| *byte == b'.')
+        .next()
+        .filter(|extension| extension.len() < name.len())
+        .map(<[u8]>::to_ascii_lowercase);
+    matches!(
+        extension.as_deref(),
+        Some(b"png" | b"jpg" | b"jpeg" | b"gif" | b"webp" | b"bmp" | b"ico" | b"tif" | b"tiff")
+    )
+}
+
+pub(super) const VERSION_LIMIT: u64 = 4 * 1024 * 1024;
+
+pub(super) fn file_versions(
+    repository: &Path,
+    request: &GitFileVersionsRequest,
+) -> Result<GitFileVersions> {
+    let object = |revision: &str, path: &ServerPath| -> Result<String> {
+        if !revision.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(error("Invalid revision"));
+        }
+        let mut spec = std::ffi::OsString::from(format!("{revision}:"));
+        spec.push(super::path(path)?);
+        let size = text(&run(
+            repository,
+            &[std::ffi::OsStr::new("cat-file"), "-s".as_ref(), &spec],
+        )?)?;
+        if size.parse::<u64>().map_err(error)? > VERSION_LIMIT {
+            return Err(error(
+                "The file is larger than 4 MiB, too large to compare here",
+            ));
+        }
+        let bytes = run(
+            repository,
+            &[std::ffi::OsStr::new("cat-file"), "blob".as_ref(), &spec],
+        )?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let old = match (&request.base, &request.old_path) {
+        (Some(base), Some(path)) => Some(object(base, path)?),
+        _ => None,
+    };
+    let new = match &request.new_path {
+        Some(path) => Some(object(&request.tree, path)?),
+        None => None,
+    };
+    Ok(GitFileVersions { old, new })
 }
 
 fn target_branch(repository: &Path) -> Result<Option<String>> {

@@ -85,6 +85,8 @@ pub(crate) enum Command {
     CopyRemotePath,
     Composer(gpui::EntityId, super::composer::menu::Command),
     OpenProjectIn(usize),
+    DiffFile(muxy_app_core::TabId, usize),
+    DiffWorktree(muxy_app_core::TabId, Option<usize>),
     CreateExtension,
     ManageExtensions,
 }
@@ -635,6 +637,8 @@ impl AppModel {
             Command::Worktrees(id) => {
                 self.toggle_worktree_visibility(id, cx);
             }
+            Command::DiffFile(tab, index) => self.select_diff_file(tab, index, cx),
+            Command::DiffWorktree(tab, index) => self.select_diff_worktree(tab, index, cx),
             Command::RemoveWorktree(id) => {
                 self.git_request(id, muxy_protocol::GitAction::InspectRemoval, cx);
             }

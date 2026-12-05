@@ -280,32 +280,54 @@ fn commit(directory: &Path, file: &str, text: &str) {
     .unwrap();
 }
 
-fn target_diff(repository: &Repository, directory: &Path) -> muxy_protocol::GitTargetDiff {
-    let GitReply::TargetDiff(Some(diff)) = repository
+fn git(repository: &Repository, action: GitAction) -> GitReply {
+    repository
         .registry
         .git(&GitRequest {
             project: repository.project,
-            action: GitAction::TargetDiff {
-                directory: Some(server_path(directory).unwrap()),
-                line_limit: None,
-            },
+            action,
         })
         .unwrap()
-    else {
-        panic!("expected a target diff");
-    };
-    *diff
 }
 
-fn changed_paths(diff: &muxy_protocol::GitTargetDiff) -> Vec<&[u8]> {
-    diff.files
-        .iter()
-        .map(|file| file.path.0.as_slice())
-        .collect()
+fn branch_changes(repository: &Repository, directory: &Path) -> muxy_protocol::GitBranchChanges {
+    let GitReply::BranchChanges(Some(changes)) = git(
+        repository,
+        GitAction::BranchChanges {
+            directory: Some(server_path(directory).unwrap()),
+        },
+    ) else {
+        panic!("expected branch changes");
+    };
+    *changes
+}
+
+fn versions(
+    repository: &Repository,
+    changes: &muxy_protocol::GitBranchChanges,
+    file: &muxy_protocol::GitChangedFile,
+) -> (Option<String>, Option<String>) {
+    let GitReply::FileVersions(versions) = git(
+        repository,
+        GitAction::FileVersions(muxy_protocol::GitFileVersionsRequest {
+            directory: changes.worktree.clone(),
+            base: changes.base.clone(),
+            tree: changes.tree.clone(),
+            old_path: file.old_path.clone(),
+            new_path: file.new_path.clone(),
+        }),
+    ) else {
+        panic!("expected file versions");
+    };
+    (versions.old, versions.new)
+}
+
+fn shown_path(file: &muxy_protocol::GitChangedFile) -> &[u8] {
+    &file.new_path.as_ref().or(file.old_path.as_ref()).unwrap().0
 }
 
 #[test]
-fn target_diff_of_a_worktree_compares_its_uncommitted_work_with_develop_from_the_merge_base() {
+fn branch_changes_of_a_worktree_compare_its_uncommitted_work_with_develop_from_the_merge_base() {
     let repository = Repository::new();
     let worktree = repository.path.with_extension("feature");
     run(&repository.path, &["switch", "--quiet", "-c", "develop"]).unwrap();
@@ -332,32 +354,130 @@ fn target_diff_of_a_worktree_compares_its_uncommitted_work_with_develop_from_the
     std::fs::create_dir(worktree.join("src")).unwrap();
     std::fs::write(worktree.join("src/notes.txt"), "agent line\n").unwrap();
 
-    let diff = target_diff(&repository, &worktree.join("src"));
+    let changes = branch_changes(&repository, &worktree.join("src"));
+    let notes = versions(&repository, &changes, &changes.files[1]);
     let _ = std::fs::remove_dir_all(&worktree);
 
-    assert_eq!(diff.target.as_deref(), Some("develop"));
-    assert_eq!(diff.branch.as_deref(), Some("feature"));
-    assert_eq!(diff.worktree, server_path(&worktree).unwrap());
+    assert_eq!(changes.target.as_deref(), Some("develop"));
+    assert_eq!(changes.branch.as_deref(), Some("feature"));
+    assert_eq!(changes.worktree, server_path(&worktree).unwrap());
     assert_eq!(
-        changed_paths(&diff),
+        changes.files.iter().map(shown_path).collect::<Vec<_>>(),
         [&b"committed.txt"[..], &b"src/notes.txt"[..]]
     );
-    assert!(diff.diff.diff.contains("\n+agent line\n"));
-    assert!(!diff.diff.diff.contains("later.txt"));
-    assert_eq!(diff.worktrees.len(), 2);
+    assert_eq!(notes, (None, Some("agent line\n".into())));
+    assert_eq!(changes.worktrees.len(), 2);
 }
 
 #[test]
-fn target_diff_without_develop_compares_with_the_default_branch() {
+fn branch_changes_without_develop_compare_with_the_default_branch() {
     let repository = Repository::new();
     commit(&repository.path, ".gitignore", "target/\n");
     commit(&repository.path, "base.txt", "base\n");
     run(&repository.path, &["switch", "--quiet", "-c", "feature"]).unwrap();
     std::fs::write(repository.path.join("base.txt"), "changed\n").unwrap();
 
-    let diff = target_diff(&repository, &repository.path);
+    let changes = branch_changes(&repository, &repository.path);
 
-    assert_eq!(diff.target.as_deref(), Some("main"));
-    assert_eq!(changed_paths(&diff), [&b"base.txt"[..]]);
-    assert!(diff.diff.diff.contains("\n-base\n+changed\n"));
+    assert_eq!(changes.target.as_deref(), Some("main"));
+    assert_eq!(
+        versions(&repository, &changes, &changes.files[0]),
+        (Some("base\n".into()), Some("changed\n".into()))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn branch_changes_describe_each_kind_of_change() {
+    use muxy_protocol::GitChangeStatus::{
+        Added, Deleted, Modified, Renamed, TypeChanged, Untracked,
+    };
+    let repository = Repository::new();
+    let words = "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n";
+    commit(&repository.path, ".gitignore", "target/\n");
+    commit(&repository.path, "edited.txt", "one\ntwo\n");
+    commit(&repository.path, "gone.txt", "bye\n");
+    commit(&repository.path, "before.txt", words);
+    commit(&repository.path, "data.bin", "\0\x01\x02");
+    commit(&repository.path, "logo.png", "\0png");
+    commit(&repository.path, "link", "target\n");
+    run(&repository.path, &["switch", "--quiet", "-c", "feature"]).unwrap();
+    std::fs::write(repository.path.join("edited.txt"), "one\nTWO\nthree\n").unwrap();
+    run(&repository.path, &["rm", "--quiet", "gone.txt"]).unwrap();
+    run(&repository.path, &["mv", "before.txt", "after.txt"]).unwrap();
+    std::fs::write(repository.path.join("after.txt"), format!("{words}eta\n")).unwrap();
+    std::fs::write(repository.path.join("data.bin"), "\0\x03").unwrap();
+    std::fs::write(repository.path.join("logo.png"), "\0png2").unwrap();
+    std::fs::remove_file(repository.path.join("link")).unwrap();
+    std::os::unix::fs::symlink("target", repository.path.join("link")).unwrap();
+    commit(&repository.path, "new.txt", "fresh\n");
+    std::fs::write(repository.path.join("loose.txt"), "untracked\n").unwrap();
+
+    let changes = branch_changes(&repository, &repository.path);
+
+    let summary: Vec<_> = changes
+        .files
+        .iter()
+        .map(|file| {
+            (
+                file.old_path.as_ref().map(|path| path.0.as_slice()),
+                file.new_path.as_ref().map(|path| path.0.as_slice()),
+                file.status,
+                file.binary,
+                file.image,
+                file.added,
+                file.removed,
+            )
+        })
+        .collect();
+    let path = |text: &'static str| Some(text.as_bytes());
+    assert_eq!(
+        summary,
+        [
+            (
+                path("before.txt"),
+                path("after.txt"),
+                Renamed,
+                false,
+                false,
+                1,
+                0
+            ),
+            (
+                path("data.bin"),
+                path("data.bin"),
+                Modified,
+                true,
+                false,
+                0,
+                0
+            ),
+            (
+                path("edited.txt"),
+                path("edited.txt"),
+                Modified,
+                false,
+                false,
+                2,
+                1
+            ),
+            (path("gone.txt"), None, Deleted, false, false, 0, 1),
+            (path("link"), path("link"), TypeChanged, false, false, 1, 1),
+            (
+                path("logo.png"),
+                path("logo.png"),
+                Modified,
+                true,
+                true,
+                0,
+                0
+            ),
+            (None, path("loose.txt"), Untracked, false, false, 1, 0),
+            (None, path("new.txt"), Added, false, false, 1, 0),
+        ]
+    );
+    assert_eq!(
+        versions(&repository, &changes, &changes.files[0]),
+        (Some(words.into()), Some(format!("{words}eta\n")))
+    );
 }

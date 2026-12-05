@@ -605,6 +605,21 @@ impl AppState {
         Ok(())
     }
 
+    pub fn set_diff_settings(
+        &mut self,
+        tab: TabId,
+        mut settings: crate::DiffSettings,
+    ) -> Result<(), AppError> {
+        if settings.sides_ratio.is_some_and(|ratio| !ratio.is_finite()) {
+            return Err(AppError::InvalidState("split ratio must be finite".into()));
+        }
+        settings.sides_ratio = settings
+            .sides_ratio
+            .map(|ratio| ratio.clamp(crate::layout::MIN_RATIO, crate::layout::MAX_RATIO));
+        self.tab_mut(tab)?.diff = settings;
+        Ok(())
+    }
+
     pub fn toggle_reader(&mut self, tab: TabId) -> Result<(), AppError> {
         let target = self.tab_mut(tab)?;
         target.reader = !target.reader;
