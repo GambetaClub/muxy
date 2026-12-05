@@ -10,15 +10,15 @@ use muxy_ui::l10n::tr_key;
 
 use super::{
     AddProject, ApplyLayout, ClearScreen, CloseOtherTabs, ClosePane, CloseTab, CloseTabsToTheLeft,
-    CloseTabsToTheRight, CopyProjectPath, CreateExtension, DecreaseFontSize, DetachTerminal,
-    DockFloatingTerminal, EndAllSessionsAndQuit, EnhancePrompt, EqualizeSplits, ExistingTerminals,
-    Find, FindNext, FindPrevious, FloatPane, FocusNextPane, FocusPaneDown, FocusPaneLeft,
-    FocusPaneRight, FocusPaneUp, FocusPreviousPane, HideApp, HideOthers, IncreaseFontSize,
-    InsertPath, InstallCommandLineTool, ManageExtensions, Minimize, MovePaneToNewTab,
-    MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow, MoveTabToNewWindow,
-    NavigateBack, NavigateForward, NewHomeTab, NewTab, NewTabInProject, NewTabToTheLeft,
-    NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab, OpenAbout,
-    OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
+    CloseTabsToTheRight, CopyProjectPath, CopyReaderText, CreateExtension, DecreaseFontSize,
+    DetachTerminal, DockFloatingTerminal, EndAllSessionsAndQuit, EnhancePrompt, EqualizeSplits,
+    ExistingTerminals, Find, FindNext, FindPrevious, FloatPane, FocusNextPane, FocusPaneDown,
+    FocusPaneLeft, FocusPaneRight, FocusPaneUp, FocusPreviousPane, HideApp, HideOthers,
+    IncreaseFontSize, InsertPath, InstallCommandLineTool, ManageExtensions, Minimize,
+    MovePaneToNewTab, MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow,
+    MoveTabToNewWindow, NavigateBack, NavigateForward, NewHomeTab, NewTab, NewTabInProject,
+    NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab,
+    OpenAbout, OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
     PreviousProject, PreviousPrompt, PreviousTab, Quit, ReloadConfiguration, RemoveProject,
     RenameProject, RenameTab, ResetFontSize, ResetTabTitle, ResizePaneDown, ResizePaneLeft,
     ResizePaneRight, ResizePaneUp, RevealProject, ScrollToBottom, ScrollToTop, SelectAllInTerminal,
@@ -45,7 +45,7 @@ use available::{
     can_resize_down, can_resize_left, can_resize_right, can_resize_up, can_reveal_project,
     can_switch_worktree, can_toggle_worktrees, float_in_all_projects, float_in_project,
     has_detached_tab, has_floats, has_listed_tab, has_other_project, has_other_tab, has_pane,
-    has_split, has_tab, has_terminal, has_titled_tab, has_workspaces, in_float,
+    has_reader, has_split, has_tab, has_terminal, has_titled_tab, has_workspaces, in_float,
     pane_can_leave_window, project_available, project_present, tips_shown,
 };
 
@@ -349,6 +349,15 @@ static COMMANDS: &[CommandDef] = &[
     .keywords("markdown read formatted output")
     .available(has_tab)
     .run(AppModel::toggle_reader),
+    row::<CopyReaderText>(
+        ShortcutId::CopyReaderText,
+        Label::Key(tr_key!("Copy Reading View Text")),
+    )
+    .keywords("reader markdown clipboard formatted output")
+    .available(has_reader)
+    .run(|model, _, cx| {
+        model.copy_reader_text(cx);
+    }),
     row::<NewWorktree>(
         ShortcutId::NewWorktree,
         Label::Key(tr_key!("New Worktree…")),

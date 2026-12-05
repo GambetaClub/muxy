@@ -10,6 +10,12 @@ pub(super) fn has_tab(model: &AppModel) -> bool {
     model.active_tab().is_some()
 }
 
+pub(super) fn has_reader(model: &AppModel) -> bool {
+    model
+        .active_tab()
+        .is_some_and(|tab| model.readers.contains_key(&tab))
+}
+
 pub(super) fn has_pane(model: &AppModel) -> bool {
     project_present(model) && model.active_pane().is_some()
 }

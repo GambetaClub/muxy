@@ -21,9 +21,10 @@ use crate::model::AppModel;
 pub(crate) struct SplitResizeState(Rc<RefCell<Option<SplitResize>>>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SplitOwner {
+pub(super) enum SplitOwner {
     Tab(TabId),
     Groups(ProjectId),
+    DiffPanel(TabId),
 }
 
 #[derive(Clone)]
@@ -57,6 +58,9 @@ impl SplitResize {
                         .state
                         .set_group_ratio(project, &self.path, ratio)
                         .is_ok()
+            }
+            SplitOwner::DiffPanel(tab) => {
+                model.tab_shown(tab) && model.state.set_diff_panel_ratio(tab, ratio).is_ok()
             }
         }
     }
@@ -366,7 +370,7 @@ fn node(
     )
 }
 
-fn split(
+pub(super) fn split(
     owner: SplitOwner,
     path: Vec<Branch>,
     axis: Axis,
@@ -385,6 +389,10 @@ fn split(
         SplitOwner::Groups(project) => (
             format!("group-split-{project}-{path:?}"),
             format!("group-divider-{path:?}"),
+        ),
+        SplitOwner::DiffPanel(tab) => (
+            format!("diff-panel-split-{tab}"),
+            "diff-panel-divider".to_owned(),
         ),
     };
     let grip = model.metrics.resize_handle_hit_area();

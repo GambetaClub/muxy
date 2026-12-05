@@ -270,6 +270,7 @@ pub enum ShortcutId {
     CloseWindow,
     ToggleDiffPanel,
     ToggleReader,
+    CopyReaderText,
 }
 
 impl ShortcutId {
@@ -1784,6 +1785,12 @@ pub const ALL: &[Shortcut] = &[
     Shortcut {
         id: "toggle_reader",
         keys: platform_keys!(&["cmd-ctrl-r"], &["ctrl-shift-alt-r"]),
+        contexts: &[Some("WorkspaceTabs")],
+        key_contexts: &[&[Some("WorkspaceTabs")]],
+    },
+    Shortcut {
+        id: "copy_reader_text",
+        keys: platform_keys!(&["cmd-shift-c"], &["ctrl-shift-alt-c"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },

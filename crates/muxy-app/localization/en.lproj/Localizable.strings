@@ -104,6 +104,7 @@
 "+ New Worktree" = "+ New Worktree";
 "1 Change" = "1 Change";
 "1 Existing Terminal" = "1 Existing Terminal";
+"1 file" = "1 file";
 "1 more project" = "1 more project";
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
@@ -578,6 +579,7 @@
 "Copy My Pair Link" = "Copy My Pair Link";
 "Copy Path" = "Copy Path";
 "Copy Project Path" = "Copy Project Path";
+"Copy Reading View Text" = "Copy Reading View Text";
 "Copy Update Command" = "Copy Update Command";
 "Copy on select" = "Copy on select";
 "Copy selected terminal text to the clipboard as soon as you finish selecting." = "Copy selected terminal text to the clipboard as soon as you finish selecting.";
@@ -2174,6 +2176,7 @@
 "composer submit" = "composer submit";
 "copy" = "copy";
 "copy project path" = "copy project path";
+"copy reader text" = "copy reader text";
 "couldn't commit" = "couldn't commit";
 "couldn't confirm the pull request" = "couldn't confirm the pull request";
 "couldn't open the pull request" = "couldn't open the pull request";

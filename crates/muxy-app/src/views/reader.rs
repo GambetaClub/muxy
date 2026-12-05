@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontFallbacks, FontStyle, FontWeight, HighlightStyle, InteractiveElement,
-    InteractiveText, IntoElement, ParentElement, SharedString, StrikethroughStyle, Styled,
-    StyledText, UnderlineStyle, div, list, px, relative,
+    AnyElement, ClipboardItem, Context, FontFallbacks, FontStyle, FontWeight, HighlightStyle,
+    InteractiveElement, InteractiveText, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, StrikethroughStyle, Styled, StyledText, TextStyle, UnderlineStyle,
+    div, list, px, relative,
 };
 use muxy_app_core::Tab;
 use muxy_ui::theme::{Metrics, Theme};
@@ -37,7 +38,7 @@ pub(crate) fn wrap(
             let theme = theme.clone();
             let model = cx.weak_entity();
             let pane = reader.pane;
-            list(reader.list.clone(), move |index, _, _| {
+            list(reader.list.clone(), move |index, window, _| {
                 let model = model.clone();
                 let open = move |url: SharedString, cx: &mut gpui::App| {
                     if let Some(pane) = pane {
@@ -45,7 +46,8 @@ pub(crate) fn wrap(
                             model.update(cx, |model, cx| model.open_reader_link(pane, &url, cx));
                     }
                 };
-                item(&document, index, &mono, &theme, m, open)
+                let style = window.text_style();
+                item(&document, index, &mono, &style, &theme, m, open)
             })
             .size_full()
             .into_any_element()
@@ -88,6 +90,7 @@ fn item(
     document: &Document,
     index: usize,
     mono: &SharedString,
+    style: &TextStyle,
     theme: &Theme,
     m: Metrics,
     open: impl Fn(SharedString, &mut gpui::App) + 'static,
@@ -112,7 +115,8 @@ fn item(
     };
     #[allow(clippy::cast_precision_loss)]
     let indent = step * indent as f32;
-    let body = body(document, index, block, step, theme, m, open);
+    let styled = || text(block, index, style, mono, theme, open);
+    let body = body(document, index, block, step, theme, m, styled);
     frame
         .child(
             column
@@ -145,7 +149,7 @@ fn body(
     step: gpui::Pixels,
     theme: &Theme,
     m: Metrics,
-    open: impl Fn(SharedString, &mut gpui::App) + 'static,
+    text: impl FnOnce() -> AnyElement,
 ) -> gpui::Div {
     let previous = index
         .checked_sub(1)
@@ -158,17 +162,14 @@ fn body(
             } else {
                 m.spacing7()
             })
-            .font_weight(FontWeight::BOLD)
             .text_size(match level {
                 1 => m.font_hero(),
                 2 => m.font_display(),
                 3 => m.font_title_large(),
                 _ => m.font_headline(),
             })
-            .child(text(block, index, theme, open)),
-        Kind::Text => div()
-            .pt(m.spacing6())
-            .child(text(block, index, theme, open)),
+            .child(text()),
+        Kind::Text => div().pt(m.spacing6()).child(text()),
         Kind::Item(marker) => div()
             .pt(m.spacing2())
             .flex()
@@ -179,20 +180,35 @@ fn body(
                     .text_color(theme.fg_muted)
                     .child(marker.clone()),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(text(block, index, theme, open)),
-            ),
+            .child(div().flex_1().min_w_0().child(text())),
         Kind::Code => {
             let opens = previous.is_none_or(|block| block.kind != Kind::Code);
             let closes = next.is_none_or(|block| block.kind != Kind::Code);
             div()
                 .when(opens, |code| {
-                    code.mt(m.spacing6())
+                    let copied = document.code_at(index);
+                    code.relative()
+                        .mt(m.spacing6())
                         .pt(m.spacing4())
                         .rounded_t(m.radius_md())
+                        .child(
+                            div()
+                                .id(("reader-copy-code", index))
+                                .debug_selector(move || format!("reader-copy-code-{index}"))
+                                .absolute()
+                                .top(m.spacing2())
+                                .right(m.spacing4())
+                                .text_size(m.font_footnote())
+                                .text_color(theme.fg_dim)
+                                .cursor_pointer()
+                                .hover(|copy| copy.text_color(theme.fg))
+                                .child(tr!("Copy"))
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        copied.clone(),
+                                    ));
+                                }),
+                        )
                 })
                 .when(closes, |code| {
                     code.pb(m.spacing4()).rounded_b(m.radius_md())
@@ -223,14 +239,28 @@ fn body(
 fn text(
     block: &Block,
     index: usize,
+    style: &TextStyle,
+    mono: &SharedString,
     theme: &Theme,
     open: impl Fn(SharedString, &mut gpui::App) + 'static,
 ) -> AnyElement {
-    let highlights = block.marks.iter().map(|(range, mark)| {
+    let mut base = style.clone();
+    if matches!(block.kind, Kind::Heading(_)) {
+        base.font_weight = FontWeight::BOLD;
+    }
+    if block.quote {
+        base.color = theme.fg_muted;
+    }
+    let mut runs = Vec::new();
+    let mut at = 0;
+    for (range, mark) in &block.marks {
+        if at < range.start {
+            runs.push(base.to_run(range.start - at));
+        }
         let accent = mark.code || mark.link;
-        (
-            range.clone(),
-            HighlightStyle {
+        let mut run = base
+            .clone()
+            .highlight(HighlightStyle {
                 font_weight: mark.bold.then_some(FontWeight::BOLD),
                 font_style: mark.italic.then_some(FontStyle::Italic),
                 color: accent.then_some(theme.accent),
@@ -245,10 +275,18 @@ fn text(
                     wavy: false,
                 }),
                 ..HighlightStyle::default()
-            },
-        )
-    });
-    let styled = StyledText::new(block.text.clone()).with_highlights(highlights);
+            })
+            .to_run(range.len());
+        if mark.code {
+            run.font.family = mono.clone();
+        }
+        runs.push(run);
+        at = range.end;
+    }
+    if at < block.text.len() {
+        runs.push(base.to_run(block.text.len() - at));
+    }
+    let styled = StyledText::new(block.text.clone()).with_runs(runs);
     if block.links.is_empty() {
         return styled.into_any_element();
     }
