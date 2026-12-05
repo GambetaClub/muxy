@@ -3,7 +3,7 @@ use std::ops::Range;
 
 const CONTEXT: u32 = 3;
 const MIN_HIDDEN: u32 = 3;
-const SIMILAR: usize = 350;
+const SIMILAR: usize = 300;
 const ALIGN_CELLS: usize = 250_000;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

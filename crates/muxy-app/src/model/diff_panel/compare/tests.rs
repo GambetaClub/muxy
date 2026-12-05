@@ -107,6 +107,11 @@ fn a_changed_block_pairs_similar_lines_and_leaves_unrelated_lines_unpaired() {
             vec![(Some(1), Some(1)), (Some(2), None)],
         ),
         (
+            "{\n    self.retries = retries;\n}\n",
+            "{\n    self.attempts = attempts;\n}\n",
+            vec![(Some(1), Some(1))],
+        ),
+        (
             "{\n    total += 1;\n}\n",
             "{\n    render_everything(&window);\n}\n",
             vec![(Some(1), None), (None, Some(1))],
