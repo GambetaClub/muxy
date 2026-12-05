@@ -27,7 +27,7 @@ fn configured_close_detaches_a_whole_split_tab_or_only_the_shortcut_pane(cx: &mu
             });
         } else {
             cx.simulate_keystrokes(if cfg!(target_os = "macos") {
-                "cmd-w"
+                "cmd-shift-w"
             } else {
                 "ctrl-shift-w"
             });

@@ -12,24 +12,25 @@ you can give any of them one.
 
 | Action | Shortcut |
 | --- | --- |
-| New tab | `Cmd+T` |
+| New tab | `Cmd+T` or `Cmd+Shift+.` |
 | New tab in Home | `Cmd+N` |
 | New window | `Cmd+Shift+N` |
 | Close window | `Cmd+Ctrl+W` |
-| Close pane | `Cmd+W` |
-| Close tab | `Cmd+Shift+W` |
+| Close tab | `Cmd+W` or `Cmd+Shift+'` |
+| Close pane | `Cmd+Shift+W` |
 | Split right | `Cmd+D` |
 | Split down | `Cmd+Shift+D` |
 | Focus pane left / right / up / down | `Cmd+Opt+Arrows` |
 | Zoom pane | `Cmd+Shift+Return` |
-| Equalize splits | `Cmd+Ctrl+=` |
-| Resize pane left / right / up / down | `Cmd+Ctrl+Shift+Arrows` |
-| Next / previous tab | `Cmd+]` / `Cmd+[`, or `Ctrl+Tab` / `Ctrl+Shift+Tab` |
-| Move tab left / right | `Cmd+Opt+Shift+Left` / `Cmd+Opt+Shift+Right` |
-| Rename tab | `Cmd+Shift+R` |
-| Go to tab 1–9 | `Cmd+1`–`Cmd+9` |
-| Existing terminals | `Cmd+Opt+T` |
-| Show / hide floating terminals | `Cmd+Opt+F` |
+| Equalize splits | `Cmd+Ctrl+Shift+=` |
+| Resize pane left / right / up / down | `Cmd+Ctrl+Shift+Arrows`, or `Ctrl+Shift+H` / `L` / `K` / `J` |
+| Next / previous tab | `Cmd+Shift+]` / `Cmd+Shift+[`, or `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Move tab left / right | `Cmd+Opt+Shift+Left` / `Cmd+Opt+Shift+Right`, or `Cmd+Opt+Shift+[` / `Cmd+Opt+Shift+]` |
+| Rename tab | `Cmd+R` |
+| Close other tabs | `Cmd+Opt+T` |
+| Go to tab 1–9 | `Ctrl+1`–`Ctrl+9` |
+| Existing terminals | `Cmd+Shift+O` |
+| Show / hide floating terminals | `Cmd+Ctrl+Opt+F` |
 | Float pane | `Cmd+Opt+Shift+F` |
 | Dock floating terminal | `Cmd+Opt+Shift+D` |
 | Show floating terminal in all projects / only in its project | `Cmd+Opt+Shift+A` / `Cmd+Opt+Shift+O` |
@@ -40,32 +41,33 @@ you can give any of them one.
 | Action | Shortcut |
 | --- | --- |
 | Add project | `Cmd+O` |
-| Switch project | `Cmd+Opt+P` |
+| Switch project | `Cmd+P` |
 | Apply layout | `Cmd+Opt+L` |
 | Open project in default app | `Cmd+Opt+O` |
 | New worktree | `Cmd+Opt+N` |
 | Switch worktree | `Cmd+Opt+W` |
-| Next / previous project | `Ctrl+]` / `Ctrl+[` |
+| Next / previous project | `Cmd+Ctrl+]` / `Cmd+Ctrl+[`, or `Ctrl+]` / `Ctrl+[` |
 | New tab in a chosen project | `Cmd+Ctrl+Opt+N` |
-| Go to project 1–9 | `Ctrl+1`–`Ctrl+9` |
-| Back / forward | `Cmd+Ctrl+Left` / `Cmd+Ctrl+Right` |
+| Go to project 1–9 | `Cmd+1`–`Cmd+9` |
+| Back / forward | `Cmd+[` / `Cmd+]`, or `Cmd+Ctrl+Left` / `Cmd+Ctrl+Right` |
 | Toggle sidebar | `Cmd+B` |
 | Agents panel | `Cmd+Opt+A` |
 | Agent sessions | `Cmd+Opt+S` |
 | Command palette | `Cmd+Shift+P` |
 | Theme picker | `Cmd+Shift+K` |
 | Settings | `Cmd+,` |
-| Full screen | `Cmd+Ctrl+F` |
+| Reload configuration | `Cmd+Shift+,` |
+| Full screen | `Cmd+Ctrl+F` or `Cmd+Opt+F` |
 
 ## Terminal
 
 | Action | Shortcut |
 | --- | --- |
-| Copy / paste | `Cmd+C` / `Cmd+V` |
-| Find / next / previous | `Cmd+F` / `Cmd+G` / `Cmd+Shift+G` |
+| Copy / paste | `Cmd+C` or `Cmd+Shift+R` / `Cmd+V` |
+| Find / next / previous | `Cmd+F` / `Cmd+G` / `Cmd+Opt+G` or `Cmd+Shift+G` |
 | Insert path | `Cmd+Ctrl+I` |
 | Previous / next prompt | `Cmd+Up` / `Cmd+Down` |
-| Font size bigger / smaller / reset | `Cmd+=` / `Cmd+-` / `Cmd+0` |
+| Font size bigger / smaller / reset | `Cmd+=` / `Cmd+-` / `Cmd+0`, or `Cmd+Ctrl+=` / `Cmd+Ctrl+-` / `Cmd+Ctrl+0` |
 | Clear screen | `Cmd+K` |
 | Scroll to top / bottom | `Cmd+Home` / `Cmd+End` |
 | Delete line | `Cmd+Backspace` |
@@ -87,8 +89,8 @@ A line feed is a new line in many AI tools, but shells treat it like Return.
 | Copy address | `Cmd+Shift+C` |
 | Web Inspector | `Cmd+Opt+I` |
 
-In a browser, `Cmd+[` and `Cmd+]` go back and forward instead of switching
-tabs.
+In a browser, `Cmd+[` and `Cmd+]` go back and forward in the page instead of
+through recent tabs.
 
 ## Composer
 
@@ -105,14 +107,14 @@ you can give them a shortcut.
 
 | Area | Commands |
 | --- | --- |
-| Tabs | Reset tab title, toggle tab pin, close other tabs, close tabs to the left / right, new tab to the left / right, move tab to new window |
+| Tabs | Reset tab title, toggle tab pin, close tabs to the left / right, new tab to the left / right, move tab to new window |
 | Panes | Focus next / previous pane, move pane to new tab, move pane to new window, detach terminal |
 | Projects | Rename project, remove project, copy project path, reveal project in Finder, toggle project focus, toggle worktrees, switch workspace, new workspace, servers |
-| Terminal | Clear screen, select all, scroll to top, reset font size, select command output |
+| Terminal | Clear screen, select all, scroll to top, select command output |
 | Browser | Open page in default browser |
-| App | Keyboard shortcuts, reload configuration, toggle status bar, create extension, manage extensions, show welcome tour, show Muxy tip |
+| App | Keyboard shortcuts, toggle status bar, create extension, manage extensions, show welcome tour, show Muxy tip |
 
-Clear screen, select all, scroll to top, and reset font size already have
+Clear screen, select all, and scroll to top already have
 terminal keys (see [Terminal](#terminal)). A shortcut you give them in
 **Settings → Keyboard** works as well.
 

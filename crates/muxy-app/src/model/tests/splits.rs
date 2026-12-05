@@ -138,7 +138,7 @@ fn equalize_splits_evens_resized_panes_from_the_shortcut_and_the_terminal_menu(
     };
     view.update(cx, |model, cx| resize(model, cx));
     cx.simulate_keystrokes(if cfg!(target_os = "macos") {
-        "cmd-ctrl-="
+        "cmd-ctrl-+"
     } else {
         "ctrl-alt-="
     });

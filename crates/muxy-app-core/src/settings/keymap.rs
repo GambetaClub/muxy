@@ -369,7 +369,7 @@ const RETIRED: [&str; 9] = [
     "voice.pause",
 ];
 
-const YIELDING: [ShortcutId; 77] = [
+const YIELDING: [ShortcutId; 92] = [
     ShortcutId::OpenSettings,
     ShortcutId::NewHomeTab,
     ShortcutId::NewTabInProject,
@@ -445,6 +445,21 @@ const YIELDING: [ShortcutId; 77] = [
     ShortcutId::OpenProjectInDefaultApp,
     ShortcutId::ToggleAgentSessions,
     ShortcutId::InsertPath,
+    ShortcutId::NextTab,
+    ShortcutId::PreviousTab,
+    ShortcutId::SelectTab1,
+    ShortcutId::SelectTab2,
+    ShortcutId::SelectTab3,
+    ShortcutId::SelectTab4,
+    ShortcutId::SelectTab5,
+    ShortcutId::SelectTab6,
+    ShortcutId::SelectTab7,
+    ShortcutId::SelectTab8,
+    ShortcutId::SelectTab9,
+    ShortcutId::ExistingTerminals,
+    ShortcutId::CloseOtherTabs,
+    ShortcutId::ReloadConfiguration,
+    ShortcutId::ResetFontSize,
     ShortcutId::NewWindow,
     ShortcutId::CloseWindow,
 ];
