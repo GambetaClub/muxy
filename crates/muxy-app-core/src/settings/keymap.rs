@@ -27,7 +27,7 @@ impl Default for Keymap {
 }
 
 impl Keymap {
-    pub const ACTIONS: [ShortcutId; 84] = [
+    pub const ACTIONS: [ShortcutId; 86] = [
         ShortcutId::OpenSettings,
         ShortcutId::NewHomeTab,
         ShortcutId::NewTabInProject,
@@ -37,6 +37,8 @@ impl Keymap {
         ShortcutId::ToggleAgentsPanel,
         ShortcutId::ToggleAgentSessions,
         ShortcutId::ToggleDiffPanel,
+        ShortcutId::NextDiffChange,
+        ShortcutId::PreviousDiffChange,
         ShortcutId::ToggleReader,
         ShortcutId::CopyReaderText,
         ShortcutId::ToggleFloatingTerminals,
@@ -382,7 +384,7 @@ const RETIRED: [&str; 20] = [
     "browser.open_externally",
 ];
 
-const YIELDING: [ShortcutId; 85] = [
+const YIELDING: [ShortcutId; 87] = [
     ShortcutId::OpenSettings,
     ShortcutId::NewHomeTab,
     ShortcutId::NewTabInProject,
@@ -448,6 +450,8 @@ const YIELDING: [ShortcutId; 85] = [
     ShortcutId::OpenProjectInDefaultApp,
     ShortcutId::ToggleAgentSessions,
     ShortcutId::ToggleDiffPanel,
+    ShortcutId::NextDiffChange,
+    ShortcutId::PreviousDiffChange,
     ShortcutId::ToggleReader,
     ShortcutId::CopyReaderText,
     ShortcutId::InsertPath,

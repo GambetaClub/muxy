@@ -2,7 +2,95 @@ use imara_diff::{Algorithm, Diff, InternedInput};
 use std::ops::Range;
 
 const CONTEXT: u32 = 3;
+const REVEAL: u32 = 20;
 const MIN_HIDDEN: u32 = 3;
+const SIMILAR: usize = 300;
+const ALIGN_CELLS: usize = 250_000;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Line {
+    Row(Row),
+    Hidden(Range<u32>),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Reveal {
+    Above,
+    Below,
+    All,
+}
+
+pub(crate) fn lines(rows: &[Row], hidden: &[Range<u32>]) -> Vec<Line> {
+    let mut lines = Vec::with_capacity(rows.len());
+    let mut regions = hidden.iter().peekable();
+    for row in rows {
+        let old = row.old.filter(|_| row.change.is_none());
+        while regions
+            .next_if(|region| old.is_some_and(|old| old >= region.end))
+            .is_some()
+        {}
+        match (old, regions.peek()) {
+            (Some(old), Some(region)) if region.contains(&old) => {
+                if old == region.start {
+                    lines.push(Line::Hidden((*region).clone()));
+                }
+            }
+            _ => lines.push(Line::Row(*row)),
+        }
+    }
+    lines
+}
+
+pub(crate) fn change_start(lines: &[Line], change: u32) -> Option<usize> {
+    lines
+        .iter()
+        .position(|line| matches!(line, Line::Row(row) if row.change == Some(change)))
+}
+
+pub(crate) fn step_change(
+    lines: &[Line],
+    count: usize,
+    current: Option<u32>,
+    top: usize,
+    forward: bool,
+) -> Option<u32> {
+    let count = u32::try_from(count).ok().filter(|count| *count > 0)?;
+    Some(match current.filter(|current| *current < count) {
+        Some(current) if forward => (current + 1) % count,
+        Some(current) => (current + count - 1) % count,
+        None => {
+            let starts = (0..count).map(|change| (change, change_start(lines, change)));
+            if forward {
+                starts
+                    .filter(|(_, start)| start.is_some_and(|start| start >= top))
+                    .map(|(change, _)| change)
+                    .next()
+                    .unwrap_or(0)
+            } else {
+                starts
+                    .filter(|(_, start)| start.is_some_and(|start| start < top))
+                    .map(|(change, _)| change)
+                    .next_back()
+                    .unwrap_or(count - 1)
+            }
+        }
+    })
+}
+
+pub(crate) fn reveal(hidden: &mut Vec<Range<u32>>, start: u32, how: Reveal) {
+    let Some(index) = hidden.iter().position(|region| region.start == start) else {
+        return;
+    };
+    let region = &mut hidden[index];
+    match how {
+        Reveal::Above => region.start = (region.start + REVEAL).min(region.end),
+        Reveal::Below => region.end = region.end.saturating_sub(REVEAL).max(region.start),
+        Reveal::All => region.end = region.start,
+    }
+    if hidden[index].is_empty() {
+        hidden.remove(index);
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Row {
@@ -28,11 +116,14 @@ pub(crate) struct Comparison {
     pub(crate) side_by_side: Vec<Row>,
     pub(crate) inline: Vec<Row>,
     pub(crate) changes: Vec<Change>,
+    pub(crate) ignore_whitespace: bool,
 }
 
 impl Comparison {
-    pub(crate) fn new(old: &str, new: &str) -> Self {
-        let input = InternedInput::new(old, new);
+    pub(crate) fn new(old: &str, new: &str, ignore_whitespace: bool) -> Self {
+        let mut input = InternedInput::default();
+        input.update_before(old.lines().map(|line| line_key(line, ignore_whitespace)));
+        input.update_after(new.lines().map(|line| line_key(line, ignore_whitespace)));
         let mut diff = Diff::compute(Algorithm::Myers, &input);
         diff.postprocess_lines(&input);
         let old: Vec<String> = old.lines().map(str::to_owned).collect();
@@ -42,6 +133,7 @@ impl Comparison {
             new_marks: vec![Vec::new(); new.len()],
             old,
             new,
+            ignore_whitespace,
             ..Self::default()
         };
         let (mut old_line, mut new_line) = (0, 0);
@@ -74,28 +166,44 @@ impl Comparison {
         let index = u32::try_from(self.changes.len()).ok();
         let side_by_side = self.side_by_side.len();
         let inline = self.inline.len();
-        let longest = old.len().max(new.len());
-        for offset in 0..longest {
-            let offset = u32::try_from(offset).unwrap_or(u32::MAX);
-            let left = old
-                .start
-                .checked_add(offset)
-                .filter(|line| old.contains(line));
-            let right = new
-                .start
-                .checked_add(offset)
-                .filter(|line| new.contains(line));
-            if let (Some(left), Some(right)) = (left, right) {
-                let (old_marks, new_marks) =
-                    changed_ranges(&self.old[left as usize], &self.new[right as usize]);
-                self.old_marks[left as usize] = old_marks;
-                self.new_marks[right as usize] = new_marks;
+        let pairs = align(
+            &self.old[old.start as usize..old.end as usize],
+            &self.new[new.start as usize..new.end as usize],
+        );
+        let (mut left, mut right) = (old.start, new.start);
+        for (paired_left, paired_right) in pairs
+            .into_iter()
+            .map(|(left, right)| (old.start + left, new.start + right))
+            .chain([(old.end, new.end)])
+        {
+            self.side_by_side
+                .extend((left..paired_left).map(|line| Row {
+                    old: Some(line),
+                    new: None,
+                    change: index,
+                }));
+            self.side_by_side
+                .extend((right..paired_right).map(|line| Row {
+                    old: None,
+                    new: Some(line),
+                    change: index,
+                }));
+            if paired_left == old.end {
+                break;
             }
+            let (old_marks, new_marks) = changed_ranges(
+                &self.old[paired_left as usize],
+                &self.new[paired_right as usize],
+                self.ignore_whitespace,
+            );
+            self.old_marks[paired_left as usize] = old_marks;
+            self.new_marks[paired_right as usize] = new_marks;
             self.side_by_side.push(Row {
-                old: left,
-                new: right,
+                old: Some(paired_left),
+                new: Some(paired_right),
                 change: index,
             });
+            (left, right) = (paired_left + 1, paired_right + 1);
         }
         self.inline.extend(old.clone().map(|line| Row {
             old: Some(line),
@@ -119,13 +227,6 @@ impl Comparison {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "Collapsing unchanged regions is the next view step"
-    )
-)]
 pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
     let mut regions = Vec::new();
     let mut start = 0;
@@ -146,14 +247,89 @@ pub(crate) fn hidden_regions(rows: &[Row]) -> Vec<Range<u32>> {
         } else {
             end.saturating_sub(context)
         };
-        if to >= from && to - from >= MIN_HIDDEN as usize {
-            regions.push(
-                u32::try_from(from).unwrap_or(u32::MAX)..u32::try_from(to).unwrap_or(u32::MAX),
-            );
+        if to >= from
+            && to - from >= MIN_HIDDEN as usize
+            && let (Some(first), Some(last)) = (rows[from].old, rows[to - 1].old)
+        {
+            regions.push(first..last + 1);
         }
         start = end;
     }
     regions
+}
+
+fn line_key(line: &str, ignore_whitespace: bool) -> &str {
+    if ignore_whitespace { line.trim() } else { line }
+}
+
+fn bigrams(line: &str) -> Vec<(char, char)> {
+    let characters: Vec<char> = line.trim().chars().collect();
+    let mut bigrams: Vec<(char, char)> = characters
+        .windows(2)
+        .map(|pair| (pair[0], pair[1]))
+        .collect();
+    bigrams.sort_unstable();
+    bigrams
+}
+
+fn similarity(left: &[(char, char)], right: &[(char, char)]) -> usize {
+    if left.is_empty() || right.is_empty() {
+        return 0;
+    }
+    let (mut common, mut a, mut b) = (0, 0, 0);
+    while a < left.len() && b < right.len() {
+        match left[a].cmp(&right[b]) {
+            std::cmp::Ordering::Less => a += 1,
+            std::cmp::Ordering::Greater => b += 1,
+            std::cmp::Ordering::Equal => {
+                common += 1;
+                a += 1;
+                b += 1;
+            }
+        }
+    }
+    2000 * common / (left.len() + right.len())
+}
+
+fn align(old: &[String], new: &[String]) -> Vec<(u32, u32)> {
+    let old: Vec<_> = old.iter().map(|line| bigrams(line)).collect();
+    let new: Vec<_> = new.iter().map(|line| bigrams(line)).collect();
+    let score = |left: usize, right: usize| {
+        let score = similarity(&old[left], &new[right]);
+        (score >= SIMILAR).then_some(score)
+    };
+    let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    if old.len().saturating_mul(new.len()) > ALIGN_CELLS {
+        return (0..old.len().min(new.len()))
+            .filter(|&line| score(line, line).is_some())
+            .map(|line| (index(line), index(line)))
+            .collect();
+    }
+    let width = new.len() + 1;
+    let mut best = vec![0_usize; (old.len() + 1) * width];
+    for left in (0..old.len()).rev() {
+        for right in (0..new.len()).rev() {
+            let paired =
+                score(left, right).map_or(0, |score| score + best[(left + 1) * width + right + 1]);
+            best[left * width + right] = paired
+                .max(best[(left + 1) * width + right])
+                .max(best[left * width + right + 1]);
+        }
+    }
+    let (mut left, mut right, mut pairs) = (0, 0, Vec::new());
+    while left < old.len() && right < new.len() {
+        let here = best[left * width + right];
+        if here == best[(left + 1) * width + right] {
+            left += 1;
+        } else if here == best[left * width + right + 1] {
+            right += 1;
+        } else {
+            pairs.push((index(left), index(right)));
+            left += 1;
+            right += 1;
+        }
+    }
+    pairs
 }
 
 fn words(line: &str) -> Vec<&str> {
@@ -183,7 +359,11 @@ fn words(line: &str) -> Vec<&str> {
     tokens
 }
 
-fn changed_ranges(old: &str, new: &str) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+fn changed_ranges(
+    old: &str,
+    new: &str,
+    ignore_whitespace: bool,
+) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
     let (old_words, new_words) = (words(old), words(new));
     let mut input = InternedInput::default();
     input.update_before(old_words.iter().copied());
@@ -220,6 +400,11 @@ fn changed_ranges(old: &str, new: &str) -> (Vec<Range<usize>>, Vec<Range<usize>>
         if !right.is_empty() {
             new_ranges.push(right);
         }
+    }
+    if ignore_whitespace {
+        let visible = |text: &str, range: &Range<usize>| !text[range.clone()].trim().is_empty();
+        old_ranges.retain(|range| visible(old, range));
+        new_ranges.retain(|range| visible(new, range));
     }
     (old_ranges, new_ranges)
 }

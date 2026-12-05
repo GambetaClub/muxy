@@ -79,9 +79,11 @@
 "%@; this app needs a version that speaks protocol V%lld, like %@. %@" = "%@; this app needs a version that speaks protocol V%lld, like %@. %@";
 "%lld Changes" = "%lld Changes";
 "%lld Existing Terminals" = "%lld Existing Terminals";
+"%lld changes" = "%lld changes";
 "%lld connecting" = "%lld connecting";
 "%lld failing" = "%lld failing";
 "%lld files" = "%lld files";
+"%lld hidden lines" = "%lld hidden lines";
 "%lld more projects" = "%lld more projects";
 "%lld need input" = "%lld need input";
 "%lld of %lld" = "%lld of %lld";
@@ -103,7 +105,9 @@
 "+ New Worktree" = "+ New Worktree";
 "1 Change" = "1 Change";
 "1 Existing Terminal" = "1 Existing Terminal";
+"1 change" = "1 change";
 "1 file" = "1 file";
+"1 hidden line" = "1 hidden line";
 "1 more project" = "1 more project";
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
@@ -500,6 +504,7 @@
 "Codepoint fonts" = "Codepoint fonts";
 "Collapse Composer" = "Collapse Composer";
 "Collapse Project" = "Collapse Project";
+"Collapse Unchanged Regions" = "Collapse Unchanged Regions";
 "Collapse Worktrees" = "Collapse Worktrees";
 "Collapsed sidebar style" = "Collapsed sidebar style";
 "Color" = "Color";
@@ -961,6 +966,7 @@
 "Hide" = "Hide";
 "Hide %@" = "Hide %@";
 "Hide Changes" = "Hide Changes";
+"Hide Leading/Trailing Whitespace Differences" = "Hide Leading/Trailing Whitespace Differences";
 "Hide Others" = "Hide Others";
 "Hide agents panel" = "Hide agents panel";
 "Hide projects without tabs" = "Hide projects without tabs";
@@ -1228,6 +1234,8 @@
 "New permissions: %@. After updating, review the permissions and enable the extension again." = "New permissions: %@. After updating, review the permissions and enable the extension again.";
 "New tab" = "New tab";
 "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings." = "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings.";
+"Next Change" = "Next Change";
+"Next File" = "Next File";
 "Next Project" = "Next Project";
 "Next Prompt" = "Next Prompt";
 "Next Tab" = "Next Tab";
@@ -1411,6 +1419,8 @@
 "Press a key…" = "Press a key…";
 "Press a shortcut…" = "Press a shortcut…";
 "Previous 7 days" = "Previous 7 days";
+"Previous Change" = "Previous Change";
+"Previous File" = "Previous File";
 "Previous Project" = "Previous Project";
 "Previous Prompt" = "Previous Prompt";
 "Previous Tab" = "Previous Tab";
@@ -1724,6 +1734,8 @@
 "Shortcut conflicts with Quick Terminal" = "Shortcut conflicts with Quick Terminal";
 "Shortcuts" = "Shortcuts";
 "Show" = "Show";
+"Show 20 More Lines Above" = "Show 20 More Lines Above";
+"Show 20 More Lines Below" = "Show 20 More Lines Below";
 "Show All" = "Show All";
 "Show All Projects" = "Show All Projects";
 "Show Changes" = "Show Changes";
@@ -1731,11 +1743,13 @@
 "Show Floating Terminal in All Projects" = "Show Floating Terminal in All Projects";
 "Show Gambeterm Tip" = "Show Gambeterm Tip";
 "Show Inline" = "Show Inline";
+"Show Leading/Trailing Whitespace Differences" = "Show Leading/Trailing Whitespace Differences";
 "Show Only in %@" = "Show Only in %@";
 "Show Open in App button" = "Show Open in App button";
 "Show Pairing Code" = "Show Pairing Code";
 "Show Project in File Manager" = "Show Project in File Manager";
 "Show Side by Side" = "Show Side by Side";
+"Show Unchanged Regions" = "Show Unchanged Regions";
 "Show Welcome Tour" = "Show Welcome Tour";
 "Show Worktrees" = "Show Worktrees";
 "Show a Gambeterm tip from time to time in the bottom-right corner of the window." = "Show a Gambeterm tip from time to time in the bottom-right corner of the window.";
@@ -2010,6 +2024,8 @@
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
 "Try another category or a different search." = "Try another category or a different search.";
+"Turn Off Word Wrap" = "Turn Off Word Wrap";
+"Turn On Word Wrap" = "Turn On Word Wrap";
 "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours." = "Turn off Gambeterm's built-in terminal keys, such as Command-K to clear the screen, and keep only yours.";
 "Turn on Allow clients in Settings → Servers to copy a pairing link." = "Turn on Allow clients in Settings → Servers to copy a pairing link.";
 "Type" = "Type";
@@ -2095,6 +2111,8 @@
 "Video" = "Video";
 "Video Fill" = "Video Fill";
 "View" = "View";
+"View as List" = "View as List";
+"View as Tree" = "View as Tree";
 "Viewfinder" = "Viewfinder";
 "Viewfinder Circle" = "Viewfinder Circle";
 "Violet" = "Violet";
@@ -2258,6 +2276,7 @@
 "new window" = "new window";
 "new workspace" = "new workspace";
 "new worktree" = "new worktree";
+"next diff change" = "next diff change";
 "next project" = "next project";
 "next prompt" = "next prompt";
 "next tab" = "next tab";
@@ -2282,6 +2301,7 @@
 "popover select next" = "popover select next";
 "popover select previous" = "popover select previous";
 "popover tab pressed" = "popover tab pressed";
+"previous diff change" = "previous diff change";
 "previous project" = "previous project";
 "previous prompt" = "previous prompt";
 "previous tab" = "previous tab";

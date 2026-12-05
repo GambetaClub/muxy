@@ -10,6 +10,12 @@ pub(super) fn has_tab(model: &AppModel) -> bool {
     model.active_tab().is_some()
 }
 
+pub(super) fn has_diff(model: &AppModel) -> bool {
+    model
+        .active_tab()
+        .is_some_and(|tab| model.diff_panels.contains_key(&tab))
+}
+
 pub(super) fn has_reader(model: &AppModel) -> bool {
     model
         .active_tab()

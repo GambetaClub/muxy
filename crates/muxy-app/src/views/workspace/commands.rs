@@ -17,17 +17,17 @@ use super::{
     IncreaseFontSize, InsertPath, InstallCommandLineTool, ManageExtensions, Minimize,
     MovePaneToNewTab, MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow,
     MoveTabToNewWindow, NavigateBack, NavigateForward, NewHomeTab, NewTab, NewTabInProject,
-    NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab,
-    OpenAbout, OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
-    PreviousProject, PreviousPrompt, PreviousTab, Quit, ReloadConfiguration, RemoveProject,
-    RenameProject, RenameTab, ResetFontSize, ResetTabTitle, ResizePaneDown, ResizePaneLeft,
-    ResizePaneRight, ResizePaneUp, RevealProject, ScrollToBottom, ScrollToTop, SelectAllInTerminal,
-    SelectCommandOutput, ShowAll, ShowFloatingTerminalInAllProjects,
-    ShowFloatingTerminalInItsProject, ShowServers, ShowTip, ShowWelcomeTour, SplitDown, SplitRight,
-    SwitchProject, SwitchWorkspace, SwitchWorktree, ToggleAgentSessions, ToggleAgentsPanel,
-    ToggleCommandPalette, ToggleComposer, ToggleDiffPanel, ToggleFloatingTerminals,
-    ToggleFullScreen, ToggleProjectFocus, ToggleReader, ToggleSidebar, ToggleStatusBar,
-    ToggleTabPin, ToggleThemePicker, ToggleWorktrees, ToggleZoomPane, Zoom,
+    NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextDiffChange, NextProject,
+    NextPrompt, NextTab, OpenAbout, OpenConfiguration, OpenKeyboardShortcuts,
+    OpenProjectInDefaultApp, OpenSettings, PreviousDiffChange, PreviousProject, PreviousPrompt,
+    PreviousTab, Quit, ReloadConfiguration, RemoveProject, RenameProject, RenameTab, ResetFontSize,
+    ResetTabTitle, ResizePaneDown, ResizePaneLeft, ResizePaneRight, ResizePaneUp, RevealProject,
+    ScrollToBottom, ScrollToTop, SelectAllInTerminal, SelectCommandOutput, ShowAll,
+    ShowFloatingTerminalInAllProjects, ShowFloatingTerminalInItsProject, ShowServers, ShowTip,
+    ShowWelcomeTour, SplitDown, SplitRight, SwitchProject, SwitchWorkspace, SwitchWorktree,
+    ToggleAgentSessions, ToggleAgentsPanel, ToggleCommandPalette, ToggleComposer, ToggleDiffPanel,
+    ToggleFloatingTerminals, ToggleFullScreen, ToggleProjectFocus, ToggleReader, ToggleSidebar,
+    ToggleStatusBar, ToggleTabPin, ToggleThemePicker, ToggleWorktrees, ToggleZoomPane, Zoom,
 };
 use crate::model::AppModel;
 use crate::model::tab_windows::Surface;
@@ -44,9 +44,9 @@ use available::{
     can_move_tab_right, can_open_project_in_app, can_remove_project, can_rename_project,
     can_resize_down, can_resize_left, can_resize_right, can_resize_up, can_reveal_project,
     can_switch_worktree, can_toggle_worktrees, float_in_all_projects, float_in_project,
-    has_detached_tab, has_floats, has_listed_tab, has_other_project, has_other_tab, has_pane,
-    has_reader, has_split, has_tab, has_terminal, has_titled_tab, has_workspaces, in_float,
-    pane_can_leave_window, project_available, project_present, tips_shown,
+    has_detached_tab, has_diff, has_floats, has_listed_tab, has_other_project, has_other_tab,
+    has_pane, has_reader, has_split, has_tab, has_terminal, has_titled_tab, has_workspaces,
+    in_float, pane_can_leave_window, project_available, project_present, tips_shown,
 };
 
 pub(crate) const SWITCH_PROJECT_PAGE: &str = ALL[ShortcutId::SwitchProject as usize].id;
@@ -342,6 +342,20 @@ static COMMANDS: &[CommandDef] = &[
     .keywords("git changes worktree branch")
     .available(has_tab)
     .run(|model, _, cx| model.toggle_diff_panel(cx)),
+    row::<NextDiffChange>(
+        ShortcutId::NextDiffChange,
+        Label::Key(tr_key!("Next Change")),
+    )
+    .keywords("diff git hunk")
+    .available(has_diff)
+    .run(|model, _, cx| model.step_active_diff_change(true, cx)),
+    row::<PreviousDiffChange>(
+        ShortcutId::PreviousDiffChange,
+        Label::Key(tr_key!("Previous Change")),
+    )
+    .keywords("diff git hunk")
+    .available(has_diff)
+    .run(|model, _, cx| model.step_active_diff_change(false, cx)),
     row::<ToggleReader>(
         ShortcutId::ToggleReader,
         Label::Key(tr_key!("Toggle Reader")),
@@ -939,14 +953,17 @@ static COMMANDS: &[CommandDef] = &[
     )
     .keywords("Manage Extensions settings installed marketplace")
     .run(AppModel::show_extensions_settings),
-    row::<ShowTip>(ShortcutId::ShowTip, Label::Key(tr_key!("Show Gambeterm Tip")))
-        .keywords("Show Gambeterm Tip Tips")
-        .visible(tips_shown)
-        .run(|model, _, cx| {
-            if tips_shown(model) {
-                model.show_tip(cx);
-            }
-        }),
+    row::<ShowTip>(
+        ShortcutId::ShowTip,
+        Label::Key(tr_key!("Show Gambeterm Tip")),
+    )
+    .keywords("Show Gambeterm Tip Tips")
+    .visible(tips_shown)
+    .run(|model, _, cx| {
+        if tips_shown(model) {
+            model.show_tip(cx);
+        }
+    }),
 ];
 
 pub(super) fn action_handlers(cx: &mut Context<AppModel>) -> Div {

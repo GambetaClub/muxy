@@ -1,0 +1,247 @@
+use super::*;
+use crate::model::ConnectionState;
+use crate::model::tests::stub_boot;
+use gpui::{
+    Entity, Modifiers, ScrollDelta, ScrollWheelEvent, TestAppContext, VisualTestContext, point,
+    size,
+};
+use muxy_app_core::AppState;
+use muxy_protocol::{GitChangeStatus, GitFileVersions};
+
+fn path(text: &str) -> ServerPath {
+    ServerPath(text.as_bytes().to_vec())
+}
+
+fn opened<'a>(
+    cx: &'a mut TestAppContext,
+    old: &str,
+    new: &str,
+    settings: DiffSettings,
+) -> (Entity<AppModel>, TabId, &'a mut VisualTestContext) {
+    let mut state = AppState::bootstrap().expect("state");
+    let tab = state.open_terminal_tab(state.home().id).expect("tab");
+    state.toggle_diff_panel(tab).expect("diff panel");
+    state.set_diff_settings(tab, settings).expect("settings");
+    let (boot, requests) = stub_boot(state);
+    std::mem::forget(requests);
+    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
+    cx.simulate_resize(size(px(2000.0), px(800.0)));
+    let (old, new) = (old.to_owned(), new.to_owned());
+    view.update(cx, |model, cx| {
+        model.servers.local.connection = ConnectionState::Ready;
+        model.sync_diff_panels(cx);
+        let (project, directory) = model.diff_panels[&tab].source.clone().expect("source");
+        let changes = GitBranchChanges {
+            worktree: directory.clone(),
+            branch: Some("feature".into()),
+            target: Some("develop".into()),
+            base: Some("base".into()),
+            tree: "tree".into(),
+            files: ["notes.txt", "docs/guide.txt"]
+                .map(|name| GitChangedFile {
+                    old_path: Some(path(name)),
+                    new_path: Some(path(name)),
+                    status: GitChangeStatus::Modified,
+                    binary: false,
+                    image: false,
+                    added: 1,
+                    removed: 1,
+                })
+                .into(),
+            worktrees: Vec::new(),
+        };
+        model.receive_diff(
+            &GitRequest {
+                project,
+                action: GitAction::BranchChanges {
+                    directory: Some(directory),
+                },
+            },
+            Ok(GitReply::BranchChanges(Some(Box::new(changes)))),
+            cx,
+        );
+        let request = model.diff_panels[&tab]
+            .requested
+            .clone()
+            .expect("requested");
+        model.receive_file_versions(
+            &GitRequest {
+                project,
+                action: GitAction::FileVersions(request),
+            },
+            Ok(GitReply::FileVersions(Box::new(GitFileVersions {
+                old: Some(old),
+                new: Some(new),
+            }))),
+            cx,
+        );
+    });
+    settle(cx);
+    (view, tab, cx)
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+}
+
+fn shown(cx: &mut VisualTestContext, selector: &str) -> Option<gpui::Bounds<Pixels>> {
+    cx.debug_bounds(selector.to_owned().leak())
+}
+
+fn wheel(cx: &mut VisualTestContext, delta: gpui::Point<Pixels>) {
+    let position = shown(cx, "diff-panel-lines").expect("lines").center();
+    cx.simulate_event(ScrollWheelEvent {
+        position,
+        delta: ScrollDelta::Pixels(delta),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+    });
+    settle(cx);
+}
+
+#[gpui::test]
+fn both_sides_scroll_together_vertically_and_horizontally(cx: &mut TestAppContext) {
+    let long = "x".repeat(400);
+    let old = (0..200)
+        .map(|line| format!("line {line} {long}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 100 ", "line 100 changed ");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let code = |cx: &mut VisualTestContext| {
+        [
+            shown(cx, "diff-row-20-old-code").expect("left code").origin,
+            shown(cx, "diff-row-20-new-code")
+                .expect("right code")
+                .origin,
+        ]
+    };
+    let before = code(cx);
+
+    wheel(cx, point(px(0.0), px(-200.0)));
+    wheel(cx, point(px(-300.0), px(0.0)));
+
+    let after = code(cx);
+    assert_eq!(after[0].y, after[1].y);
+    assert!(
+        before[0].y - after[0].y > px(150.0),
+        "{before:?} -> {after:?}"
+    );
+    assert!(
+        before[0].x - after[0].x > px(200.0),
+        "{before:?} -> {after:?}"
+    );
+    assert_eq!(before[0] - after[0], before[1] - after[1]);
+}
+
+#[gpui::test]
+fn the_layout_button_switches_to_inline_with_one_number_per_changed_line(cx: &mut TestAppContext) {
+    let (view, tab, cx) = opened(
+        cx,
+        "keep\nlet a = 1;\nkeep2\n",
+        "keep\nlet a = 10;\nkeep2\nadded();\n",
+        DiffSettings::default(),
+    );
+    for (row, old, new) in [(1, true, true), (3, false, true)] {
+        assert_eq!(
+            shown(cx, &format!("diff-side-row-{row}-old")).is_some(),
+            old,
+            "{row}"
+        );
+        assert_eq!(
+            shown(cx, &format!("diff-side-row-{row}-new")).is_some(),
+            new,
+            "{row}"
+        );
+    }
+
+    let button = shown(cx, "diff-panel-layout")
+        .expect("layout button")
+        .center();
+    cx.simulate_click(button, Modifiers::none());
+    settle(cx);
+
+    view.read_with(cx, |model, _| {
+        assert!(model.tab(tab).is_some_and(|tab| tab.diff.inline));
+    });
+    for (row, old, new) in [
+        (0, true, true),
+        (1, true, false),
+        (2, false, true),
+        (3, true, true),
+        (4, false, true),
+    ] {
+        assert_eq!(
+            shown(cx, &format!("diff-inline-row-{row}-old")).is_some(),
+            old,
+            "{row}"
+        );
+        assert_eq!(
+            shown(cx, &format!("diff-inline-row-{row}-new")).is_some(),
+            new,
+            "{row}"
+        );
+    }
+}
+
+#[gpui::test]
+fn clicking_a_file_in_the_list_shows_it_and_the_arrows_walk_the_files(cx: &mut TestAppContext) {
+    let (view, tab, cx) = opened(cx, "a\n", "b\n", DiffSettings::default());
+    let requested = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            (
+                model.tab(tab).and_then(|tab| tab.diff.file.clone()),
+                panel
+                    .requested
+                    .as_ref()
+                    .and_then(|request| request.new_path.clone()),
+            )
+        })
+    };
+
+    let file = shown(cx, "diff-file-docs/guide.txt")
+        .expect("file row")
+        .center();
+    cx.simulate_click(file, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        requested(cx),
+        (Some("docs/guide.txt".into()), Some(path("docs/guide.txt")))
+    );
+
+    let next = shown(cx, "diff-files-next").expect("next file").center();
+    cx.simulate_click(next, Modifiers::none());
+    settle(cx);
+    assert_eq!(
+        requested(cx),
+        (Some("notes.txt".into()), Some(path("notes.txt")))
+    );
+}
+
+#[gpui::test]
+fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
+    let old = "line a\nline b\nline c\nline d\nline e\nline f\n";
+    let new = "line A\nline b\nline C\nline d\nline e\nline F\n";
+    let (view, tab, cx) = opened(cx, old, new, DiffSettings::default());
+    let mut click = |selector: &str| {
+        let button = shown(cx, selector).expect("change button").center();
+        cx.simulate_click(button, Modifiers::none());
+        settle(cx);
+        view.read_with(cx, |model, _| {
+            model.tab(tab).and_then(|tab| tab.diff.change)
+        })
+    };
+
+    assert_eq!(click("diff-panel-next-change"), Some(0));
+    assert_eq!(click("diff-panel-next-change"), Some(1));
+    assert_eq!(click("diff-panel-previous-change"), Some(0));
+    assert_eq!(click("diff-panel-previous-change"), Some(2));
+    assert_eq!(click("diff-panel-next-change"), Some(0));
+}

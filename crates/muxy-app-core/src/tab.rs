@@ -66,6 +66,10 @@ pub struct Tab {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Independent view toggles, each saved on its own"
+)]
 pub struct DiffSettings {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inline: bool,
@@ -73,6 +77,16 @@ pub struct DiffSettings {
     pub file: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides_ratio: Option<f32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tree: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expanded: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whitespace: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrap: bool,
 }
 
 impl DiffSettings {
