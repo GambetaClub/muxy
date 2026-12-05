@@ -1,15 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
 use std::io;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use muxy_app_core::browser::automation::{self, DEFAULT_NAVIGATION_WAIT, DEFAULT_WAIT};
+use muxy_app_core::browser::automation::{self, DEFAULT_WAIT};
 use serde_json::{Map, Value};
-
-use crate::args::Command;
-use crate::manage::help;
 
 const SCREENSHOT_TIME: Duration = Duration::from_secs(20);
 
@@ -24,10 +20,7 @@ pub(crate) struct Invocation {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Output {
-    Text,
-    Ok,
     Json,
-    Tabs,
     Page,
     Screenshot,
 }
@@ -63,31 +56,9 @@ impl Invocation {
     }
 }
 
-pub(crate) fn parse(arguments: &[OsString]) -> io::Result<Command> {
-    let words = arguments
-        .iter()
-        .map(|word| {
-            word.to_str()
-                .ok_or_else(|| invalid("text arguments must be UTF-8"))
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    let wants_help = words
-        .iter()
-        .take_while(|word| **word != "--")
-        .any(|word| matches!(*word, "--help" | "-h"));
-    if words.is_empty() || wants_help {
-        return Ok(Command::Usage(help::BROWSER));
-    }
-    invocation(&words).map(|invocation| Command::Browser(Box::new(invocation)))
-}
-
 fn verb(action: &str) -> Option<&'static str> {
     Some(match action {
-        "open" => "browser.open",
-        "navigate" => "browser.navigate",
-        "list" => "browser.list",
         "read" => "browser.read",
-        "close" => "browser.close",
         "eval" => "browser.eval",
         "click" => "browser.click",
         "type" => "browser.type",
@@ -100,7 +71,6 @@ fn verb(action: &str) -> Option<&'static str> {
         "is" => "browser.is",
         "wait" => "browser.wait",
         "wait-for" => "browser.waitFor",
-        "wait-for-navigation" => "browser.waitForNavigation",
         "get-text" => "browser.getText",
         "get-html" => "browser.getHTML",
         "get-value" => "browser.getValue",
@@ -108,17 +78,10 @@ fn verb(action: &str) -> Option<&'static str> {
         "get-count" => "browser.getCount",
         "find" => "browser.find",
         "snapshot" => "browser.snapshot",
-        "reload" => "browser.reload",
-        "back" => "browser.back",
-        "forward" => "browser.forward",
         "screenshot" => "browser.screenshot",
         "storage get" => "browser.storage.get",
         "storage set" => "browser.storage.set",
         "storage clear" => "browser.storage.clear",
-        "cookies get" => "browser.cookies.get",
-        "cookies set" => "browser.cookies.set",
-        "cookies delete" => "browser.cookies.delete",
-        "cookies clear" => "browser.cookies.clear",
         _ => return None,
     })
 }
@@ -126,7 +89,7 @@ fn verb(action: &str) -> Option<&'static str> {
 #[allow(clippy::too_many_lines)]
 pub(crate) fn invocation(words: &[&str]) -> io::Result<Invocation> {
     let (action, rest) = match words {
-        [group @ ("storage" | "cookies"), action, rest @ ..] => (format!("{group} {action}"), rest),
+        [group @ "storage", action, rest @ ..] => (format!("{group} {action}"), rest),
         [action, rest @ ..] => ((*action).to_owned(), rest),
         [] => return Err(unknown()),
     };
@@ -134,39 +97,6 @@ pub(crate) fn invocation(words: &[&str]) -> io::Result<Invocation> {
     let usage = |shape: &str| format!("{action} {shape}");
     let simple = |shape: &str, count| Given::parse(rest, usage(shape), count, &[], &[]);
     Ok(match action.as_str() {
-        "open" => {
-            let given = Given::parse(
-                rest,
-                usage(OPEN),
-                0..=1,
-                &["--project", "--worktree", "--profile"],
-                &["--split"],
-            )?;
-            request
-                .optional("url", given.optional(0))
-                .arg("split", given.flag("--split"))
-                .optional("project", given.value("--project"))
-                .optional("worktree", given.value("--worktree"))
-                .optional("profile", given.value("--profile"))
-                .output(Output::Text)
-        }
-        "list" => {
-            let given = Given::parse(
-                rest,
-                usage("[--project PROJECT] [--worktree WORKTREE] [--json]"),
-                0..=0,
-                &["--project", "--worktree"],
-                &["--json"],
-            )?;
-            request
-                .optional("project", given.value("--project"))
-                .optional("worktree", given.value("--worktree"))
-                .output(if given.flag("--json") {
-                    Output::Json
-                } else {
-                    Output::Tabs
-                })
-        }
         "read" => {
             let given = Given::parse(rest, usage("<tab-id> [--json]"), 1..=1, &[], &["--json"])?;
             request
@@ -176,21 +106,6 @@ pub(crate) fn invocation(words: &[&str]) -> io::Result<Invocation> {
                 } else {
                     Output::Page
                 })
-        }
-        "navigate" => {
-            let given = simple("<tab-id> <url>", 2..=2)?;
-            request
-                .arg("tabId", given.word(0))
-                .arg("url", given.word(1))
-                .output(Output::Ok)
-        }
-        "close" => {
-            let given = simple("<tab-id>", 1..=1)?;
-            request.arg("tabId", given.word(0)).output(Output::Ok)
-        }
-        "reload" | "back" | "forward" | "cookies clear" => {
-            let given = simple("<tab-id>", 1..=1)?;
-            request.arg("tabId", given.word(0))
         }
         "screenshot" => {
             let given = Given::parse(rest, usage("<tab-id> [--out FILE]"), 1..=1, &["--out"], &[])?;
@@ -329,24 +244,6 @@ pub(crate) fn invocation(words: &[&str]) -> io::Result<Invocation> {
                 .optional("timeoutMs", number(given.optional(2), "ms")?)
                 .waiting(DEFAULT_WAIT)
         }
-        "wait-for-navigation" => {
-            let given = Given::parse(
-                rest,
-                usage("<tab-id> [ms] [--timeout-ms N]"),
-                1..=2,
-                &["--timeout-ms"],
-                &[],
-            )?;
-            let timeout = match (given.optional(1), given.value("--timeout-ms")) {
-                (Some(_), Some(_)) => return Err(given.usage()),
-                (Some(ms), None) => number(Some(ms), "ms")?,
-                (None, flag) => number(flag, "--timeout-ms")?,
-            };
-            request
-                .arg("tabId", given.word(0))
-                .optional("timeoutMs", timeout)
-                .waiting(DEFAULT_NAVIGATION_WAIT)
-        }
         "storage get" => {
             let given = simple("<tab-id> <key> [local|session]", 2..=3)?;
             request
@@ -368,46 +265,12 @@ pub(crate) fn invocation(words: &[&str]) -> io::Result<Invocation> {
                 .arg("tabId", given.word(0))
                 .arg("kind", given.storage(1)?)
         }
-        "cookies get" => {
-            let given = simple("<tab-id> [url]", 1..=2)?;
-            request
-                .arg("tabId", given.word(0))
-                .optional("url", given.optional(1))
-        }
-        "cookies set" => {
-            let given = Given::parse(
-                rest,
-                usage(SET_COOKIE),
-                4..=4,
-                &["--path", "--expires"],
-                &["--secure", "--http-only"],
-            )?;
-            request
-                .arg("tabId", given.word(0))
-                .arg("name", given.word(1))
-                .arg("value", given.word(2))
-                .arg("domain", given.word(3))
-                .optional("path", given.value("--path"))
-                .optional("secure", given.flag("--secure").then_some(true))
-                .optional("httpOnly", given.flag("--http-only").then_some(true))
-                .optional("expires", number(given.value("--expires"), "--expires")?)
-        }
-        "cookies delete" => {
-            let given = simple("<tab-id> <name> [domain]", 2..=3)?;
-            request
-                .arg("tabId", given.word(0))
-                .arg("name", given.word(1))
-                .optional("domain", given.optional(2))
-        }
         _ => return Err(unknown()),
     })
 }
 
-const OPEN: &str = "[url] [--split] [--project PROJECT] [--worktree WORKTREE] [--profile PROFILE]";
 const WAIT: &str = "<tab-id> [--selector SELECTOR] [--text TEXT] [--url-contains TEXT] \
                     [--function JAVASCRIPT] [--timeout-ms N]";
-const SET_COOKIE: &str = "<tab-id> <name> <value> <domain> [--path PATH] [--secure] \
-                          [--http-only] [--expires UNIX-SECONDS]";
 
 #[derive(Debug)]
 struct Given<'a> {
@@ -507,42 +370,13 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn command(words: &[&str]) -> io::Result<Command> {
-        parse(&words.iter().map(OsString::from).collect::<Vec<_>>())
-    }
-
-    fn invocation(words: &[&str]) -> io::Result<Invocation> {
-        match command(words)? {
-            Command::Browser(invocation) => Ok(*invocation),
-            other => Err(io::Error::other(format!("{other:?} is not a request"))),
-        }
-    }
-
     fn request(words: &[&str]) -> io::Result<(&'static str, Value)> {
         let invocation = invocation(words)?;
         Ok((invocation.verb, Value::Object(invocation.args)))
     }
 
     const ACTIONS: &[(&str, &str, &str)] = &[
-        ("open", "browser.open", r#"{"split":false}"#),
-        (
-            "open a.test --split --project App --worktree fix --profile Work",
-            "browser.open",
-            r#"{"url":"a.test","split":true,"project":"App","worktree":"fix","profile":"Work"}"#,
-        ),
-        (
-            "navigate T a.test",
-            "browser.navigate",
-            r#"{"tabId":"T","url":"a.test"}"#,
-        ),
-        ("list", "browser.list", "{}"),
-        (
-            "list --project App --worktree fix --json",
-            "browser.list",
-            r#"{"project":"App","worktree":"fix"}"#,
-        ),
         ("read T", "browser.read", r#"{"tabId":"T"}"#),
-        ("close T", "browser.close", r#"{"tabId":"T"}"#),
         (
             "eval T 1+1",
             "browser.eval",
@@ -625,21 +459,6 @@ mod tests {
             r##"{"tabId":"T","selector":"#a","timeoutMs":800}"##,
         ),
         (
-            "wait-for-navigation T",
-            "browser.waitForNavigation",
-            r#"{"tabId":"T"}"#,
-        ),
-        (
-            "wait-for-navigation T 900",
-            "browser.waitForNavigation",
-            r#"{"tabId":"T","timeoutMs":900}"#,
-        ),
-        (
-            "wait-for-navigation T --timeout-ms 700",
-            "browser.waitForNavigation",
-            r#"{"tabId":"T","timeoutMs":700}"#,
-        ),
-        (
             "get-text T h1",
             "browser.getText",
             r#"{"tabId":"T","selector":"h1"}"#,
@@ -676,9 +495,6 @@ mod tests {
             "browser.snapshot",
             r#"{"tabId":"T","selector":"form"}"#,
         ),
-        ("reload T", "browser.reload", r#"{"tabId":"T"}"#),
-        ("back T", "browser.back", r#"{"tabId":"T"}"#),
-        ("forward T", "browser.forward", r#"{"tabId":"T"}"#),
         ("screenshot T", "browser.screenshot", r#"{"tabId":"T"}"#),
         (
             "storage get T k",
@@ -695,37 +511,6 @@ mod tests {
             "browser.storage.clear",
             r#"{"tabId":"T","kind":"local"}"#,
         ),
-        ("cookies get T", "browser.cookies.get", r#"{"tabId":"T"}"#),
-        (
-            "cookies get T a.test",
-            "browser.cookies.get",
-            r#"{"tabId":"T","url":"a.test"}"#,
-        ),
-        (
-            "cookies set T id 1 a.test",
-            "browser.cookies.set",
-            r#"{"tabId":"T","name":"id","value":"1","domain":"a.test"}"#,
-        ),
-        (
-            "cookies set T id 1 a.test --path /app --secure --http-only --expires 1767225600",
-            "browser.cookies.set",
-            r#"{"tabId":"T","name":"id","value":"1","domain":"a.test","path":"/app","secure":true,"httpOnly":true,"expires":1767225600}"#,
-        ),
-        (
-            "cookies delete T id",
-            "browser.cookies.delete",
-            r#"{"tabId":"T","name":"id"}"#,
-        ),
-        (
-            "cookies delete T id a.test",
-            "browser.cookies.delete",
-            r#"{"tabId":"T","name":"id","domain":"a.test"}"#,
-        ),
-        (
-            "cookies clear T",
-            "browser.cookies.clear",
-            r#"{"tabId":"T"}"#,
-        ),
     ];
 
     #[test]
@@ -741,13 +526,8 @@ mod tests {
     #[test]
     fn replies_print_by_action_and_waits_get_their_time() -> io::Result<()> {
         for (words, output) in [
-            (vec!["open"], Output::Text),
-            (vec!["list"], Output::Tabs),
-            (vec!["list", "--json"], Output::Json),
             (vec!["read", "T"], Output::Page),
             (vec!["read", "T", "--json"], Output::Json),
-            (vec!["navigate", "T", "a.test"], Output::Ok),
-            (vec!["close", "T"], Output::Ok),
             (vec!["eval", "T", "1"], Output::Json),
             (vec!["screenshot", "T"], Output::Screenshot),
             (
@@ -776,7 +556,6 @@ mod tests {
             ),
             (vec!["wait-for", "T", "#a"], DEFAULT_WAIT),
             (vec!["wait-for", "T", "#a", "90000"], automation::MAX_WAIT),
-            (vec!["wait-for-navigation", "T"], DEFAULT_NAVIGATION_WAIT),
         ] {
             assert_eq!(invocation(&words)?.extra_time, extra_time, "{words:?}");
         }
@@ -816,53 +595,21 @@ mod tests {
     }
 
     #[test]
-    fn help_is_asked_for_by_name_or_by_nothing() -> io::Result<()> {
-        for words in [
-            vec![],
-            vec!["--help"],
-            vec!["-h"],
-            vec!["click", "--help"],
-            vec!["storage", "get", "-h"],
-        ] {
-            assert_eq!(command(&words)?, Command::Usage(help::BROWSER), "{words:?}");
-        }
-        Ok(())
-    }
-
-    #[test]
     fn wrong_arguments_name_the_usage() {
         for words in [
             vec!["click", "T"],
             vec!["frobnicate", "T"],
             vec!["storage"],
-            vec!["cookies", "eat", "T"],
-            vec!["open", "a.test", "b.test"],
-            vec!["open", "--project"],
-            vec!["navigate", "T"],
-            vec!["list", "T"],
             vec!["read"],
-            vec!["navigate", "T", "a.test", "--json"],
             vec!["is", "T", "shiny", "#a"],
             vec!["find", "T", "css", "#a"],
             vec!["storage", "get", "T", "k", "disk"],
             vec!["wait-for", "T", "#a", "soon"],
             vec!["wait", "T", "--timeout-ms", "-5"],
             vec!["wait", "T", "--text", "a", "--text", "b"],
-            vec!["wait-for-navigation", "T", "100", "--timeout-ms", "200"],
             vec!["type", "T", "#q", "a", "--submit", "--submit"],
-            vec!["cookies", "set", "T", "id", "1"],
-            vec![
-                "cookies",
-                "set",
-                "T",
-                "id",
-                "1",
-                "a.test",
-                "--expires",
-                "soon",
-            ],
         ] {
-            assert!(command(&words).is_err(), "{words:?}");
+            assert!(invocation(&words).is_err(), "{words:?}");
         }
     }
 }

@@ -56,12 +56,6 @@ fn exchange(arguments: &[&str], reply: &[u8]) -> Result<(Output, Value), Box<dyn
 fn commands_share_the_app_socket_and_preserve_requests_and_replies() -> Result<(), Box<dyn Error>> {
     for (arguments, request, value, expected) in [
         (
-            vec!["browser", "list", "--project", "Demo", "--json"],
-            json!({"verb": "browser.list", "args": {"project": "Demo"}}),
-            json!([{"tabId": "tab-1", "url": "https://example.com"}]),
-            json!([{"tabId": "tab-1", "url": "https://example.com"}]),
-        ),
-        (
             vec!["extension", "status", "sample", "--json"],
             json!({"verb": "extension.status", "args": {"name": "sample"}}),
             json!({"name": "sample", "enabled": true}),
@@ -89,7 +83,7 @@ fn timeout_validation_precedes_connecting_and_missing_apps_keep_command_policy()
 -> Result<(), Box<dyn Error>> {
     let directory = tempfile::tempdir()?;
     for timeout in ["0", "-1", "1.5", "invalid"] {
-        let output = command(directory.path(), &["browser", "list"])
+        let output = command(directory.path(), &["extension", "list"])
             .env("MUXY_CLI_TIMEOUT", timeout)
             .output()?;
         assert!(!output.status.success());
@@ -99,15 +93,13 @@ fn timeout_validation_precedes_connecting_and_missing_apps_keep_command_policy()
             "muxy: MUXY_CLI_TIMEOUT must be a whole number of seconds\n"
         );
     }
-    for arguments in [vec!["browser", "list"], vec!["extension", "list"]] {
-        let output = command(directory.path(), &arguments).output()?;
-        assert!(!output.status.success());
-        assert!(output.stdout.is_empty());
-        assert_eq!(
-            String::from_utf8(output.stderr)?,
-            "muxy: the Muxy desktop app is not running\n"
-        );
-    }
+    let output = command(directory.path(), &["extension", "list"]).output()?;
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(output.stderr)?,
+        "muxy: the Muxy desktop app is not running\n"
+    );
     let output = command(directory.path(), &["config", "reload", "--json"]).output()?;
     assert!(output.status.success());
     assert!(output.stderr.is_empty());

@@ -31,7 +31,6 @@ Server and automation:
   stdio           Bridge stdin/stdout to the server; used over SSH
 
 Desktop app:
-  browser         Open and automate browser tabs
   extension       Load, inspect, reload and publish extensions
   config          Read or change this computer's app settings
 
@@ -91,54 +90,6 @@ pauses every phone: muxy.app forgets them at once, and this computer keeps
 their registrations for 90 days, so turning them on again resumes those phones
 without reconnecting. Reset gives one phone a new key the next time it
 connects, without unpairing it.";
-pub(crate) const BROWSER: &str = "Automate browser tabs in the local desktop app.
-
-Usage: muxy browser <command>
-
-Commands:
-  open [url] [--split] [--project PROJECT] [--worktree WORKTREE]
-       [--profile PROFILE]          Open a tab and print its ID
-  list [--project PROJECT] [--worktree WORKTREE] [--json]
-  navigate <tab-id> <url>
-  read <tab-id> [--json]            Title, URL and page text
-  close <tab-id>
-  reload|back|forward <tab-id>
-  screenshot <tab-id> [--out FILE]  Print the page as a base64 PNG, or save it
-  eval <tab-id> <javascript>        Print the result as JSON
-  click|hover|scroll-into-view|check|uncheck <tab-id> <selector>
-  fill <tab-id> <selector> <text>
-  type <tab-id> <selector> <text> [--submit]
-  press <tab-id> <key> [selector]
-  select <tab-id> <selector> <value>
-  is <tab-id> visible|hidden|enabled|disabled|checked <selector>
-  get-text|get-value|get-count <tab-id> <selector>
-  get-attribute <tab-id> <selector> <attribute>
-  get-html <tab-id> [selector]
-  find <tab-id> role|text|label|placeholder|testid <value>
-  snapshot <tab-id> [selector]      Interactive elements, each with a selector
-  wait <tab-id> [--selector SELECTOR] [--text TEXT] [--url-contains TEXT]
-       [--function JAVASCRIPT] [--timeout-ms N]
-  wait-for <tab-id> <selector> [ms]
-  wait-for-navigation <tab-id> [ms | --timeout-ms N]
-  storage get <tab-id> <key> [local|session]
-  storage set <tab-id> <key> <value> [local|session]
-  storage clear <tab-id> [local|session]
-  cookies get <tab-id> [url]
-  cookies set <tab-id> <name> <value> <domain> [--path PATH] [--secure]
-              [--http-only] [--expires UNIX-SECONDS]
-  cookies delete <tab-id> <name> [domain]
-  cookies clear <tab-id>
-
-Browser commands talk to the Muxy desktop app on this computer, not to the
-server, so they don't take --host. Open starts the app if it isn't running.
-Tabs open in the current project, or the one named by --project and
---worktree; --split opens the tab beside the current pane instead.
-Use the tab ID that open or list prints. Page actions print their result as
-JSON. Waits give up after --timeout-ms or ms (default 5000, 10000 for
-wait-for-navigation; maximum 60000).
-MUXY_CLI_TIMEOUT sets how many seconds the app has to answer (default 10).
-Piped list columns: tab-id, title, url, profile, active (tab-separated).
-Terminals show a table. Run muxy help browser <command> for specific usage.";
 pub(crate) const EXTENSION: &str = "Manage extensions in the local desktop app.
 
 Usage: muxy extension <command>
@@ -162,7 +113,7 @@ Developing and testing:
                                     Open a page, wait for it, print its ID
   run <name> <command>              Run one of its commands
   emit <name> <event> [json]        Send it an event its manifest lists
-  page <action> <page-id> [...]     Drive a page with the browser actions:
+  page <action> <page-id> [...]     Drive a page with these actions:
                                     read, screenshot [--out FILE], eval,
                                     click, type, fill, press, snapshot, wait,
                                     find, get-text and the rest
@@ -383,7 +334,6 @@ pub(crate) fn topic(group: &str) -> Option<&'static str> {
         "exec" => EXEC,
         "mobile" => MOBILE,
         "install-skills" => INSTALL_SKILLS,
-        "browser" => BROWSER,
         "extension" => EXTENSION,
         "status" => STATUS,
         _ => return None,

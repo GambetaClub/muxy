@@ -69,13 +69,7 @@ def appimage(archive, version, desktop, fuse):
             assert not any(line.startswith(("MUXY_APPIMAGE_", "WEBKIT_EXEC_PATH=", "WEBKIT_INJECTED_BUNDLE_PATH=",
                                             "GIO_EXTRA_MODULES=", "LD_LIBRARY_PATH=")) for line in inherited), inherited
             if gui is not None:
-                wait_for(lambda: (home / "profile/app.sock").exists(), "AppImage browser API did not start")
-                tab = cli("browser", "open", "about:blank", "--project", "Home").strip()
-                assert json.loads(cli("browser", "wait", tab, "--function", "document.readyState === 'complete'",
-                                      "--timeout-ms", "10000")), "Packaged browser did not finish loading"
-                cli("browser", "eval", tab, "document.title = 'Muxy package check'")
-                assert json.loads(cli("browser", "read", tab, "--json"))["title"] == "Muxy package check"
-                cli("browser", "close", tab)
+                wait_for(lambda: (home / "profile/app.sock").exists(), "AppImage app socket did not start")
                 os.killpg(gui.pid, signal.SIGTERM)
                 gui.wait(timeout=15)
                 gui = None
