@@ -112,6 +112,7 @@
 "1 unread notification" = "1 unread notification";
 "1 update available" = "1 update available";
 "5 min ago" = "5 min ago";
+"? of %lld" = "? of %lld";
 "A Git action is already pending" = "A Git action is already pending";
 "A Unicode range, such as U+E000-U+F8FF." = "A Unicode range, such as U+E000-U+F8FF.";
 "A color, cell-foreground, or cell-background. Leave empty to use the theme." = "A color, cell-foreground, or cell-background. Leave empty to use the theme.";
@@ -1301,6 +1302,7 @@
 "No proxy for" = "No proxy for";
 "No remote servers yet" = "No remote servers yet";
 "No remote servers yet." = "No remote servers yet.";
+"No results" = "No results";
 "No saved rules. When you choose to remember an answer to a permission request, it appears here." = "No saved rules. When you choose to remember an answer to a permission request, it appears here.";
 "No settings found. Try another search." = "No settings found. Try another search.";
 "No shortcut assigned" = "No shortcut assigned";

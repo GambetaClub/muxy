@@ -264,8 +264,7 @@ fn ready(
         .when(listed, |header| header.child(toggle))
         .child(
             div()
-                .flex_none()
-                .max_w_full()
+                .min_w_0()
                 .truncate()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.fg)
@@ -277,6 +276,10 @@ fn ready(
                     .flex()
                     .min_w_0()
                     .overflow_hidden()
+                    .map(|mut counts| {
+                        counts.style().flex_shrink = Some(1000.0);
+                        counts
+                    })
                     .gap(model.metrics.spacing3())
                     .child(div().flex_none().text_color(theme.fg_muted).child(
                         if changes.files.len() == 1 {
@@ -677,6 +680,7 @@ fn files_section(
                 )
                 .child(files_scrollbar(
                     panel.files_scroll.clone(),
+                    m.control_small() * u16::try_from(count).map_or(f32::MAX, f32::from),
                     theme.fg.opacity(0.3),
                 )),
         )
@@ -687,11 +691,15 @@ fn files_section(
     clippy::cast_possible_truncation,
     reason = "Thumb positions are a few hundred pixels"
 )]
-fn files_scrollbar(handle: gpui::UniformListScrollHandle, color: Hsla) -> impl IntoElement {
-    let thumb = |handle: &gpui::UniformListScrollHandle, track: gpui::Bounds<Pixels>| {
+fn files_scrollbar(
+    handle: gpui::UniformListScrollHandle,
+    content: Pixels,
+    color: Hsla,
+) -> impl IntoElement {
+    let thumb = move |handle: &gpui::UniformListScrollHandle, track: gpui::Bounds<Pixels>| {
         let scroll = handle.0.borrow().base_handle.clone();
         let visible = f64::from(f32::from(track.size.height));
-        let total = visible + f64::from(f32::from(scroll.max_offset().height));
+        let total = f64::from(f32::from(content));
         muxy_ui::scrollbar::ThumbGeometry::from_lengths(
             total,
             visible,
@@ -1038,7 +1046,7 @@ fn file_body(
     let toolbar = bar(model)
         .child(file_title(file, compact, model))
         .child(div().flex_1())
-        .when(!file.binary, |toolbar| {
+        .when(!file.binary && !compact, |toolbar| {
             let (added, removed) = shown.map_or((file.added, file.removed), |view| {
                 view.comparison
                     .changes
@@ -1276,13 +1284,18 @@ fn find_bar(
         .diff
         .find_match
         .filter(|current| (*current as usize) < total)
-        .map_or(0, |current| current as usize + 1);
+        .map(|current| current as usize + 1);
+    let counter = match current {
+        _ if total == 0 => tr!("No results"),
+        Some(current) => tr!("%lld of %lld", current, total),
+        None => tr!("? of %lld", total),
+    };
     let bar = super::terminal::find::find_bar(
         super::terminal::find::FindBar {
             id: "diff-find",
             label: tr!("Find in Diff"),
             input,
-            counter: tr!("%lld of %lld", current, total).to_string(),
+            counter: counter.to_string(),
             ignore_case: !tab.diff.find_case,
             whole_word: Some(tab.diff.find_word),
             regex: Some(tab.diff.find_regex),
