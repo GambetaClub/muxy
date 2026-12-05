@@ -579,6 +579,7 @@
 "Copy My Pair Link" = "Copy My Pair Link";
 "Copy Path" = "Copy Path";
 "Copy Project Path" = "Copy Project Path";
+"Copy Reading View Text" = "Copy Reading View Text";
 "Copy Update Command" = "Copy Update Command";
 "Copy on select" = "Copy on select";
 "Copy selected terminal text to the clipboard as soon as you finish selecting." = "Copy selected terminal text to the clipboard as soon as you finish selecting.";
@@ -2175,6 +2176,7 @@
 "composer submit" = "composer submit";
 "copy" = "copy";
 "copy project path" = "copy project path";
+"copy reader text" = "copy reader text";
 "couldn't commit" = "couldn't commit";
 "couldn't confirm the pull request" = "couldn't confirm the pull request";
 "couldn't open the pull request" = "couldn't open the pull request";

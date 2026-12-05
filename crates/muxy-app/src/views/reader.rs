@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontFallbacks, FontStyle, FontWeight, HighlightStyle, InteractiveElement,
-    InteractiveText, IntoElement, ParentElement, SharedString, StrikethroughStyle, Styled,
-    StyledText, UnderlineStyle, div, list, px, relative,
+    AnyElement, ClipboardItem, Context, FontFallbacks, FontStyle, FontWeight, HighlightStyle,
+    InteractiveElement, InteractiveText, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, StrikethroughStyle, Styled, StyledText, UnderlineStyle, div, list,
+    px, relative,
 };
 use muxy_app_core::Tab;
 use muxy_ui::theme::{Metrics, Theme};
@@ -190,9 +191,29 @@ fn body(
             let closes = next.is_none_or(|block| block.kind != Kind::Code);
             div()
                 .when(opens, |code| {
-                    code.mt(m.spacing6())
+                    let copied = document.code_at(index);
+                    code.relative()
+                        .mt(m.spacing6())
                         .pt(m.spacing4())
                         .rounded_t(m.radius_md())
+                        .child(
+                            div()
+                                .id(("reader-copy-code", index))
+                                .debug_selector(move || format!("reader-copy-code-{index}"))
+                                .absolute()
+                                .top(m.spacing2())
+                                .right(m.spacing4())
+                                .text_size(m.font_footnote())
+                                .text_color(theme.fg_dim)
+                                .cursor_pointer()
+                                .hover(|copy| copy.text_color(theme.fg))
+                                .child(tr!("Copy"))
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        copied.clone(),
+                                    ));
+                                }),
+                        )
                 })
                 .when(closes, |code| {
                     code.pb(m.spacing4()).rounded_b(m.radius_md())

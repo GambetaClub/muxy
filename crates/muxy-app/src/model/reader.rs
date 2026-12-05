@@ -1,6 +1,8 @@
 use super::AppModel;
 use crate::views::terminal::scroll::HistoryRequest;
-use gpui::{AppContext, Context, ListAlignment, ListState, SharedString, Window, px};
+use gpui::{
+    AppContext, ClipboardItem, Context, ListAlignment, ListState, SharedString, Window, px,
+};
 use muxy_app_core::opener::Target;
 use muxy_app_core::{PaneId, ServerId, TabId};
 use muxy_client::ClientError;
@@ -81,6 +83,45 @@ pub(crate) struct Block {
 }
 
 pub(crate) type Line = (Vec<Run>, bool);
+
+impl Document {
+    pub(crate) fn plain_text(&self) -> String {
+        let mut text = String::new();
+        let mut previous: Option<&Kind> = None;
+        for block in &self.blocks {
+            if let Some(previous) = previous {
+                let joined = matches!((previous, &block.kind), (Kind::Item(_), Kind::Item(_)))
+                    || (*previous == block.kind
+                        && matches!(block.kind, Kind::Code | Kind::Table | Kind::Plain));
+                text.push_str(if joined { "\n" } else { "\n\n" });
+            }
+            if block.quote {
+                text.push_str("> ");
+            }
+            if let Kind::Item(marker) = &block.kind {
+                text.push_str(&"  ".repeat(block.depth.saturating_sub(1)));
+                text.push_str(marker);
+                text.push(' ');
+            }
+            text.push_str(if block.kind == Kind::Rule {
+                "---"
+            } else {
+                &block.text
+            });
+            previous = Some(&block.kind);
+        }
+        text
+    }
+
+    pub(crate) fn code_at(&self, index: usize) -> String {
+        self.blocks[index..]
+            .iter()
+            .take_while(|block| block.kind == Kind::Code)
+            .map(|block| block.text.as_ref())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
 
 fn lines(rows: Vec<Row>, continued: Option<&[u16]>, offset: usize) -> Vec<Line> {
     rows.into_iter()
@@ -460,6 +501,17 @@ impl AppModel {
         }
     }
 
+    pub(crate) fn copy_reader_text(&self, cx: &mut Context<Self>) -> bool {
+        let Some(document) = self
+            .active_tab()
+            .and_then(|tab| self.readers.get(&tab)?.document.as_ref())
+        else {
+            return false;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(document.plain_text()));
+        true
+    }
+
     pub(crate) fn sync_readers(&mut self, cx: &mut Context<Self>) {
         let open: Vec<(TabId, Option<PaneId>)> = self
             .state
@@ -790,6 +842,41 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn copying_the_reading_view_gives_its_text_without_markup() {
+        let lines: Vec<Line> = [
+            "# Title",
+            "Some **bold** and `code`.",
+            "",
+            "- one",
+            "  - two",
+            "",
+            "> quoted",
+            "",
+            "```",
+            "a",
+            "b",
+            "```",
+        ]
+        .iter()
+        .zip(0..)
+        .map(|(line, index)| (row(index, line).runs, false))
+        .collect();
+
+        let parsed = document(&lines, 80, false);
+
+        assert_eq!(
+            parsed.plain_text(),
+            "Title\n\nSome bold and code.\n\n• one\n  • two\n\n> quoted\n\na\nb"
+        );
+        let code = parsed
+            .blocks
+            .iter()
+            .position(|block| block.kind == Kind::Code)
+            .expect("code");
+        assert_eq!(parsed.code_at(code), "a\nb");
     }
 
     fn lines_of(page: HistoryPage) -> Vec<Line> {

@@ -60,6 +60,7 @@ actions!(
         ToggleAgentSessions,
         ToggleDiffPanel,
         ToggleReader,
+        CopyReaderText,
         ToggleFullScreen,
         ToggleThemePicker,
         ToggleCommandPalette,
@@ -319,6 +320,11 @@ pub(crate) fn action_handlers(cx: &mut Context<AppModel>) -> gpui::Div {
             }
         }))
         .on_action(cx.listener(titlebar::begin_window_move))
+        .on_action(cx.listener(|model, _: &muxy_ui::text_input::Copy, _, cx| {
+            if !model.copy_reader_text(cx) {
+                cx.propagate();
+            }
+        }))
 }
 
 impl AppModel {
