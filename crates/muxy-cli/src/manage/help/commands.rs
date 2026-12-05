@@ -206,21 +206,6 @@ pub(super) const COMMANDS: &[(&str, &str, &str)] = &[
         "Revoke a phone by the unique start of its device ID.",
     ),
     (
-        "mobile push on",
-        "",
-        "Resume encrypted push notifications to paired phones.",
-    ),
-    (
-        "mobile push off",
-        "",
-        "Pause push notifications to every paired phone.",
-    ),
-    (
-        "mobile push reset",
-        "<device>",
-        "Forget one phone's push registration and key without unpairing it.",
-    ),
-    (
         "extension list",
         "[--json]",
         "List extensions, their state and folders, then any load errors.",

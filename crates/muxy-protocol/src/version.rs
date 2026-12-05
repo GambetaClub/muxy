@@ -25,7 +25,6 @@ impl Feature {
     pub const SESSION_ENVIRONMENT: Self = Self(2);
     pub const PAIRED_COMPUTERS: Self = Self(3);
     pub const SESSION_MOVE: Self = Self(4);
-    pub const PUSH_NOTIFICATIONS: Self = Self(5);
 }
 
 pub const FEATURES: &[Feature] = &[
