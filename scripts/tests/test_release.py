@@ -53,7 +53,7 @@ class BetaVersionTests(unittest.TestCase):
     def test_each_channel_installs_as_its_own_app(self):
         keys = ("CFBundleName", "CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")
         info = release.bundle_info("2.1.0-beta.1234", "1234")
-        self.assertEqual([info[key] for key in keys], ["Muxy Beta", "com.muxy-beta.app", "2.1.0", "1234"])
+        self.assertEqual([info[key] for key in keys], ["Gambeterm Beta", "club.gambeta.gambeterm-beta", "2.1.0", "1234"])
         self.assertNotIn("SUPublicEDKey", info)
         self.assertIn("NSLocalNetworkUsageDescription", info)
         self.assertEqual(info["NSAppTransportSecurity"], {"NSAllowsArbitraryLoadsInWebContent": True})
@@ -61,12 +61,12 @@ class BetaVersionTests(unittest.TestCase):
         self.assertEqual(folders["LSItemContentTypes"], ["public.folder"])
         self.assertEqual(folders["LSHandlerRank"], "Alternate")
         [links] = info["CFBundleURLTypes"]
-        self.assertEqual(links["CFBundleURLSchemes"], ["muxy-beta"])
+        self.assertEqual(links["CFBundleURLSchemes"], ["gambeterm-beta"])
         info = release.bundle_info("2.1.0", "1234")
-        self.assertEqual([info[key] for key in keys], ["Muxy", "com.muxy.app", "2.1.0", "1234"])
+        self.assertEqual([info[key] for key in keys], ["Gambeterm", "club.gambeta.gambeterm", "2.1.0", "1234"])
         [links] = info["CFBundleURLTypes"]
-        self.assertEqual(links["CFBundleURLSchemes"], ["muxy"])
-        self.assertEqual(info["SUPublicEDKey"], "X5YPWvD11Qthw+41DPZQRK8aOYBlPjjfeWW2k3510cY=")
+        self.assertEqual(links["CFBundleURLSchemes"], ["gambeterm"])
+        self.assertNotIn("SUPublicEDKey", info)
         for version, build in (("2.1.0-beta.1234", "1235"), ("2.1.0", "0"), ("2.1.0", "x")):
             with self.subTest(version=version, build=build), self.assertRaises(ValueError):
                 release.bundle_info(version, build)

@@ -24,9 +24,9 @@ Agents work in one folder, kept apart from your installed extensions:
 
 | Build | Folder |
 | --- | --- |
-| Stable | `~/.config/muxy/extension-workspace` |
-| Beta | `~/.config/muxy-beta/extension-workspace` |
-| Local build | `~/.config/muxy-dev/extension-workspace` |
+| Stable | `~/.config/gambeterm/extension-workspace` |
+| Beta | `~/.config/gambeterm-beta/extension-workspace` |
+| Local build | `~/.config/gambeterm-dev/extension-workspace` |
 
 `$XDG_CONFIG_HOME` replaces `~/.config` when it is set, and `$MUXY_DIR` holds the
 folder directly when it is set.

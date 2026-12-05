@@ -56,22 +56,26 @@ mod tests {
     #[test]
     fn links_launch_this_copy_of_the_app_with_the_link() {
         assert_eq!(
-            url_scheme("muxy-beta", "Muxy Beta", r"C:\Muxy Beta\muxy-app.exe"),
+            url_scheme(
+                "gambeterm-beta",
+                "Gambeterm Beta",
+                r"C:\Gambeterm Beta\muxy-app.exe"
+            ),
             [
                 (
-                    r"Software\Classes\muxy-beta".to_owned(),
+                    r"Software\Classes\gambeterm-beta".to_owned(),
                     "",
-                    "URL:Muxy Beta".to_owned()
+                    "URL:Gambeterm Beta".to_owned()
                 ),
                 (
-                    r"Software\Classes\muxy-beta".to_owned(),
+                    r"Software\Classes\gambeterm-beta".to_owned(),
                     "URL Protocol",
                     String::new()
                 ),
                 (
-                    r"Software\Classes\muxy-beta\shell\open\command".to_owned(),
+                    r"Software\Classes\gambeterm-beta\shell\open\command".to_owned(),
                     "",
-                    r#""C:\Muxy Beta\muxy-app.exe" "%1""#.to_owned()
+                    r#""C:\Gambeterm Beta\muxy-app.exe" "%1""#.to_owned()
                 ),
             ]
         );

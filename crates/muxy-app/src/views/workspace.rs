@@ -24,7 +24,6 @@ actions!(
         OpenSettings,
         OpenAbout,
         ShowWelcomeTour,
-        CheckForUpdates,
         MoveTabToNewWindow,
         MovePaneToNewTab,
         MovePaneToNewWindow,

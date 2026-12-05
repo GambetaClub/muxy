@@ -68,18 +68,16 @@ fn the_palette_leaves_out_commands_this_build_cannot_run(cx: &mut TestAppContext
     let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
     let install = ShortcutId::InstallCommandLineTool.name();
     view.update(cx, |model, cx| {
-        for feature in [Feature::Updates, Feature::CommandLineTool] {
-            model.capabilities.set(feature, Capability::Supported);
-        }
+        model
+            .capabilities
+            .set(Feature::CommandLineTool, Capability::Supported);
         let registry = model.command_registry(true, cx);
-        assert!(registry.command("check_for_updates").is_some());
         assert!(registry.command(install).is_some());
 
-        for feature in [Feature::Updates, Feature::CommandLineTool] {
-            model.capabilities.set(feature, Capability::Unsupported);
-        }
+        model
+            .capabilities
+            .set(Feature::CommandLineTool, Capability::Unsupported);
         let registry = model.command_registry(true, cx);
-        assert!(registry.command("check_for_updates").is_none());
         assert!(registry.command(install).is_none());
     });
 }
@@ -296,7 +294,7 @@ fn about_menu_preserves_settings_when_opening_is_blocked(cx: &mut TestAppContext
             let path = model.path.clone();
             match blocked_by {
                 "dialog" => model.confirm("Question", "Wait".into(), "Continue", cx, |_, _| {}),
-                "quitting" => model.quitting = Quitting::Update,
+                "quitting" => model.quitting = Quitting::Preserve,
                 "save" => model.path = directory.path().to_path_buf(),
                 _ => unreachable!(),
             }

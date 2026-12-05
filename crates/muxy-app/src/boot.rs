@@ -16,7 +16,6 @@ use muxy_protocol::{
 
 use muxy_ui::tr;
 
-use crate::server::{ServerUpdate, UpdateMode, prepare_update};
 use crate::views::terminal::find::SearchRequest;
 use crate::views::terminal::scroll::HistoryRequest;
 
@@ -47,16 +46,7 @@ impl Boot {
                 .unwrap_or_else(|| std::path::Path::new(".")),
         );
         let profile = state_path.parent().ok_or("Missing profile directory")?;
-        let migration = crate::backup::migrate_installed(profile).unwrap_or_else(|error| {
-            Some(
-                tr!(
-                    "Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@",
-                    error.to_string()
-                )
-                .to_string(),
-            )
-        });
-        let import_message = crate::backup::apply_pending(profile)?.or(migration);
+        let import_message = crate::backup::apply_pending(profile)?;
         reset_close_shortcuts_once(profile);
         let state = store::load(&state_path)?;
         let settings =
@@ -129,16 +119,6 @@ impl Target {
                 credential,
                 ..
             } => Client::connect_remote(endpoint, *credential),
-        }
-    }
-
-    fn socket(&self) -> Result<&std::path::Path, ClientError> {
-        match self {
-            Self::Local(socket) => Ok(socket),
-            Self::Ssh(_) | Self::Paired { .. } => Err(std::io::Error::other(
-                tr!("Updates apply only to this computer's server").to_string(),
-            )
-            .into()),
         }
     }
 }
@@ -364,14 +344,6 @@ pub(crate) enum Work {
     StopServer {
         restart: bool,
     },
-    PrepareUpdate {
-        update: crate::updater::PreparedUpdate,
-        mode: UpdateMode,
-        server: muxy_protocol::ServerInfo,
-    },
-    CheckServerUpdate {
-        replace: bool,
-    },
     Attach {
         tag: u64,
         pane: PaneId,
@@ -466,8 +438,6 @@ impl Work {
             Self::SetPushNotifications(..) => "SetPushNotifications",
             Self::ResetPush(..) => "ResetPush",
             Self::StopServer { .. } => "StopServer",
-            Self::PrepareUpdate { .. } => "PrepareUpdate",
-            Self::CheckServerUpdate { .. } => "CheckServerUpdate",
             Self::Attach { .. } => "Attach",
             Self::References(..) => "References",
             Self::Discard(..) => "Discard",
@@ -551,9 +521,7 @@ pub(crate) enum Update {
         restart: bool,
         result: Result<(), ClientError>,
     },
-    PreparedForInstall(Result<Option<muxy_core::file_lock::FileLock>, ClientError>),
     ServerInfo(muxy_protocol::ServerInfo, Vec<muxy_protocol::Feature>),
-    ServerChecked(Result<ServerUpdate, ClientError>),
     ConnectFailed(String, Option<muxy_client::RemoteReason>),
     Attached {
         pane: PaneId,
@@ -1049,8 +1017,6 @@ fn rejected(work: Work, error: ClientError) -> Update {
             restart,
             result: Err(error),
         },
-        Work::PrepareUpdate { .. } => Update::PreparedForInstall(Err(error)),
-        Work::CheckServerUpdate { .. } => Update::ServerChecked(Err(error)),
         Work::Attach { pane, session, .. } => Update::AttachFailed {
             pane,
             session,
@@ -1197,20 +1163,6 @@ fn perform(work: Work, client: &Client, target: &Target) -> Option<Update> {
                 restart,
                 result: stop_server(client, target),
             });
-        }
-        Work::PrepareUpdate {
-            update,
-            mode,
-            server,
-        } => {
-            return Some(Update::PreparedForInstall(target.socket().and_then(
-                |socket| prepare_update(client, socket, &update, mode, &server),
-            )));
-        }
-        Work::CheckServerUpdate { replace } => {
-            return Some(Update::ServerChecked(target.socket().and_then(|socket| {
-                crate::server::check_update(client, socket, replace)
-            })));
         }
         Work::Flush => return Some(Update::Flushed),
         Work::Search {

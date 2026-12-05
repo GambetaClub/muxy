@@ -11,25 +11,25 @@ use muxy_ui::l10n::tr_key;
 use super::{
     AddProject, ApplyLayout, BrowserBack, BrowserCopyUrl, BrowserFocusAddress, BrowserForward,
     BrowserInspect, BrowserOpenExternally, BrowserReload, BrowserZoomIn, BrowserZoomOut,
-    BrowserZoomReset, CheckForUpdates, ClearScreen, CloseOtherTabs, ClosePane, CloseTab,
-    CloseTabsToTheLeft, CloseTabsToTheRight, CopyProjectPath, CreateExtension, DecreaseFontSize,
-    DetachTerminal, DockFloatingTerminal, EndAllSessionsAndQuit, EnhancePrompt, EqualizeSplits,
-    ExistingTerminals, Find, FindNext, FindPrevious, FloatPane, FocusNextPane, FocusPaneDown,
-    FocusPaneLeft, FocusPaneRight, FocusPaneUp, FocusPreviousPane, HideApp, HideOthers,
-    IncreaseFontSize, InsertPath, InstallCommandLineTool, ManageExtensions, Minimize,
-    MovePaneToNewTab, MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow,
-    MoveTabToNewWindow, NavigateBack, NavigateForward, NewBrowserTab, NewHomeTab, NewTab,
-    NewTabInProject, NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextProject,
-    NextPrompt, NextTab, OpenAbout, OpenConfiguration, OpenKeyboardShortcuts,
-    OpenProjectInDefaultApp, OpenSettings, PreviousProject, PreviousPrompt, PreviousTab, Quit,
-    ReloadConfiguration, RemoveProject, RenameProject, RenameTab, ResetFontSize, ResetTabTitle,
-    ResizePaneDown, ResizePaneLeft, ResizePaneRight, ResizePaneUp, RevealProject, ScrollToBottom,
-    ScrollToTop, SelectAllInTerminal, SelectCommandOutput, ShowAll,
-    ShowFloatingTerminalInAllProjects, ShowFloatingTerminalInItsProject, ShowServers, ShowTip,
-    ShowWelcomeTour, SplitDown, SplitRight, SwitchProject, SwitchWorkspace, SwitchWorktree,
-    ToggleAgentSessions, ToggleAgentsPanel, ToggleCommandPalette, ToggleComposer,
-    ToggleFloatingTerminals, ToggleFullScreen, ToggleProjectFocus, ToggleSidebar, ToggleStatusBar,
-    ToggleTabPin, ToggleThemePicker, ToggleWorktrees, ToggleZoomPane, Zoom,
+    BrowserZoomReset, ClearScreen, CloseOtherTabs, ClosePane, CloseTab, CloseTabsToTheLeft,
+    CloseTabsToTheRight, CopyProjectPath, CreateExtension, DecreaseFontSize, DetachTerminal,
+    DockFloatingTerminal, EndAllSessionsAndQuit, EnhancePrompt, EqualizeSplits, ExistingTerminals,
+    Find, FindNext, FindPrevious, FloatPane, FocusNextPane, FocusPaneDown, FocusPaneLeft,
+    FocusPaneRight, FocusPaneUp, FocusPreviousPane, HideApp, HideOthers, IncreaseFontSize,
+    InsertPath, InstallCommandLineTool, ManageExtensions, Minimize, MovePaneToNewTab,
+    MovePaneToNewWindow, MoveTabLeft, MoveTabRight, MoveTabToMainWindow, MoveTabToNewWindow,
+    NavigateBack, NavigateForward, NewBrowserTab, NewHomeTab, NewTab, NewTabInProject,
+    NewTabToTheLeft, NewTabToTheRight, NewWorkspace, NewWorktree, NextProject, NextPrompt, NextTab,
+    OpenAbout, OpenConfiguration, OpenKeyboardShortcuts, OpenProjectInDefaultApp, OpenSettings,
+    PreviousProject, PreviousPrompt, PreviousTab, Quit, ReloadConfiguration, RemoveProject,
+    RenameProject, RenameTab, ResetFontSize, ResetTabTitle, ResizePaneDown, ResizePaneLeft,
+    ResizePaneRight, ResizePaneUp, RevealProject, ScrollToBottom, ScrollToTop, SelectAllInTerminal,
+    SelectCommandOutput, ShowAll, ShowFloatingTerminalInAllProjects,
+    ShowFloatingTerminalInItsProject, ShowServers, ShowTip, ShowWelcomeTour, SplitDown, SplitRight,
+    SwitchProject, SwitchWorkspace, SwitchWorktree, ToggleAgentSessions, ToggleAgentsPanel,
+    ToggleCommandPalette, ToggleComposer, ToggleFloatingTerminals, ToggleFullScreen,
+    ToggleProjectFocus, ToggleSidebar, ToggleStatusBar, ToggleTabPin, ToggleThemePicker,
+    ToggleWorktrees, ToggleZoomPane, Zoom,
 };
 use crate::model::AppModel;
 use crate::model::browsers::BrowserAction;
@@ -551,15 +551,6 @@ static COMMANDS: &[CommandDef] = &[
     .keywords("Floating Terminals Show Hide")
     .available(has_floats)
     .run(|model, _, cx| model.toggle_floats(cx)),
-    row::<CheckForUpdates>(
-        ShortcutId::CheckForUpdates,
-        Label::Key(tr_key!("Check for Updates…")),
-    )
-    .keywords("Check for Updates")
-    .feature(Feature::Updates)
-    .run(|model, _, cx| {
-        model.check_for_updates(true, cx);
-    }),
     row::<InstallCommandLineTool>(
         ShortcutId::InstallCommandLineTool,
         Label::Key(tr_key!("Install Command Line Tool…")),

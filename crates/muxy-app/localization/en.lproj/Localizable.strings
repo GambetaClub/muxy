@@ -8,7 +8,6 @@
 "%@ Could not restore the extension's enabled state: %@" = "%@ Could not restore the extension's enabled state: %@";
 "%@ Images are sent as inline file paths." = "%@ Images are sent as inline file paths.";
 "%@ Isn't Ready to Publish" = "%@ Isn't Ready to Publish";
-"%@ Updates" = "%@ Updates";
 "%@ added" = "%@ added";
 "%@ already exists and isn't an extension. Move it and try again." = "%@ already exists and isn't an extension. Move it and try again.";
 "%@ already exists; move it before installing Muxy." = "%@ already exists; move it before installing Muxy.";
@@ -71,7 +70,6 @@
 "%@. Open the pull request from the published branch %@ on GitHub." = "%@. Open the pull request from the published branch %@ on GitHub.";
 "%@. The commit is saved locally; push it when you're ready." = "%@. The commit is saved locally; push it when you're ready.";
 "%@. The commit is saved on %@; push it and open the pull request manually." = "%@. The commit is saved on %@; push it and open the pull request manually.";
-"%@. The previous app is available at %@" = "%@. The previous app is available at %@";
 "%@. Your changes are still uncommitted on %@." = "%@. Your changes are still uncommitted on %@.";
 "%@: %@" = "%@: %@";
 "%@; this app needs a version that speaks protocol V%lld, like %@. %@" = "%@; this app needs a version that speaks protocol V%lld, like %@. %@";
@@ -167,7 +165,6 @@
 "Add the %@ marketplace before installing from it." = "Add the %@ marketplace before installing from it.";
 "Add the essentials" = "Add the essentials";
 "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"" = "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"";
-"Added %lld projects and %lld workspaces from Muxy 1.x. Projects, tabs, and workspaces you already had are unchanged." = "Added %lld projects and %lld workspaces from Muxy 1.x. Projects, tabs, and workspaces you already had are unchanged.";
 "Adding…" = "Adding…";
 "Additional Prompt" = "Additional Prompt";
 "Additional instructions" = "Additional instructions";
@@ -196,7 +193,6 @@
 "All running terminal sessions on %@ will end. Saved terminal output and settings will remain." = "All running terminal sessions on %@ will end. Saved terminal output and settings will remain.";
 "All running terminal sessions on this computer will end. Saved terminal output and settings will remain." = "All running terminal sessions on this computer will end. Saved terminal output and settings will remain.";
 "All split panes" = "All split panes";
-"All terminal processes on this computer will end, including sessions used by other clients. Terminal panes will close. App-only panes and settings will remain." = "All terminal processes on this computer will end, including sessions used by other clients. Terminal panes will close. App-only panes and settings will remain.";
 "Allow" = "Allow";
 "Allow %@?" = "Allow %@?";
 "Allow & Remember" = "Allow & Remember";
@@ -206,7 +202,6 @@
 "Allow programs to use the mouse" = "Allow programs to use the mouse";
 "Allowed" = "Allowed";
 "Also make backgrounds drawn by terminal programs translucent." = "Also make backgrounds drawn by terminal programs translucent.";
-"Also restart the server" = "Also restart the server";
 "Always Allow" = "Always Allow";
 "Always Allow This Extension…" = "Always Allow This Extension…";
 "Always Allow…" = "Always Allow…";
@@ -226,7 +221,6 @@
 "Another computer's Settings → Servers gives you a link to pair with." = "Another computer's Settings → Servers gives you a link to pair with.";
 "Another installation of the muxy command is in progress" = "Another installation of the muxy command is in progress";
 "Another pane shows this terminal too. Move both together." = "Another pane shows this terminal too. Move both together.";
-"Another update is in progress. Muxy will retry when it finishes." = "Another update is in progress. Muxy will retry when it finishes.";
 "App" = "App";
 "App Badge" = "App Badge";
 "App Badge Fill" = "App Badge Fill";
@@ -236,12 +230,6 @@
 "App closed. Your terminals keep running." = "App closed. Your terminals keep running.";
 "App language" = "App language";
 "App name" = "App name";
-"App update failed" = "App update failed";
-"App update ready" = "App update ready";
-"App update requires a server restart" = "App update requires a server restart";
-"App update waiting" = "App update waiting";
-"App update waiting for %lld session" = "App update waiting for %lld session";
-"App update waiting for %lld sessions" = "App update waiting for %lld sessions";
 "Appearance" = "Appearance";
 "Append Below" = "Append Below";
 "Appended after the configured prompt for this action only." = "Appended after the configured prompt for this action only.";
@@ -289,12 +277,6 @@
 "Auto · %@" = "Auto · %@";
 "Auto · None installed" = "Auto · None installed";
 "Auto-hide sidebar" = "Auto-hide sidebar";
-"Automatic updates are available in installed releases of %@" = "Automatic updates are available in installed releases of %@";
-"Automatic updates are not available on this platform yet." = "Automatic updates are not available on this platform yet.";
-"Automatic updates require a Developer ID signed app" = "Automatic updates require a Developer ID signed app";
-"Automatic updates require a user-installed Linux desktop release" = "Automatic updates require a user-installed Linux desktop release";
-"Automatic updates require an installed %@.app" = "Automatic updates require an installed %@.app";
-"Automatic updates require an installed release of %@" = "Automatic updates require an installed release of %@";
 "A–Z" = "A–Z";
 "Back" = "Back";
 "Back to Extensions" = "Back to Extensions";
@@ -400,9 +382,7 @@
 "Can't reach the computer in this link (%@). Both computers must be on the same network or VPN. On macOS, also allow Muxy in System Settings → Privacy & Security → Local Network, then pair again." = "Can't reach the computer in this link (%@). Both computers must be on the same network or VPN. On macOS, also allow Muxy in System Settings → Privacy & Security → Local Network, then pair again.";
 "Cancel" = "Cancel";
 "Cancel Recording" = "Cancel Recording";
-"Cancel Scheduled Update" = "Cancel Scheduled Update";
 "Cancel import" = "Cancel import";
-"Cancel scheduled update" = "Cancel scheduled update";
 "Cancelled" = "Cancelled";
 "Cannot read the development build at %@: %@. Run scripts/build-linux-dev.sh in this checkout, then retry installation." = "Cannot read the development build at %@: %@. Run scripts/build-linux-dev.sh in this checkout, then retry installation.";
 "Capsule" = "Capsule";
@@ -425,13 +405,11 @@
 "Chart Pie Fill" = "Chart Pie Fill";
 "Check Again" = "Check Again";
 "Check after import:" = "Check after import:";
-"Check for Updates…" = "Check for Updates…";
 "Check for updates" = "Check for updates";
 "Check the marketplace for a newer version." = "Check the marketplace for a newer version.";
 "Checked out" = "Checked out";
 "Checking folder…" = "Checking folder…";
 "Checking for extension updates…" = "Checking for extension updates…";
-"Checking for updates…" = "Checking for updates…";
 "Checking…" = "Checking…";
 "Checks" = "Checks";
 "Checks failing" = "Checks failing";
@@ -586,10 +564,8 @@
 "Connect to the server before changing client access" = "Connect to the server before changing client access";
 "Connect to the server before editing its settings" = "Connect to the server before editing its settings";
 "Connect to the server before ending all sessions" = "Connect to the server before ending all sessions";
-"Connect to the server before installing so Muxy can check whether sessions can be preserved" = "Connect to the server before installing so Muxy can check whether sessions can be preserved";
 "Connect to the server before moving its terminals to another project." = "Connect to the server before moving its terminals to another project.";
 "Connect to the server first" = "Connect to the server first";
-"Connect to the server so Muxy can check whether terminal sessions can be preserved." = "Connect to the server so Muxy can check whether terminal sessions can be preserved.";
 "Connect to the server to create." = "Connect to the server to create.";
 "Connect to this computer's server to copy its pairing link." = "Connect to this computer's server to copy its pairing link.";
 "Connect to this computer's server to manage its clients." = "Connect to this computer's server to manage its clients.";
@@ -619,7 +595,6 @@
 "Copy selected terminal text to the clipboard as soon as you finish selecting." = "Copy selected terminal text to the clipboard as soon as you finish selecting.";
 "Could Not Install Command Line Tool" = "Could Not Install Command Line Tool";
 "Could not check for extension updates: %@" = "Could not check for extension updates: %@";
-"Could not check for or download the latest app update: %@" = "Could not check for or download the latest app update: %@";
 "Could not check the running process: %@" = "Could not check the running process: %@";
 "Could not choose a key file: %@" = "Could not choose a key file: %@";
 "Could not choose logo: %@" = "Could not choose logo: %@";
@@ -628,10 +603,6 @@
 "Could not create folder: %@" = "Could not create folder: %@";
 "Could not enable" = "Could not enable";
 "Could not end all sessions: %@" = "Could not end all sessions: %@";
-"Could not install the app update: %@" = "Could not install the app update: %@";
-"Could not install the update: %@" = "Could not install the update: %@";
-"Could not install update (%@) or restore the previous app (%@). The previous app is at %@" = "Could not install update (%@) or restore the previous app (%@). The previous app is at %@";
-"Could not install update; the previous app was restored: %@" = "Could not install update; the previous app was restored: %@";
 "Could not load .muxy/layouts: %@" = "Could not load .muxy/layouts: %@";
 "Could not load layout “%@”: %@" = "Could not load layout “%@”: %@";
 "Could not load logo: %@" = "Could not load logo: %@";
@@ -646,8 +617,6 @@
 "Could not open project: %@" = "Could not open project: %@";
 "Could not open the file chooser: %@" = "Could not open the file chooser: %@";
 "Could not open the terminal: %@" = "Could not open the terminal: %@";
-"Could not prepare the app update: %@" = "Could not prepare the app update: %@";
-"Could not prepare the update: %@. Check for updates to retry." = "Could not prepare the update: %@. Check for updates to retry.";
 "Could not preserve the clipboard" = "Could not preserve the clipboard";
 "Could not read %@: %@" = "Could not read %@: %@";
 "Could not read activity: %@" = "Could not read activity: %@";
@@ -661,11 +630,9 @@
 "Could not reload configuration: %@" = "Could not reload configuration: %@";
 "Could not remove the pairing: %@" = "Could not remove the pairing: %@";
 "Could not replace clipboard contents" = "Could not replace clipboard contents";
-"Could not restart %@; the previous app was restored: %@" = "Could not restart %@; the previous app was restored: %@";
 "Could not restart the server: %@" = "Could not restart the server: %@";
 "Could not restore backup: %@. Your previous configuration was kept. Cancel or replace the pending import in Settings → Backup & Restore, or reopen Muxy to retry." = "Could not restore backup: %@. Your previous configuration was kept. Cancel or replace the pending import in Settings → Backup & Restore, or reopen Muxy to retry.";
 "Could not restore terminal output: %@" = "Could not restore terminal output: %@";
-"Could not restore the pending update: %@. Check for updates to retry." = "Could not restore the pending update: %@. Check for updates to retry.";
 "Could not save AI settings: %@" = "Could not save AI settings: %@";
 "Could not save Quick Terminal session" = "Could not save Quick Terminal session";
 "Could not save Quick Terminal shortcut: %@" = "Could not save Quick Terminal shortcut: %@";
@@ -679,7 +646,6 @@
 "Could not save tabs: %@" = "Could not save tabs: %@";
 "Could not save the default app: %@" = "Could not save the default app: %@";
 "Could not save the panel layout: %@" = "Could not save the panel layout: %@";
-"Could not save the update schedule: %@" = "Could not save the update schedule: %@";
 "Could not save theme: %@" = "Could not save theme: %@";
 "Could not send %@ to %@: %@" = "Could not send %@ to %@: %@";
 "Could not send server settings" = "Could not send server settings";
@@ -692,7 +658,6 @@
 "Could not take the password: %@" = "Could not take the password: %@";
 "Could not update the extension (%@) or restore it (%@). The previous version is saved at %@" = "Could not update the extension (%@) or restore it (%@). The previous version is saved at %@";
 "Could not update the extension; the previous version was restored: %@" = "Could not update the extension; the previous version was restored: %@";
-"Could not update the server: %@" = "Could not update the server: %@";
 "Could not use the proxy for SSH: %@" = "Could not use the proxy for SSH: %@";
 "Could not write clipboard data" = "Could not write clipboard data";
 "Couldn't close PR #%lld" = "Couldn't close PR #%lld";
@@ -798,8 +763,6 @@
 "Don't Show Tips" = "Don't Show Tips";
 "Don't ask again" = "Don't ask again";
 "Done" = "Done";
-"Downloading and verifying the latest release. You can keep working." = "Downloading and verifying the latest release. You can keep working.";
-"Downloading app update…" = "Downloading app update…";
 "Draft" = "Draft";
 "Draft changed while preparing the image. Paste again." = "Draft changed while preparing the image. Paste again.";
 "Draft · Open" = "Draft · Open";
@@ -1006,7 +969,6 @@
 "History budget is too large" = "History budget is too large";
 "History budget per session (MiB)" = "History budget per session (MiB)";
 "Home" = "Home";
-"Home directory is unavailable" = "Home directory is unavailable";
 "Home directory unavailable" = "Home directory unavailable";
 "Home page" = "Home page";
 "Homepage" = "Homepage";
@@ -1031,11 +993,9 @@
 "Import cancelled." = "Import cancelled.";
 "Import from Muxy 1.x" = "Import from Muxy 1.x";
 "Import from another browser" = "Import from another browser";
-"Import installed 1.x" = "Import installed 1.x";
-"Import projects and workspaces" = "Import projects and workspaces";
 "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings." = "Import ready. Quit and reopen Muxy to restore it. A recovery copy will be saved in Backups. Restart the server from Settings to apply server settings.";
 "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder." = "Import settings and %lld projects with their layouts on the next launch. Projects you already have keep their details and tabs, and workspaces with the same name are combined. A recovery copy is saved in the profile’s Backups folder.";
-"Import supported settings and local projects from the installed 1.x app, only its projects and workspaces, or a backup file. Unsupported options are skipped." = "Import supported settings and local projects from the installed 1.x app, only its projects and workspaces, or a backup file. Unsupported options are skipped.";
+"Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped." = "Import supported settings and local projects from a 1.x backup file. Unsupported options are skipped.";
 "Imported %lld cookies from %@ into “%@”" = "Imported %lld cookies from %@ into “%@”";
 "Imported %lld supported 1.x items." = "Imported %lld supported 1.x items.";
 "Imported %lld visits and %lld bookmarks from %@" = "Imported %lld visits and %lld bookmarks from %@";
@@ -1059,7 +1019,6 @@
 "Install %@ and open it from there before installing its command line tool." = "Install %@ and open it from there before installing its command line tool.";
 "Install & Enable" = "Install & Enable";
 "Install Command Line Tool…" = "Install Command Line Tool…";
-"Install Muxy %@ and restart the app? Running terminals will continue, and the server will update when all terminal sessions end. Restarting the server now ends all terminal sessions on this computer, including sessions used by other clients." = "Install Muxy %@ and restart the app? Running terminals will continue, and the server will update when all terminal sessions end. Restarting the server now ends all terminal sessions on this computer, including sessions used by other clients.";
 "Install Muxy…" = "Install Muxy…";
 "Install a Linux build there by hand, from scripts/build-linux-dev.sh." = "Install a Linux build there by hand, from scripts/build-linux-dev.sh.";
 "Install a matching build there by hand, from scripts/build-linux-dev.sh." = "Install a matching build there by hand, from scripts/build-linux-dev.sh.";
@@ -1077,7 +1036,6 @@
 "Installed, not enabled" = "Installed, not enabled";
 "Installing %@…" = "Installing %@…";
 "Installing muxy-server, then testing connection…" = "Installing muxy-server, then testing connection…";
-"Installing the app update and restarting Muxy." = "Installing the app update and restarting Muxy.";
 "Installing the command line tool is not available on this platform yet." = "Installing the command line tool is not available on this platform yet.";
 "Installing…" = "Installing…";
 "Installs" = "Installs";
@@ -1093,14 +1051,9 @@
 "Invalid marketplace response" = "Invalid marketplace response";
 "Invalid model \"%@\". Model names cannot start with \"-\" or contain spaces." = "Invalid model \"%@\". Model names cannot start with \"-\" or contain spaces.";
 "Invalid or oversized backup content" = "Invalid or oversized backup content";
-"Invalid pending update" = "Invalid pending update";
-"Invalid pending update path" = "Invalid pending update path";
 "Invalid recovery directory" = "Invalid recovery directory";
 "Invalid recovery entry" = "Invalid recovery entry";
 "Invalid restore path" = "Invalid restore path";
-"Invalid update checksum" = "Invalid update checksum";
-"Invalid update download size" = "Invalid update download size";
-"Invalid update version" = "Invalid update version";
 "It changed after you confirmed. Refresh and try again." = "It changed after you confirmed. Refresh and try again.";
 "Italic font" = "Italic font";
 "Items" = "Items";
@@ -1109,7 +1062,6 @@
 "Its saved certificate fingerprint is invalid." = "Its saved certificate fingerprint is invalid.";
 "Just now" = "Just now";
 "Keep Quick Terminal open and above other windows when it loses focus. Same as its pin button." = "Keep Quick Terminal open and above other windows when it loses focus. Same as its pin button.";
-"Keep Waiting" = "Keep Waiting";
 "Keep a layout in .muxy/layouts to reopen the same workspace." = "Keep a layout in .muxy/layouts to reopen the same workspace.";
 "Keep extension icons that ask for the rail in a column on the right, opened from the top bar. Off puts them in the top bar." = "Keep extension icons that ask for the rail in a column on the right, opened from the top bar. Off puts them in the top bar.";
 "Keep projects without tabs shown after a restart in Tab Focused and Agents Focused." = "Keep projects without tabs shown after a restart in Tab Focused and Agents Focused.";
@@ -1181,7 +1133,6 @@
 "Lock Shield Fill" = "Lock Shield Fill";
 "Log in with a password" = "Log in with a password";
 "Logs" = "Logs";
-"Looking for the newest release on your update channel." = "Looking for the newest release on your update channel.";
 "MUXY TIP" = "MUXY TIP";
 "Made for AI coding agents" = "Made for AI coding agents";
 "Magnifying Glass" = "Magnifying Glass";
@@ -1193,7 +1144,6 @@
 "Manage Servers" = "Manage Servers";
 "Manage Servers…" = "Manage Servers…";
 "Manage extensions marketplace installed unpacked" = "Manage extensions marketplace installed unpacked";
-"Manage scheduled update…" = "Manage scheduled update…";
 "Manage servers clients remote ssh pairing paired mobile phones computers port qr" = "Manage servers clients remote ssh pairing paired mobile phones computers port qr";
 "Manual Order" = "Manual Order";
 "Mark each agent with the color of the project it runs in." = "Mark each agent with the color of the project it runs in.";
@@ -1217,12 +1167,7 @@
 "Message Fill" = "Message Fill";
 "Migration" = "Migration";
 "Minimize" = "Minimize";
-"Missing application directory" = "Missing application directory";
-"Missing desktop update checksum" = "Missing desktop update checksum";
 "Missing installation directory" = "Missing installation directory";
-"Missing update directory" = "Missing update directory";
-"Missing update size" = "Missing update size";
-"Missing update version" = "Missing update version";
 "Mobile settings may contain only enabled and port" = "Mobile settings may contain only enabled and port";
 "Model id for that CLI. Leave empty to use its default. Xal has no confirmed model flag: clear this to use its default." = "Model id for that CLI. Leave empty to use its default. Xal has no confirmed model flag: clear this to use its default.";
 "More Actions" = "More Actions";
@@ -1234,7 +1179,6 @@
 "Move %@ Down" = "Move %@ Down";
 "Move %@ Up" = "Move %@ Up";
 "Move %@.app to Applications and reopen it before installing its command line tool." = "Move %@.app to Applications and reopen it before installing its command line tool.";
-"Move %@.app to Applications and reopen it before updating" = "Move %@.app to Applications and reopen it before updating";
 "Move Down" = "Move Down";
 "Move Pane to New Tab" = "Move Pane to New Tab";
 "Move Pane to New Window" = "Move Pane to New Window";
@@ -1256,14 +1200,8 @@
 "Music Note List" = "Music Note List";
 "Muxy %@" = "Muxy %@";
 "Muxy %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there." = "Muxy %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there.";
-"Muxy %@ requires a server restart. You can update automatically when all terminal sessions end, or end them now. Terminal panes will close. App-only panes and settings will remain." = "Muxy %@ requires a server restart. You can update automatically when all terminal sessions end, or end them now. Terminal panes will close. App-only panes and settings will remain.";
-"Muxy %@ will install and restart the app when all terminal sessions end. Currently %lld sessions are running, including idle shells and detached sessions." = "Muxy %@ will install and restart the app when all terminal sessions end. Currently %lld sessions are running, including idle shells and detached sessions.";
-"Muxy 1.x has no projects or workspaces to import." = "Muxy 1.x has no projects or workspaces to import.";
-"Muxy 1.x was imported. Check these items:" = "Muxy 1.x was imported. Check these items:";
-"Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@" = "Muxy 1.x was not imported. Try again from Settings → Backup & Restore. %@";
 "Muxy Quick Terminal" = "Muxy Quick Terminal";
 "Muxy Settings" = "Muxy Settings";
-"Muxy Update" = "Muxy Update";
 "Muxy can open copies only of files in %@'s projects and Home." = "Muxy can open copies only of files in %@'s projects and Home.";
 "Muxy is already running but did not answer: %@" = "Muxy is already running but did not answer: %@";
 "Muxy is quitting" = "Muxy is quitting";
@@ -1278,8 +1216,6 @@
 "Muxy will create \"%@\" and add it as a project." = "Muxy will create \"%@\" and add it as a project.";
 "Muxy will create \"%@\" on %@ and add it as a project." = "Muxy will create \"%@\" on %@ and add it as a project.";
 "Muxy will stage all changes, ask %@ for a branch name, title, and summary, then create the branch, commit, push, and open the pull request on GitHub." = "Muxy will stage all changes, ask %@ for a branch name, title, and summary, then create the branch, commit, push, and open the pull request on GitHub.";
-"Muxy will update and restart when all %lld terminal session end, including idle and detached sessions. Keep Muxy open to finish the update." = "Muxy will update and restart when all %lld terminal session end, including idle and detached sessions. Keep Muxy open to finish the update.";
-"Muxy will update and restart when all %lld terminal sessions end, including idle and detached sessions. Keep Muxy open to finish the update." = "Muxy will update and restart when all %lld terminal sessions end, including idle and detached sessions. Keep Muxy open to finish the update.";
 "Muxy's logo above terminals running side by side." = "Muxy's logo above terminals running side by side.";
 "Name" = "Name";
 "Name (A–Z)" = "Name (A–Z)";
@@ -1315,7 +1251,6 @@
 "Next match" = "Next match";
 "Next screenshot" = "Next screenshot";
 "No Group" = "No Group";
-"No Muxy 1.x configuration was found on this computer. Choose a 1.x backup file instead." = "No Muxy 1.x configuration was found on this computer. Choose a 1.x backup file instead.";
 "No SSH? Pair instead" = "No SSH? Pair instead";
 "No Shortcut" = "No Shortcut";
 "No agent CLI is installed" = "No agent CLI is installed";
@@ -1361,7 +1296,6 @@
 "No shortcut assigned" = "No shortcut assigned";
 "No symbols found" = "No symbols found";
 "No tabs in %@" = "No tabs in %@";
-"No update for this platform" = "No update for this platform";
 "Normal" = "Normal";
 "Not Now" = "Not Now";
 "Not assigned" = "Not assigned";
@@ -1480,9 +1414,6 @@
 "Pencil" = "Pencil";
 "Pencil and Ruler" = "Pencil and Ruler";
 "Pending import must use the current backup format" = "Pending import must use the current backup format";
-"Pending update belongs to another installation" = "Pending update belongs to another installation";
-"Pending update is outside the installation directory" = "Pending update is outside the installation directory";
-"Pending update version mismatch" = "Pending update version mismatch";
 "Per-machine" = "Per-machine";
 "Percent" = "Percent";
 "Permanently delete branch “%@”? Unmerged commits may become unreachable." = "Permanently delete branch “%@”? Unmerged commits may become unreachable.";
@@ -1691,7 +1622,6 @@
 "Restart Terminal?" = "Restart Terminal?";
 "Restart server…" = "Restart server…";
 "Restart the Server on %@?" = "Restart the Server on %@?";
-"Restart the app to install the update. Your terminal sessions will keep running. You can update the server afterward." = "Restart the app to install the update. Your terminal sessions will keep running. You can update the server afterward.";
 "Restart the server from Settings to use the imported default shell." = "Restart the server from Settings to use the imported default shell.";
 "Restarting or stopping this server ends all terminal sessions on %@, including sessions in other projects and clients." = "Restarting or stopping this server ends all terminal sessions on %@, including sessions in other projects and clients.";
 "Restarting or stopping this server ends all terminal sessions on this computer, including sessions in other projects and clients." = "Restarting or stopping this server ends all terminal sessions on this computer, including sessions in other projects and clients.";
@@ -1708,7 +1638,6 @@
 "Resume programs after a restart" = "Resume programs after a restart";
 "Retained terminal history, from 0 to 65536 MiB. Saved-history changes take effect at the next server start." = "Retained terminal history, from 0 to 65536 MiB. Saved-history changes take effect at the next server start.";
 "Retry Pull Request Status" = "Retry Pull Request Status";
-"Retry app update" = "Retry app update";
 "Retry connection" = "Retry connection";
 "Retry server update" = "Retry server update";
 "Return every setting on this page, including key bindings, to its default." = "Return every setting on this page, including key bindings, to its default.";
@@ -1720,7 +1649,6 @@
 "Reveal log" = "Reveal log";
 "Reveal the native macOS material by reducing the solid background tint." = "Reveal the native macOS material by reducing the solid background tint.";
 "Reveal worktrees when selecting a project in Project Focused." = "Reveal worktrees when selecting a project in Project Focused.";
-"Review app update…" = "Review app update…";
 "Review permissions and enable when ready: %@." = "Review permissions and enable when ready: %@.";
 "Review the permissions below, then enable this extension to use it." = "Review the permissions below, then enable this extension to use it.";
 "Revoke" = "Revoke";
@@ -1819,7 +1747,7 @@
 "Send to the active terminal, or to every terminal you can see in the project." = "Send to the active terminal, or to every terminal you can see in the project.";
 "Server" = "Server";
 "Server %@" = "Server %@";
-"Server %@ · Update %@ pending. It will restart when all terminal sessions end. Restart Server applies it now and ends running sessions." = "Server %@ · Update %@ pending. It will restart when all terminal sessions end. Restart Server applies it now and ends running sessions.";
+"Server %@ · Update %@ pending. Restart Server applies it and ends running sessions." = "Server %@ · Update %@ pending. Restart Server applies it and ends running sessions.";
 "Server Actions" = "Server Actions";
 "Server Actions for %@" = "Server Actions for %@";
 "Server Rack" = "Server Rack";
@@ -2002,11 +1930,10 @@
 "The Quick Terminal shortcut listener and shell are off. Your shortcut, size, and appearance settings are preserved." = "The Quick Terminal shortcut listener and shell are off. Your shortcut, size, and appearance settings are preserved.";
 "The SVG icon must be at most 512 KB." = "The SVG icon must be at most 512 KB.";
 "The Servers section at the bottom of the sidebar manages every server." = "The Servers section at the bottom of the sidebar manages every server.";
-"The app is updated. The server will update when all terminal sessions end, or you can restart it now. Restarting ends all sessions, including idle and detached sessions." = "The app is updated. The server will update when all terminal sessions end, or you can restart it now. Restarting ends all sessions, including idle and detached sessions.";
+"The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions." = "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions.";
 "The backup does not contain settings.toml" = "The backup does not contain settings.toml";
 "The branch changed. Try again." = "The branch changed. Try again.";
 "The built-in browser is off. Browser tabs and browser commands are disabled, and terminal links open in your system browser." = "The built-in browser is off. Browser tabs and browser commands are disabled, and terminal links open in your system browser.";
-"The bundled client and server do not match the release" = "The bundled client and server do not match the release";
 "The client disconnects now and must be paired again to reconnect." = "The client disconnects now and must be paired again to reconnect.";
 "The command path changed during installation; try again." = "The command path changed during installation; try again.";
 "The composer is empty. Write a prompt, then try again." = "The composer is empty. Write a prompt, then try again.";
@@ -2031,13 +1958,9 @@
 "The folder operation was cancelled." = "The folder operation was cancelled.";
 "The image is empty." = "The image is empty.";
 "The images in this message are too large to send together." = "The images in this message are too large to send together.";
-"The installed app changed. Reopen Muxy to update the server." = "The installed app changed. Reopen Muxy to update the server.";
 "The installed app changed. Reopen it before installing the command line tool." = "The installed app changed. Reopen it before installing the command line tool.";
-"The installed app changed. Reopen it before updating." = "The installed app changed. Reopen it before updating.";
-"The installed app has no valid developer signature" = "The installed app has no valid developer signature";
 "The installed app includes a server update. Restarting the server ends all terminal sessions." = "The installed app includes a server update. Restarting the server ends all terminal sessions.";
 "The installed extension could not be loaded. Reload extensions to try again." = "The installed extension could not be loaded. Reload extensions to try again.";
-"The installed or staged update changed. Check for updates again." = "The installed or staged update changed. Check for updates again.";
 "The marketplace answered with a different extension." = "The marketplace answered with a different extension.";
 "The marketplace did not list this extension's permissions." = "The marketplace did not list this extension's permissions.";
 "The marketplace icon %@ isn't an SVG file." = "The marketplace icon %@ isn't an SVG file.";
@@ -2059,7 +1982,6 @@
 "The selected AI provider \"%@\" is no longer supported. Choose another one in Settings → AI." = "The selected AI provider \"%@\" is no longer supported. Choose another one in Settings → AI.";
 "The selected language extension is unavailable, so Muxy is temporarily using English." = "The selected language extension is unavailable, so Muxy is temporarily using English.";
 "The selected sidebar's extension is unavailable, so Muxy is showing the built-in sidebar." = "The selected sidebar's extension is unavailable, so Muxy is showing the built-in sidebar.";
-"The server changed. Review the update again." = "The server changed. Review the update again.";
 "The server connection worker stopped" = "The server connection worker stopped";
 "The server could not check or create the folder." = "The server could not check or create the folder.";
 "The server couldn't read saved data and started without it. Kept for recovery: %@" = "The server couldn't read saved data and started without it. Kept for recovery: %@";
@@ -2071,19 +1993,13 @@
 "The server that keeps this computer's terminals running. Restarting or stopping it ends all of them." = "The server that keeps this computer's terminals running. Restarting or stopping it ends all of them.";
 "The server took too long to check or create the folder." = "The server took too long to check or create the folder.";
 "The server update could not finish." = "The server update could not finish.";
-"The server version does not match the signed app" = "The server version does not match the signed app";
 "The shortcut key is not available in the current keyboard layout." = "The shortcut key is not available in the current keyboard layout.";
-"The signed app has an unexpected %@" = "The signed app has an unexpected %@";
-"The signed beta build number does not match the update feed" = "The signed beta build number does not match the update feed";
 "The source is over 64 MB. Move generated files out of the folder." = "The source is over 64 MB. Move generated files out of the folder.";
-"The staged update metadata changed. Check for updates again." = "The staged update metadata changed. Check for updates again.";
 "The store has no source for %@" = "The store has no source for %@";
 "The store takes at most 6 screenshots." = "The store takes at most 6 screenshots.";
 "The terminal closed before sending." = "The terminal closed before sending.";
 "The terminal's project isn't in Muxy yet. Try again in a moment." = "The terminal's project isn't in Muxy yet. Try again in a moment.";
 "The typeface used to render text in every terminal pane." = "The typeface used to render text in every terminal pane.";
-"The update download is incomplete or has an unexpected size" = "The update download is incomplete or has an unexpected size";
-"The updater is starting. Try again shortly." = "The updater is starting. Try again shortly.";
 "The user declined publishing in Muxy." = "The user declined publishing in Muxy.";
 "The working tree is clean" = "The working tree is clean";
 "The working tree is clean." = "The working tree is clean.";
@@ -2110,7 +2026,6 @@
 "This extension is up to date." = "This extension is up to date.";
 "This extension isn't in the marketplace." = "This extension isn't in the marketplace.";
 "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again." = "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again.";
-"This is not a released version" = "This is not a released version";
 "This link has expired or was already used. Copy a new one from the other computer." = "This link has expired or was already used. Copy a new one from the other computer.";
 "This link is for %@, which is already listed. Pair it again from its own Edit… form." = "This link is for %@, which is already listed. Pair it again from its own Edit… form.";
 "This link is for a server Muxy isn't connected to." = "This link is for a server Muxy isn't connected to.";
@@ -2121,7 +2036,6 @@
 "This permanently deletes the profile's cookies, history, and browsing data. Its tabs use the default profile." = "This permanently deletes the profile's cookies, history, and browsing data. Its tabs use the default profile.";
 "This project’s folder could not be found. Remove the project from the sidebar to clear its tabs." = "This project’s folder could not be found. Remove the project from the sidebar to clear its tabs.";
 "This prompt overrides Settings → AI only for this project." = "This prompt overrides Settings → AI only for this project.";
-"This release needs a new server. Wait for all terminal sessions to end, or confirm ending them to update now." = "This release needs a new server. Wait for all terminal sessions to end, or confirm ending them to update now.";
 "This remote server is no longer listed" = "This remote server is no longer listed";
 "This server can’t move terminals between projects. Update it, then try again." = "This server can’t move terminals between projects. Update it, then try again.";
 "This session is no longer available. Refresh the session list." = "This session is no longer available. Refresh the session list.";
@@ -2129,7 +2043,6 @@
 "This terminal's folder isn't known yet." = "This terminal's folder isn't known yet.";
 "This terminal's shell can't be sent file paths safely." = "This terminal's shell can't be sent file paths safely.";
 "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers." = "This turns on Allow clients. A paired phone gets full terminal access; revoke it anytime in Settings → Servers.";
-"This update requires a server restart" = "This update requires a server restart";
 "This version is already what the store has. Nothing to publish." = "This version is already what the store has. Nothing to publish.";
 "This version of Muxy can't read the marketplace. Update Muxy and try again." = "This version of Muxy can't read the marketplace. Update Muxy and try again.";
 "Timer" = "Timer";
@@ -2172,7 +2085,6 @@
 "Uncommitted changes" = "Uncommitted changes";
 "Underline" = "Underline";
 "Unexpected backup entry: %@" = "Unexpected backup entry: %@";
-"Unexpected update download location" = "Unexpected update download location";
 "Ungrouped" = "Ungrouped";
 "Uninstall" = "Uninstall";
 "Uninstalling…" = "Uninstalling…";
@@ -2191,23 +2103,14 @@
 "Unstage Selected" = "Unstage Selected";
 "Unstaged" = "Unstaged";
 "Unsupported physical key" = "Unsupported physical key";
-"Unsupported update feed" = "Unsupported update feed";
 "Untitled session" = "Untitled session";
 "Untracked" = "Untracked";
 "Update" = "Update";
 "Update Muxy on %@ to browse its files." = "Update Muxy on %@ to browse its files.";
 "Update Muxy on %@: %@" = "Update Muxy on %@: %@";
 "Update Muxy to see this status" = "Update Muxy to see this status";
-"Update When Sessions End" = "Update When Sessions End";
 "Update all" = "Update all";
-"Update and End All Sessions?" = "Update and End All Sessions?";
-"Update and End Sessions" = "Update and End Sessions";
-"Update and End Sessions…" = "Update and End Sessions…";
-"Update and Restart App" = "Update and Restart App";
-"Update and restart app…" = "Update and restart app…";
 "Update available" = "Update available";
-"Update download checksum mismatch" = "Update download checksum mismatch";
-"Update feed is too large" = "Update feed is too large";
 "Update from %@" = "Update from %@";
 "Update pull request branch?" = "Update pull request branch?";
 "Updated %@ extensions." = "Updated %@ extensions.";
@@ -2215,12 +2118,10 @@
 "Updated branch for PR #%lld" = "Updated branch for PR #%lld";
 "Updated the open pull request on %@." = "Updated the open pull request on %@.";
 "Updates" = "Updates";
-"Updates apply only to this computer's server" = "Updates apply only to this computer's server";
 "Updating %@" = "Updating %@";
 "Updating %@ (%@ of %@)…" = "Updating %@ (%@ of %@)…";
 "Updating %@…" = "Updating %@…";
 "Updating PR #%lld" = "Updating PR #%lld";
-"Updating app…" = "Updating app…";
 "Updating…" = "Updating…";
 "Use Command, Control, or Option with a supported key" = "Use Command, Control, or Option with a supported key";
 "Use Composer Panel" = "Use Composer Panel";
@@ -2315,7 +2216,6 @@
 "Your fork already has too many branches named %@." = "Your fork already has too many branches named %@.";
 "Your previous projects are kept in %@" = "Your previous projects are kept in %@";
 "Your terminals live on a server" = "Your terminals live on a server";
-"You’re running the latest version of %@." = "You’re running the latest version of %@.";
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
 "Zoom In Page" = "Zoom In Page";
@@ -2346,7 +2246,6 @@
 "browser zoom reset" = "browser zoom reset";
 "button activate" = "button activate";
 "by %@" = "by %@";
-"check for updates" = "check for updates";
 "clear screen" = "clear screen";
 "close other tabs" = "close other tabs";
 "close pane" = "close pane";

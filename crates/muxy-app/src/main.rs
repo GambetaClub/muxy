@@ -30,7 +30,6 @@ mod server;
 #[cfg(test)]
 mod test_support;
 mod theme;
-mod updater;
 mod views {
     pub(crate) mod agent_sessions;
     pub(crate) mod agents_panel;
@@ -116,15 +115,14 @@ use model::AppModel;
 use muxy_ui::tr;
 use views::titlebar::initial_traffic_lights;
 use views::workspace::{
-    AddProject, CheckForUpdates, ClosePane, CloseTab, DecreaseFontSize, EndAllSessionsAndQuit,
-    EnhancePrompt, EqualizeSplits, Find, FindNext, FindPrevious, FocusPaneDown, FocusPaneLeft,
-    FocusPaneRight, FocusPaneUp, HideApp, HideOthers, IncreaseFontSize, InstallCommandLineTool,
-    Minimize, NewBrowserTab, NewHomeTab, NewTab, NewTabInProject, NewWorktree, NextProject,
-    NextPrompt, NextTab, OpenSettings, PreviousProject, PreviousPrompt, PreviousTab, Quit,
-    SelectCommandOutput, SelectProject, SelectTab, ShowAll, SplitDown, SplitRight, SwitchWorktree,
-    ToggleAgentSessions, ToggleAgentsPanel, ToggleCommandPalette, ToggleComposer,
-    ToggleFloatingTerminals, ToggleFullScreen, ToggleSidebar, ToggleThemePicker, ToggleZoomPane,
-    Zoom, bind_keys,
+    AddProject, ClosePane, CloseTab, DecreaseFontSize, EndAllSessionsAndQuit, EnhancePrompt,
+    EqualizeSplits, Find, FindNext, FindPrevious, FocusPaneDown, FocusPaneLeft, FocusPaneRight,
+    FocusPaneUp, HideApp, HideOthers, IncreaseFontSize, InstallCommandLineTool, Minimize,
+    NewBrowserTab, NewHomeTab, NewTab, NewTabInProject, NewWorktree, NextProject, NextPrompt,
+    NextTab, OpenSettings, PreviousProject, PreviousPrompt, PreviousTab, Quit, SelectCommandOutput,
+    SelectProject, SelectTab, ShowAll, SplitDown, SplitRight, SwitchWorktree, ToggleAgentSessions,
+    ToggleAgentsPanel, ToggleCommandPalette, ToggleComposer, ToggleFloatingTerminals,
+    ToggleFullScreen, ToggleSidebar, ToggleThemePicker, ToggleZoomPane, Zoom, bind_keys,
 };
 
 #[cfg(windows)]
@@ -380,9 +378,6 @@ fn menus() -> Vec<Menu> {
     }
     app_items.push(menu_item(OpenSettings));
     app_items.push(menu_item(views::workspace::OpenKeyboardShortcuts));
-    if backends.has_backend(Feature::Updates) {
-        app_items.push(menu_item(CheckForUpdates));
-    }
     if backends.has_backend(Feature::CommandLineTool) {
         app_items.push(menu_item(InstallCommandLineTool));
     }

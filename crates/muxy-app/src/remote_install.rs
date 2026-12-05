@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use muxy_ui::tr;
 
+pub(crate) const RELEASES: &str = "https://github.com/muxy-app/muxy/releases/download";
+
 #[derive(Clone, Debug)]
 pub(crate) enum Source {
     Release(String),
@@ -24,8 +26,7 @@ impl Source {
     pub(crate) fn command(&self) -> String {
         match self {
             Self::Release(version) => format!(
-                "sh -c 'curl -fsSL {}/v{version}/install-muxy.sh | sh -s -- --version {version}'",
-                crate::updater::RELEASES
+                "sh -c 'curl -fsSL {RELEASES}/v{version}/install-muxy.sh | sh -s -- --version {version}'"
             ),
             Self::Development(_) => {
                 let installer = include_str!("../../../scripts/install-muxy.sh");

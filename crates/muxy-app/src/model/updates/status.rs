@@ -3,15 +3,11 @@ use muxy_app_core::ServerId;
 use muxy_ui::l10n::tr_key;
 use muxy_ui::tr;
 
-use super::{AppModel, AppUpdatePhase, ConnectionState, Quitting, ServerUpdatePhase};
+use super::{AppModel, ConnectionState, Quitting, ServerUpdatePhase};
 use crate::views::overlays::Overlay;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UpdateAction {
-    ReviewApp,
-    ManageSchedule,
-    CancelSchedule,
-    RetryApp,
     RestartServer,
     RetryServer,
     Connect,
@@ -47,12 +43,6 @@ impl UpdateDetails {
 
 impl AppModel {
     pub(crate) fn update_details(&self) -> Option<UpdateDetails> {
-        if self.quitting == Quitting::Update {
-            return Some(UpdateDetails::new(
-                tr!("Updating app…"),
-                tr!("Installing the app update and restarting Muxy."),
-            ));
-        }
         let waiting_for_sessions = self.updates.phase == ServerUpdatePhase::Replacing
             && !self.server_preferences.control_busy
             && self.updates.sessions > 0;
@@ -82,58 +72,11 @@ impl AppModel {
                 .failure(),
             );
         }
-        if self.updates.checking() {
-            return Some(if self.updates.download == AppUpdatePhase::Downloading {
-                UpdateDetails::new(
-                    tr!("Downloading app update…"),
-                    tr!("Downloading and verifying the latest release. You can keep working."),
-                )
-            } else {
-                UpdateDetails::new(
-                    tr!("Checking for updates…"),
-                    tr!("Looking for the newest release on your update channel."),
-                )
-            });
-        }
-        if let Some(error) = &self.updates.app_error {
-            return Some(
-                UpdateDetails::new(tr!("App update failed"), error.clone())
-                    .action(UpdateAction::RetryApp, tr_key!("Retry app update"))
-                    .failure(),
-            );
-        }
-        if self.updates.scheduled {
-            return Some(scheduled_details(self.updates.sessions));
-        }
-        if self.updates.retry_preparation.is_some() {
-            return Some(UpdateDetails::new(
-                tr!("App update waiting"),
-                tr!("Another update is in progress. Muxy will retry when it finishes."),
-            ));
-        }
-        if let Some(update) = &self.updates.ready {
-            if self.connection(ServerId::local()) != ConnectionState::Ready {
-                return Some(UpdateDetails::new(tr!("App update ready"), tr!("Connect to the server so Muxy can check whether terminal sessions can be preserved."))
-                    .action(UpdateAction::Connect, tr_key!("Connect to server")));
-            }
-            let compatible = self
-                .updates
-                .server
-                .as_ref()
-                .is_some_and(|server| update.compatible_with(server));
-            return Some(if compatible {
-                UpdateDetails::new(tr!("App update ready"), tr!("Restart the app to install the update. Your terminal sessions will keep running. You can update the server afterward."))
-                    .action(UpdateAction::ReviewApp, tr_key!("Update and restart app…"))
-            } else {
-                UpdateDetails::new(tr!("App update requires a server restart"), tr!("This release needs a new server. Wait for all terminal sessions to end, or confirm ending them to update now."))
-                    .action(UpdateAction::ReviewApp, tr_key!("Review app update…"))
-            });
-        }
         if self.server_update_pending() {
             let detail = UpdateDetails::new(
                 tr!("Server update pending"),
                 tr!(
-                    "The app is updated. The server will update when all terminal sessions end, or you can restart it now. Restarting ends all sessions, including idle and detached sessions."
+                    "The app is updated. Restart the server to apply it. Restarting ends all sessions, including idle and detached sessions."
                 ),
             );
             return Some(
@@ -149,12 +92,7 @@ impl AppModel {
 
     pub(crate) fn update_versions(&self) -> (String, String) {
         let installed = env!("CARGO_PKG_VERSION");
-        let target = self
-            .updates
-            .ready
-            .as_ref()
-            .map_or(installed, |update| update.version.as_str());
-        let app = version_transition(installed, target);
+        let app = installed.to_string();
         let server = self.updates.server.as_ref().map_or_else(
             || tr!("Not connected").to_string(),
             |server| {
@@ -202,19 +140,8 @@ impl AppModel {
         }
     }
 
-    pub(crate) fn update_scheduled(&self) -> bool {
-        self.updates.scheduled
-    }
-
-    pub(crate) fn update_action_enabled(&self, action: UpdateAction) -> bool {
-        if action == UpdateAction::CancelSchedule {
-            return self.quitting == Quitting::Idle && self.updates.scheduled;
-        }
+    pub(crate) fn update_action_enabled(&self) -> bool {
         self.quitting == Quitting::Idle
-            && (matches!(
-                action,
-                UpdateAction::RestartServer | UpdateAction::RetryServer | UpdateAction::Connect
-            ) || !self.updates.checking())
             && !self.updates.replacing()
             && !self.server_preferences.control_busy
             && !self.server_preferences.busy
@@ -222,16 +149,10 @@ impl AppModel {
     }
 
     pub(crate) fn perform_update_action(&mut self, action: UpdateAction, cx: &mut Context<Self>) {
-        if !self.update_action_enabled(action) {
+        if !self.update_action_enabled() {
             return;
         }
         match action {
-            UpdateAction::ReviewApp | UpdateAction::RetryApp => self.check_for_updates(true, cx),
-            UpdateAction::ManageSchedule => {
-                self.dismiss_overlay(cx);
-                self.confirm_update(cx);
-            }
-            UpdateAction::CancelSchedule => self.schedule_update(false, cx),
             UpdateAction::RestartServer => {
                 self.confirm_server_control(ServerId::local(), true, self.window, cx);
             }
@@ -243,38 +164,12 @@ impl AppModel {
                     self.connect_to_server(ServerId::local(), true, cx);
                 } else if self.server_update_pending() {
                     self.confirm_server_control(ServerId::local(), true, self.window, cx);
-                } else {
-                    self.reconcile_server_update(cx);
                 }
             }
             UpdateAction::Connect => self.connect(cx),
         }
         cx.notify();
     }
-}
-
-fn scheduled_details(sessions: usize) -> UpdateDetails {
-    let (label, description) = if sessions == 1 {
-        (
-            tr!("App update waiting for %lld session", sessions),
-            tr!(
-                "Muxy will update and restart when all %lld terminal session end, including idle and detached sessions. Keep Muxy open to finish the update.",
-                sessions
-            ),
-        )
-    } else {
-        (
-            tr!("App update waiting for %lld sessions", sessions),
-            tr!(
-                "Muxy will update and restart when all %lld terminal sessions end, including idle and detached sessions. Keep Muxy open to finish the update.",
-                sessions
-            ),
-        )
-    };
-    UpdateDetails::new(label, description).action(
-        UpdateAction::ManageSchedule,
-        tr_key!("Manage scheduled update…"),
-    )
 }
 
 fn version_transition(current: &str, target: &str) -> String {

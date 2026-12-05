@@ -3,7 +3,6 @@ use gpui::{
     StatefulInteractiveElement, Styled, Window, div, px,
 };
 use muxy_ui::controls::{self, Style};
-use muxy_ui::l10n::tr_key;
 use muxy_ui::popover;
 use muxy_ui::tr;
 
@@ -111,14 +110,6 @@ fn render(model: &AppModel, window: &Window, cx: &mut Context<AppModel>) -> AnyE
         let (action, label) = model.server_update_action();
         actions.push(action_button(action, label, model, cx));
     }
-    if model.update_scheduled() {
-        actions.push(action_button(
-            UpdateAction::CancelSchedule,
-            tr_key!("Cancel scheduled update"),
-            model,
-            cx,
-        ));
-    }
     panel = panel.child(content);
     if !actions.is_empty() {
         panel = panel.child(popover::footer(theme, m).flex_wrap().children(actions));
@@ -135,8 +126,6 @@ fn action_button(
     let id = match action {
         UpdateAction::RestartServer | UpdateAction::RetryServer => "server-update-action",
         UpdateAction::Connect => "connect-update-action",
-        UpdateAction::CancelSchedule => "cancel-scheduled-update",
-        _ => "update-action",
     };
     controls::button(
         Style {
@@ -145,7 +134,7 @@ fn action_button(
         },
         id,
         controls::Button::secondary(&muxy_ui::l10n::translate(label))
-            .enabled(model.update_action_enabled(action)),
+            .enabled(model.update_action_enabled()),
         cx.listener(move |model, _, _, cx| model.perform_update_action(action, cx)),
     )
     .debug_selector(move || id.into())

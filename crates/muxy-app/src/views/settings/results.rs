@@ -315,7 +315,7 @@ impl SettingsView {
             Category::Browser => super::browser::rows(self, cx),
             Category::Ai => super::ai::rows(self, cx),
             Category::Backup => super::backup::rows(self, cx),
-            Category::About => super::about::rows(self, cx),
+            Category::About => super::about::rows(self),
             Category::Terminal => terminal::rows(self, window, cx),
             Category::Keyboard | Category::Commands => Vec::new(),
             Category::Extensions => {

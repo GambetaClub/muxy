@@ -106,8 +106,8 @@ the build. Only `dist/` is published. For TypeScript, copy
 
 Most 1.x extensions work unchanged. The differences:
 
-- **Install folder.** Extensions live in Muxy 2's profile folder, not
-  `~/.config/muxy/extensions`. Importing the installed 1.x copies them over.
+- **Install folder.** Extensions live in Gambeterm's profile folder, not
+  `~/.config/muxy/extensions`.
 - **No scaffold.** There is no starter kit. Use **Load Unpacked…**, or
   **Create Extension…** to [build with an agent](agents.md).
 - **Lowercase names.** Pages only load for names made of `a-z`, `0-9`, `.`,

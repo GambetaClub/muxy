@@ -15,7 +15,6 @@ pub(crate) struct DialogId(u64);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Question {
-    Update(String),
     TerminalReset,
     ServerControl(ServerId, bool),
     RevokeDevice(DeviceId),

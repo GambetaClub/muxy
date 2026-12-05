@@ -1,10 +1,9 @@
-use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, div};
-use muxy_core::capability::Feature;
+use gpui::{AnyElement, Context, InteractiveElement, IntoElement, Styled};
 use muxy_core::release::Channel;
 use muxy_ui::l10n::{tr_key, translate};
-use muxy_ui::{accessibility, controls, form, tr};
+use muxy_ui::{accessibility, form, tr};
 
-use super::{Category, SettingsEvent, SettingsView};
+use super::{Category, SettingsView};
 
 impl SettingsView {
     pub(crate) fn show_about(&mut self, cx: &mut Context<Self>) {
@@ -20,7 +19,7 @@ impl SettingsView {
     }
 }
 
-pub(super) fn rows(view: &SettingsView, cx: &mut Context<SettingsView>) -> Vec<AnyElement> {
+pub(super) fn rows(view: &SettingsView) -> Vec<AnyElement> {
     let channel = Channel::current();
     let mut rows = Vec::new();
     for (id, label, value) in [
@@ -56,24 +55,6 @@ pub(super) fn rows(view: &SettingsView, cx: &mut Context<SettingsView>) -> Vec<A
             .into_any_element(),
         );
     }
-    if view.snapshot.capabilities.has_backend(Feature::Updates)
-        && view.matches(Category::About, tr_key!("Check for Updates…"))
-    {
-        rows.push(
-            div()
-                .py(view.layout_metrics.spacing7())
-                .child(
-                    controls::button(
-                        view.style(),
-                        "about-check-for-updates",
-                        controls::Button::secondary(&tr!("Check for Updates…")),
-                        cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::CheckForUpdates)),
-                    )
-                    .debug_selector(|| "settings-about-check-for-updates".into()),
-                )
-                .into_any_element(),
-        );
-    }
     rows
 }
 
@@ -89,8 +70,6 @@ mod tests {
         for (category, query, editable) in [
             (Category::About, "", false),
             (Category::About, "channel", false),
-            (Category::About, "updates…", false),
-            (Category::About, "updates", true),
             (Category::About, "marketplace", false),
             (Category::General, "marketplace", false),
             (Category::About, "width", true),

@@ -591,14 +591,9 @@ impl AppModel {
                 .get(server)
                 .is_some_and(|runtime| !runtime.discarding.is_empty());
         if busy {
-            if !self.send(server, Work::Flush, cx) {
-                if !server.is_local() {
-                    self.flushing.remove(&server);
-                    return self.flushing.is_empty();
-                }
-                if self.quitting == Quitting::Update {
-                    self.quitting = Quitting::Idle;
-                }
+            if !self.send(server, Work::Flush, cx) && !server.is_local() {
+                self.flushing.remove(&server);
+                return self.flushing.is_empty();
             }
             return false;
         }

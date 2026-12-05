@@ -9,17 +9,6 @@ use super::{PENDING, PreparedImport, ROOTS, Restore, archive, extensions, valida
 
 const RECOVERY_PREFIX: &str = "pre-import-";
 
-pub(super) fn applied_before(profile: &Path) -> bool {
-    fs::read_dir(profile.join("Backups")).is_ok_and(|entries| {
-        entries.flatten().any(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with(RECOVERY_PREFIX)
-        })
-    })
-}
-
 pub(crate) fn stage(profile: &Path, import: &PreparedImport) -> Result<()> {
     validate_effective(profile, &import.files, import.restore)?;
     let staged = extensions::stage(profile, import.extensions.as_ref())
