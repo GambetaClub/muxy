@@ -72,6 +72,7 @@ fn opened<'a>(
             Ok(GitReply::FileVersions(Box::new(GitFileVersions {
                 old: Some(old),
                 new: Some(new),
+                ..GitFileVersions::default()
             }))),
             cx,
         );

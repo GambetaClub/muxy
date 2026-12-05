@@ -307,6 +307,15 @@ fn versions(
     changes: &muxy_protocol::GitBranchChanges,
     file: &muxy_protocol::GitChangedFile,
 ) -> (Option<String>, Option<String>) {
+    let versions = all_versions(repository, changes, file);
+    (versions.old, versions.new)
+}
+
+fn all_versions(
+    repository: &Repository,
+    changes: &muxy_protocol::GitBranchChanges,
+    file: &muxy_protocol::GitChangedFile,
+) -> muxy_protocol::GitFileVersions {
     let GitReply::FileVersions(versions) = git(
         repository,
         GitAction::FileVersions(muxy_protocol::GitFileVersionsRequest {
@@ -319,7 +328,7 @@ fn versions(
     ) else {
         panic!("expected file versions");
     };
-    (versions.old, versions.new)
+    *versions
 }
 
 fn shown_path(file: &muxy_protocol::GitChangedFile) -> &[u8] {
@@ -480,4 +489,25 @@ fn branch_changes_describe_each_kind_of_change() {
         versions(&repository, &changes, &changes.files[0]),
         (Some(words.into()), Some(format!("{words}eta\n")))
     );
+}
+
+#[test]
+fn file_versions_send_the_bytes_and_sizes_of_binary_files_only() {
+    let repository = Repository::new();
+    run(&repository.path, &["switch", "--quiet", "-c", "develop"]).unwrap();
+    commit(&repository.path, "data.bin", "\0\x01\x02");
+    commit(&repository.path, "notes.txt", "one\n");
+    run(&repository.path, &["switch", "--quiet", "-c", "feature"]).unwrap();
+    std::fs::write(repository.path.join("data.bin"), "\0\x03").unwrap();
+    std::fs::write(repository.path.join("notes.txt"), "one\ntwo\n").unwrap();
+
+    let changes = branch_changes(&repository, &repository.path);
+    let binary = all_versions(&repository, &changes, &changes.files[1]);
+    let text = all_versions(&repository, &changes, &changes.files[2]);
+
+    assert_eq!(binary.old_bytes.as_deref(), Some(&b"\0\x01\x02"[..]));
+    assert_eq!(binary.new_bytes.as_deref(), Some(&b"\0\x03"[..]));
+    assert_eq!((binary.old_size, binary.new_size), (Some(3), Some(2)));
+    assert_eq!((text.old_bytes, text.new_bytes), (None, None));
+    assert_eq!(text.new.as_deref(), Some("one\ntwo\n"));
 }

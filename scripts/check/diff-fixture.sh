@@ -20,11 +20,17 @@ def put(path, text):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(text if isinstance(text, bytes) else text.encode())
 
-def png(color):
+def png(width, height, pixel):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-    rows = b"".join(b"\0" + bytes(color) * 32 for _ in range(32))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+    rows = b"".join(b"\0" + b"".join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+
+def disc(x, y):
+    return (210, 60, 60) if (x - 32) ** 2 + (y - 24) ** 2 < 400 else (245, 245, 245)
+
+def stripes(x, y):
+    return (60, 160, 90) if (x + y) // 10 % 2 else (240, 220, 120)
 
 moved = """fn checksum(bytes: &[u8]) -> u32 {
     let mut sum = 0u32;
@@ -106,7 +112,7 @@ if stage == "base":
     put("src/old_module.rs", "pub fn legacy() -> u8 {\n    7\n}\n")
     put("src/utils/helpers.rs", "pub fn shout(text: &str) -> String {\n    text.to_uppercase()\n}\n\npub fn whisper(text: &str) -> String {\n    text.to_lowercase()\n}\n")
     put("assets/data.bin", bytes(range(256)) * 4)
-    put("assets/logo.png", png((200, 60, 60)))
+    put("assets/logo.png", png(64, 48, disc))
     put("web/long.js", long_old)
     put("config.json", '{\n  "name": "fixture",\n  "version": "1.0.0",\n  "private": true\n}\n')
     put("README.md", "# Fixture\n\nA repository for the diff panel check.\n\n- one\n- two\n")
@@ -118,7 +124,8 @@ else:
     put("src/added.rs", "pub fn added() -> &'static str {\n    \"new file\"\n}\n")
     put("src/utils/strings.rs", "pub fn shout(text: &str) -> String {\n    text.to_uppercase()\n}\n\npub fn whisper(text: &str) -> String {\n    text.to_lowercase().trim().to_owned()\n}\n")
     put("assets/data.bin", bytes(reversed(range(256))) * 4)
-    put("assets/logo.png", png((60, 160, 90)))
+    put("assets/logo.png", png(96, 72, stripes))
+    put("assets/icon.png", png(24, 24, lambda x, y: (70, 110, 220) if 4 <= x < 20 and 4 <= y < 20 else (255, 255, 255)))
     put("web/long.js", long_new)
     put("config.json", '{\n  "name": "fixture",\n  "version": "1.1.0",\n  "private": true,\n  "license": "MIT"\n}\n')
     put("README.md", "# Fixture\n\nA repository for the **diff panel** check.\n\n- one\n- two\n- three\n")

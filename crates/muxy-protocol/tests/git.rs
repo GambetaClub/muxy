@@ -168,3 +168,46 @@ fn a_status_request_from_an_older_app_reads_the_cache() -> Result<(), Box<dyn st
     );
     Ok(())
 }
+
+#[test]
+fn file_versions_with_bytes_and_versions_without_read_both_ways()
+-> Result<(), Box<dyn std::error::Error>> {
+    #[derive(minicbor::Encode, minicbor::Decode, Debug, PartialEq)]
+    struct Older {
+        #[n(0)]
+        old: Option<String>,
+        #[n(1)]
+        new: Option<String>,
+    }
+    let from_older_server = minicbor::to_vec(Older {
+        old: Some("a".into()),
+        new: Some("b".into()),
+    })?;
+    let read: muxy_protocol::GitFileVersions = minicbor::decode(&from_older_server)?;
+    assert_eq!(
+        read,
+        muxy_protocol::GitFileVersions {
+            old: Some("a".into()),
+            new: Some("b".into()),
+            ..muxy_protocol::GitFileVersions::default()
+        }
+    );
+    let from_newer_server = minicbor::to_vec(muxy_protocol::GitFileVersions {
+        old: Some("a".into()),
+        new: None,
+        old_bytes: Some(vec![0, 1]),
+        new_bytes: None,
+        old_size: Some(2),
+        new_size: None,
+    })?;
+    assert_eq!(
+        minicbor::decode::<Older>(&from_newer_server)?,
+        Older {
+            old: Some("a".into()),
+            new: None
+        }
+    );
+    let read: muxy_protocol::GitFileVersions = minicbor::decode(&from_newer_server)?;
+    assert_eq!((read.old_bytes, read.old_size), (Some(vec![0, 1]), Some(2)));
+    Ok(())
+}

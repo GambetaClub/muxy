@@ -174,6 +174,7 @@
 "Add the %@ marketplace before installing from it." = "Add the %@ marketplace before installing from it.";
 "Add the essentials" = "Add the essentials";
 "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"" = "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"";
+"Added, %@" = "Added, %@";
 "Adding…" = "Adding…";
 "Additional Prompt" = "Additional Prompt";
 "Additional instructions" = "Additional instructions";
@@ -184,6 +185,7 @@
 "Adjust smooth scrolling speed." = "Adjust smooth scrolling speed.";
 "Adjust the space above and below terminal text." = "Adjust the space above and below terminal text.";
 "Adjust the space to the left and right of terminal text." = "Adjust the space to the left and right of terminal text.";
+"After" = "After";
 "Agent" = "Agent";
 "Agent Sessions" = "Agent Sessions";
 "Agents" = "Agents";
@@ -311,6 +313,7 @@
 "Bar" = "Bar";
 "Base" = "Base";
 "Base branch" = "Base branch";
+"Before" = "Before";
 "Behavior" = "Behavior";
 "Behind base" = "Behind base";
 "Bell" = "Bell";
@@ -318,6 +321,8 @@
 "Bell Badge Fill" = "Bell Badge Fill";
 "Bell Fill" = "Bell Fill";
 "Beta" = "Beta";
+"Binary file" = "Binary file";
+"Binary file. %@" = "Binary file. %@";
 "Block" = "Block";
 "Block all auto-run terminal commands from this extension" = "Block all auto-run terminal commands from this extension";
 "Block all clipboard reads from this extension" = "Block all clipboard reads from this extension";
@@ -718,6 +723,7 @@
 "Delete Workspace…" = "Delete Workspace…";
 "Delete “%@”? Its projects will not be removed." = "Delete “%@”? Its projects will not be removed.";
 "Delete “%@”? Its servers will not be removed." = "Delete “%@”? Its servers will not be removed.";
+"Deleted, %@" = "Deleted, %@";
 "Deny & Remember" = "Deny & Remember";
 "Desktop" = "Desktop";
 "Desktop app" = "Desktop app";
@@ -1083,6 +1089,7 @@
 "Language packs and other resource-only extensions keep working." = "Language packs and other resource-only extensions keep working.";
 "Languages" = "Languages";
 "Large" = "Large";
+"Larger than 4 MiB, not shown" = "Larger than 4 MiB, not shown";
 "Last 24 hours" = "Last 24 hours";
 "Last seen %lld d ago" = "Last seen %lld d ago";
 "Last seen %lld h ago" = "Last seen %lld h ago";
@@ -1980,8 +1987,6 @@
 "This extension isn't in the marketplace." = "This extension isn't in the marketplace.";
 "This folder is not in a Git repository" = "This folder is not in a Git repository";
 "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again." = "This folder's path has characters that can't be typed into a terminal safely. Rename it and try again.";
-"This image changed. Images are not compared here yet." = "This image changed. Images are not compared here yet.";
-"This is a binary file, so its changes are not shown." = "This is a binary file, so its changes are not shown.";
 "This link has expired or was already used. Copy a new one from the other computer." = "This link has expired or was already used. Copy a new one from the other computer.";
 "This link is for %@, which is already listed. Pair it again from its own Edit… form." = "This link is for %@, which is already listed. Pair it again from its own Edit… form.";
 "This link is for a server Gambeterm isn't connected to." = "This link is for a server Gambeterm isn't connected to.";

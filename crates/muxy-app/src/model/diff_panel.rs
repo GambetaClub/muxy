@@ -98,6 +98,45 @@ pub(crate) enum FileContent {
     Loading,
     Failed(String),
     Ready(FileView),
+    Binary(BinaryView),
+}
+
+#[derive(Clone)]
+pub(crate) struct BinaryView {
+    pub(crate) request: GitFileVersionsRequest,
+    pub(crate) old: Option<Version>,
+    pub(crate) new: Option<Version>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Version {
+    pub(crate) size: Option<u64>,
+    pub(crate) image: Option<(std::sync::Arc<gpui::Image>, (u32, u32))>,
+}
+
+fn version(text: Option<&String>, bytes: Option<Vec<u8>>, size: Option<u64>) -> Option<Version> {
+    if text.is_none() && size.is_none() {
+        return None;
+    }
+    let image = bytes.and_then(|bytes| {
+        let format = match image::guess_format(&bytes).ok()? {
+            image::ImageFormat::Png => gpui::ImageFormat::Png,
+            image::ImageFormat::Jpeg => gpui::ImageFormat::Jpeg,
+            image::ImageFormat::Gif => gpui::ImageFormat::Gif,
+            image::ImageFormat::WebP => gpui::ImageFormat::Webp,
+            _ => return None,
+        };
+        let size = image::ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()
+            .ok()?
+            .into_dimensions()
+            .ok()?;
+        Some((
+            std::sync::Arc::new(gpui::Image::from_bytes(format, bytes)),
+            size,
+        ))
+    });
+    Some(Version { size, image })
 }
 
 #[derive(Clone)]
@@ -599,14 +638,18 @@ impl AppModel {
         let DiffContent::Ready(changes) = &panel.content else {
             return;
         };
-        let Some(file) = selected(changes, &settings).filter(|file| !file.binary) else {
+        let Some(file) = selected(changes, &settings) else {
             panel.requested = None;
             return;
         };
         let request = versions_request(changes, file);
-        let shown = matches!(&panel.file, FileContent::Ready(view)
-            if view.request == request
-                && view.comparison.ignore_whitespace != settings.whitespace);
+        let shown = match &panel.file {
+            FileContent::Ready(view) => {
+                view.request == request && view.comparison.ignore_whitespace != settings.whitespace
+            }
+            FileContent::Binary(view) => view.request == request,
+            _ => false,
+        };
         if shown || panel.requested.as_ref() == Some(&request) {
             return;
         }
@@ -649,7 +692,37 @@ impl AppModel {
             .find(|(_, panel)| panel.requested.as_ref() == Some(&versions))
             .and_then(|(tab, _)| self.tab(*tab))
             .is_none_or(|tab| !tab.diff.whitespace);
+        let binary = self.diff_panels.values().any(|panel| {
+            panel.requested.as_ref() == Some(&versions)
+                && matches!(&panel.content, DiffContent::Ready(changes) if changes.files.iter().any(|file| {
+                    file.binary && file.old_path == versions.old_path && file.new_path == versions.new_path
+                }))
+        });
         let failed = match result {
+            Ok(GitReply::FileVersions(contents)) if binary => {
+                let contents = *contents;
+                let decoded = cx.background_spawn(async move {
+                    BinaryView {
+                        old: version(contents.old.as_ref(), contents.old_bytes, contents.old_size),
+                        new: version(contents.new.as_ref(), contents.new_bytes, contents.new_size),
+                        request: versions,
+                    }
+                });
+                cx.spawn(async move |model, cx| {
+                    let view = decoded.await;
+                    let _ = model.update(cx, |model, cx| {
+                        for panel in model.diff_panels.values_mut() {
+                            if panel.requested.as_ref() == Some(&view.request) {
+                                panel.requested = None;
+                                panel.file = FileContent::Binary(view.clone());
+                            }
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+                return;
+            }
             Ok(GitReply::FileVersions(contents)) => {
                 let path = versions
                     .new_path

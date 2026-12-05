@@ -5,8 +5,8 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
     ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, font, list,
-    pattern_slash, px, svg,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage, StyledText, Window, canvas, div,
+    font, list, pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
 use muxy_protocol::{GitBranchChanges, GitChangeStatus, GitChangedFile};
@@ -871,81 +871,85 @@ fn file_body(
                     ))
             },
         )
-        .child(tool_button(
-            "diff-panel-wrap",
-            Icon::Quote,
-            if tab.diff.wrap {
-                tr!("Turn Off Word Wrap")
-            } else {
-                tr!("Turn On Word Wrap")
-            },
-            tab.diff.wrap,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.wrap = !settings.wrap, cx);
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-whitespace",
-            Icon::Eye,
-            if tab.diff.whitespace {
-                tr!("Hide Leading/Trailing Whitespace Differences")
-            } else {
-                tr!("Show Leading/Trailing Whitespace Differences")
-            },
-            tab.diff.whitespace,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(
-                    id,
-                    |settings| settings.whitespace = !settings.whitespace,
+        .when(!file.binary, |toolbar| {
+            toolbar
+                .child(tool_button(
+                    "diff-panel-wrap",
+                    Icon::Quote,
+                    if tab.diff.wrap {
+                        tr!("Turn Off Word Wrap")
+                    } else {
+                        tr!("Turn On Word Wrap")
+                    },
+                    tab.diff.wrap,
+                    model,
+                    move |model, _, cx| {
+                        model.edit_diff_settings(id, |settings| settings.wrap = !settings.wrap, cx);
+                    },
                     cx,
-                );
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-unchanged",
-            Icon::ChevronsUpDown,
-            if tab.diff.expanded {
-                tr!("Collapse Unchanged Regions")
-            } else {
-                tr!("Show Unchanged Regions")
-            },
-            tab.diff.expanded,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.expanded = !settings.expanded, cx);
-            },
-            cx,
-        ))
-        .child(tool_button(
-            "diff-panel-layout",
-            if inline { Icon::Rows } else { Icon::Columns },
-            if narrow {
-                tr!("Inline view: the panel is too narrow for side by side")
-            } else if inline {
-                tr!("Show Side by Side")
-            } else {
-                tr!("Show Inline")
-            },
-            false,
-            model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.inline = !settings.inline, cx);
-            },
-            cx,
-        ));
+                ))
+                .child(tool_button(
+                    "diff-panel-whitespace",
+                    Icon::Eye,
+                    if tab.diff.whitespace {
+                        tr!("Hide Leading/Trailing Whitespace Differences")
+                    } else {
+                        tr!("Show Leading/Trailing Whitespace Differences")
+                    },
+                    tab.diff.whitespace,
+                    model,
+                    move |model, _, cx| {
+                        model.edit_diff_settings(
+                            id,
+                            |settings| settings.whitespace = !settings.whitespace,
+                            cx,
+                        );
+                    },
+                    cx,
+                ))
+                .child(tool_button(
+                    "diff-panel-unchanged",
+                    Icon::ChevronsUpDown,
+                    if tab.diff.expanded {
+                        tr!("Collapse Unchanged Regions")
+                    } else {
+                        tr!("Show Unchanged Regions")
+                    },
+                    tab.diff.expanded,
+                    model,
+                    move |model, _, cx| {
+                        model.edit_diff_settings(
+                            id,
+                            |settings| settings.expanded = !settings.expanded,
+                            cx,
+                        );
+                    },
+                    cx,
+                ))
+                .child(tool_button(
+                    "diff-panel-layout",
+                    if inline { Icon::Rows } else { Icon::Columns },
+                    if narrow {
+                        tr!("Inline view: the panel is too narrow for side by side")
+                    } else if inline {
+                        tr!("Show Side by Side")
+                    } else {
+                        tr!("Show Inline")
+                    },
+                    false,
+                    model,
+                    move |model, _, cx| {
+                        model.edit_diff_settings(
+                            id,
+                            |settings| settings.inline = !settings.inline,
+                            cx,
+                        );
+                    },
+                    cx,
+                ))
+        });
     let body = if file.binary {
-        message(
-            if file.image {
-                tr!("This image changed. Images are not compared here yet.")
-            } else {
-                tr!("This is a binary file, so its changes are not shown.")
-            },
-            model,
-        )
+        binary_body(panel, file, model)
     } else if measured == 0.0 {
         div().flex_1().into_any_element()
     } else {
@@ -962,6 +966,145 @@ fn file_body(
         .min_h_0()
         .child(toolbar)
         .child(body)
+        .into_any_element()
+}
+
+fn byte_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    let mut value = bytes;
+    let mut tenths = 0;
+    let mut unit = 0;
+    while value >= 1024 && unit + 1 < UNITS.len() {
+        tenths = (value % 1024) * 10 / 1024;
+        value /= 1024;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{value} B")
+    } else {
+        format!("{value}.{tenths} {}", UNITS[unit])
+    }
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "The image and the plain binary layouts of one file"
+)]
+fn binary_body(panel: &DiffPanel, file: &GitChangedFile, model: &AppModel) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let view = match &panel.file {
+        FileContent::Binary(view)
+            if view.request.new_path == file.new_path && view.request.old_path == file.old_path =>
+        {
+            view
+        }
+        FileContent::Failed(error) => {
+            return message(tr!("Binary file. %@", error), model);
+        }
+        _ => return div().flex_1().into_any_element(),
+    };
+    let sides = [(tr!("Before"), &view.old), (tr!("After"), &view.new)];
+    if view
+        .old
+        .iter()
+        .chain(&view.new)
+        .any(|side| side.image.is_some())
+    {
+        let pane = |label: SharedString, side: &crate::model::diff_panel::Version| {
+            let caption = match (&side.image, side.size) {
+                (Some((_, (width, height))), Some(size)) => {
+                    format!("{width} × {height} · {}", byte_size(size))
+                }
+                (None, Some(size)) => byte_size(size),
+                _ => String::new(),
+            };
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(m.spacing3())
+                .child(
+                    div()
+                        .text_size(m.font_caption())
+                        .text_color(theme.fg_muted)
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_h_0()
+                        .items_center()
+                        .justify_center()
+                        .p(m.spacing5())
+                        .rounded(m.radius_sm())
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(pattern_slash(theme.fg.opacity(0.06), 6.0, 6.0))
+                        .child(match &side.image {
+                            Some((image, _)) => gpui::img(image.clone())
+                                .max_w_full()
+                                .max_h_full()
+                                .object_fit(gpui::ObjectFit::Contain)
+                                .into_any_element(),
+                            None => div()
+                                .text_color(theme.fg_muted)
+                                .child(tr!("Larger than 4 MiB, not shown"))
+                                .into_any_element(),
+                        }),
+                )
+                .child(
+                    div()
+                        .font_family(muxy_ui::font::monospace())
+                        .text_size(m.font_caption())
+                        .text_color(theme.fg_muted)
+                        .child(caption),
+                )
+        };
+        return div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .gap(m.spacing5())
+            .p(m.spacing5())
+            .children(
+                sides
+                    .into_iter()
+                    .filter_map(|(label, side)| Some(pane(label, side.as_ref()?))),
+            )
+            .into_any_element();
+    }
+    let summary = match (
+        view.old.as_ref().and_then(|side| side.size),
+        view.new.as_ref().and_then(|side| side.size),
+    ) {
+        (Some(old), Some(new)) => Some(format!("{} → {}", byte_size(old), byte_size(new))),
+        (None, Some(new)) => Some(tr!("Added, %@", byte_size(new)).to_string()),
+        (Some(old), None) => Some(tr!("Deleted, %@", byte_size(old)).to_string()),
+        (None, None) => None,
+    };
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap(m.spacing2())
+        .child(
+            div()
+                .text_size(m.font_body())
+                .text_color(theme.fg)
+                .child(tr!("Binary file")),
+        )
+        .children(summary.map(|summary| {
+            div()
+                .font_family(muxy_ui::font::monospace())
+                .text_size(m.font_caption())
+                .text_color(theme.fg_muted)
+                .child(summary)
+        }))
         .into_any_element()
 }
 

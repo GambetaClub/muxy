@@ -445,12 +445,26 @@ open_enum! {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
 pub struct GitFileVersions {
     #[n(0)]
     pub old: Option<String>,
     #[n(1)]
     pub new: Option<String>,
+    #[n(2)]
+    #[cbor(with = "crate::wire::cbor::bytes")]
+    #[serde(default)]
+    pub old_bytes: Option<Vec<u8>>,
+    #[n(3)]
+    #[cbor(with = "crate::wire::cbor::bytes")]
+    #[serde(default)]
+    pub new_bytes: Option<Vec<u8>>,
+    #[n(4)]
+    #[serde(default)]
+    pub old_size: Option<u64>,
+    #[n(5)]
+    #[serde(default)]
+    pub new_size: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, Encode, Decode)]
