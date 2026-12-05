@@ -33,7 +33,26 @@ panes:
           name: shell
 ```
 
-Splits can nest up to 32 levels. Panes in a split share its space evenly.
+Splits can nest up to 32 levels. Panes in a split share its space evenly
+unless they give a `size`.
+
+## Sizes
+
+Give a pane a `size` to set its share of the split. Sizes are weights, so
+`70` and `30` give the same split as `7` and `3`.
+
+```yaml
+layout: horizontal
+panes:
+  - size: 70
+    tab: nvim .
+  - size: 30
+    tab: npm run dev
+```
+
+A pane without a `size` gets the average size of its siblings. A size that
+is not a positive number is ignored. Shares are clamped so that no side of a
+split, as Muxy divides it in two, takes less than 15% or more than 85%.
 
 ## Fields
 
@@ -41,6 +60,7 @@ Splits can nest up to 32 levels. Panes in a split share its space evenly.
 | --- | --- |
 | `layout` | `horizontal` (side by side) or `vertical` (stacked). Defaults to `horizontal`. |
 | `panes` | A non-empty list of child nodes. Makes the node a split. |
+| `size` | Optional weight of a pane within its split. Defaults to an equal share. |
 | `tab` | The terminal of a leaf: a command string, or an object with `name` and `command`. |
 | `tab.name` | Optional title. Defaults to the command's first word, or `Terminal`. |
 | `tab.command` | Optional command, or a list of commands joined with `&&`. Runs in the project folder. |
