@@ -1575,7 +1575,7 @@ fn binary_body(
         )
         .children(summary.map(|summary| {
             div()
-                .font_family(muxy_ui::font::monospace())
+                .font_family(".SystemUIFont")
                 .text_size(m.font_caption())
                 .text_color(theme.fg_muted)
                 .child(summary)
@@ -1714,7 +1714,7 @@ fn image_pane(
         )
         .child(
             div()
-                .font_family(muxy_ui::font::monospace())
+                .font_family(".SystemUIFont")
                 .text_size(m.font_caption())
                 .text_color(theme.fg_muted)
                 .child(caption),
@@ -2117,10 +2117,7 @@ fn hidden_bar(
                 )
             })
             .when(icon.is_none(), |button| {
-                button
-                    .font_family(style.family.clone())
-                    .text_size(style.size)
-                    .child(label)
+                button.text_size(m.font_caption()).child(label)
             })
     };
     let count = region.end - region.start;
