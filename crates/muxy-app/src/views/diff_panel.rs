@@ -1502,7 +1502,7 @@ fn file_body(
                     } else {
                         tr!("Actual Size")
                     },
-                    tab.diff.image_actual,
+                    tab.diff.image_zoomed,
                     model,
                     move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::ImageSize, cx),
                     cx,
@@ -1711,7 +1711,7 @@ fn binary_body(
                         &label,
                         side.as_ref()?,
                         before,
-                        tab.diff.image_actual.then_some(zoom),
+                        tab.diff.image_zoomed.then_some(zoom),
                         panel,
                         model,
                     ))
@@ -1879,7 +1879,7 @@ fn image_pane(
     label: &SharedString,
     version: &crate::model::diff_panel::Version,
     before: Option<&crate::model::diff_panel::Version>,
-    actual: Option<u32>,
+    zoom: Option<u32>,
     panel: &DiffPanel,
     model: &AppModel,
 ) -> gpui::Div {
@@ -1888,12 +1888,12 @@ fn image_pane(
     let mut caption = image_caption(version, before);
     let room = image_room(panel, model);
     let picture = version.image.as_ref().map(|(image, (width, height))| {
-        let zoomed = actual
+        let zoomed = zoom
             .filter(|zoom| *zoom > 1)
             .and_then(|zoom| Some((zoom, version.zoomed(zoom * 2)?)));
         let (scale, source) = match zoomed {
             Some((zoom, zoomed)) => (zoom as f32, gpui::ImageSource::from(zoomed)),
-            None if actual.is_some() => (1.0, gpui::ImageSource::from(image.clone())),
+            None if zoom.is_some() => (1.0, gpui::ImageSource::from(image.clone())),
             None => (
                 fit_scale(room, (*width, *height)).min(1.0),
                 gpui::ImageSource::from(image.clone()),

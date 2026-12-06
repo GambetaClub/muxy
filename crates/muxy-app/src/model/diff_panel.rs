@@ -285,7 +285,7 @@ impl AppModel {
                 DiffToggle::Whitespace => settings.whitespace = !settings.whitespace,
                 DiffToggle::Unchanged => settings.expanded = !settings.expanded,
                 DiffToggle::Inline => settings.inline = !settings.inline,
-                DiffToggle::ImageSize => settings.image_actual = !settings.image_actual,
+                DiffToggle::ImageSize => settings.image_zoomed = !settings.image_zoomed,
                 DiffToggle::Tree => settings.tree = !settings.tree,
             },
             cx,
