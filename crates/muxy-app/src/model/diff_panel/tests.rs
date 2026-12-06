@@ -299,6 +299,22 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(click("diff-panel-previous-change"), Some(0));
     assert_eq!(click("diff-panel-previous-change"), Some(2));
     assert_eq!(click("diff-panel-next-change"), Some(0));
+    assert!(shown(cx, "diff-panel-counter: 1 of 3").is_some());
+
+    let code = shown(cx, "diff-row-1-new-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    let press = |cx: &mut VisualTestContext, keys: &str| {
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+        view.read_with(cx, |model, _| {
+            model.tab(tab).and_then(|tab| tab.diff.change)
+        })
+    };
+    assert_eq!(press(cx, "alt-f5"), Some(1));
+    assert!(shown(cx, "diff-panel-counter: 2 of 3").is_some());
+    assert_eq!(press(cx, "shift-alt-f5"), Some(0));
+    assert_eq!(press(cx, "shift-alt-f5"), Some(2));
+    assert!(shown(cx, "diff-panel-counter: 3 of 3").is_some());
 }
 
 #[gpui::test]

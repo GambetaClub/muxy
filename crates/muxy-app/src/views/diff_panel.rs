@@ -1315,7 +1315,7 @@ fn file_body(
             |toolbar, counter| {
                 toolbar.child(
                     div()
-                        .debug_selector(|| "diff-panel-counter".into())
+                        .debug_selector(|| format!("diff-panel-counter: {counter}"))
                         .flex_none()
                         .ml(model.metrics.spacing3())
                         .min_w(counter_width(count.unwrap_or(0), model.metrics))
