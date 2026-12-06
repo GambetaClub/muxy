@@ -942,3 +942,44 @@ fn a_narrow_panel_shows_inline_and_a_wide_one_side_by_side_without_changing_the_
     assert_eq!(narrow, (Some(true), false));
     assert_eq!(wide_again, (Some(false), false));
 }
+
+#[gpui::test]
+fn hovering_or_scrolling_the_code_reveals_the_horizontal_scrollbars(cx: &mut TestAppContext) {
+    let long = "x".repeat(400);
+    let old = (0..20)
+        .map(|line| format!("line {line} {long}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10 ", "line 10 changed ");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let state = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let revealed = panel
+                .scrollbars_until
+                .get()
+                .is_some_and(|until| std::time::Instant::now() < until);
+            (panel.scrollbars_hovered.get(), revealed)
+        })
+    };
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let idle = state(cx);
+
+    cx.simulate_mouse_move(lines.center(), None, Modifiers::none());
+    settle(cx);
+    let hovered = state(cx);
+    cx.simulate_mouse_move(point(px(1.0), px(1.0)), None, Modifiers::none());
+    settle(cx);
+    let left = state(cx);
+    wheel(cx, point(px(-200.0), px(0.0)));
+    let scrolled = state(cx);
+
+    assert_eq!(idle, (false, false));
+    assert_eq!(hovered, (true, false));
+    assert_eq!(left, (false, false));
+    assert!(scrolled.1, "{scrolled:?}");
+}

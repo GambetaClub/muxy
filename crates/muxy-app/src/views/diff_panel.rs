@@ -2789,6 +2789,7 @@ fn compared(
                 panel
                     .scroll_x
                     .set((panel.scroll_x.get() - delta).clamp(px(0.0), limit));
+                model.reveal_diff_scrollbars(id, cx);
                 cx.notify();
             }),
         );
