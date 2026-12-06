@@ -131,6 +131,7 @@ shoot find-match-offscreen feature '{"file":"web/long.js","find":"changed-2-17"}
 shoot narrowest feature '{"file":"src/lib.rs","ratio":0.85,"width":1150.0}'
 shoot current-change-filler feature '{"file":"src/lib.rs","change":5}'
 shoot loading-bar feature '{"file":"gen/routes.ts"}' 0
+shoot selection-multiline feature '{"file":"src/lib.rs","selection":{"anchor":[12,4],"head":[16,10]}}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'

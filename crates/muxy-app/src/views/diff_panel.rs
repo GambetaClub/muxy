@@ -3538,10 +3538,14 @@ fn half(
             background_color: Some(color),
             ..HighlightStyle::default()
         };
-        let mut overlays: Vec<(Range<usize>, HighlightStyle)> = style
+        let selected = style
             .selection
             .filter(|selection| side.is_none() || selection.old == (source == Side::Old))
-            .and_then(|selection| selection::columns(&selection, row_index))
+            .and_then(|selection| selection::columns(&selection, row_index));
+        let past_end = selected
+            .as_ref()
+            .is_some_and(|columns| columns.end == usize::MAX);
+        let mut overlays: Vec<(Range<usize>, HighlightStyle)> = selected
             .map(|columns| {
                 (
                     selection::bytes(&lines[index], columns),
@@ -3581,7 +3585,7 @@ fn half(
             marks,
             spans.and_then(|spans| spans.get(index)),
             overlays,
-            outlines,
+            (outlines, past_end),
             strong,
             style,
             char_width,
@@ -3690,6 +3694,7 @@ fn indent_unit(lines: &[String]) -> usize {
 
 #[allow(
     clippy::too_many_arguments,
+    clippy::too_many_lines,
     reason = "Each layer of one line's highlighting"
 )]
 fn styled_line(
@@ -3697,7 +3702,7 @@ fn styled_line(
     marks: &[Range<usize>],
     spans: Option<&Spans>,
     overlays: Vec<(Range<usize>, HighlightStyle)>,
-    outlines: Vec<Range<usize>>,
+    (outlines, past_end): (Vec<Range<usize>>, bool),
     strong: Hsla,
     style: &Style,
     char_width: Pixels,
@@ -3782,6 +3787,17 @@ fn styled_line(
                 .bg(theme.fg.opacity(0.14))
         }))
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
+        .when(past_end && !style.wrap, |line| {
+            line.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(at(text.len()))
+                    .w(char_width / 2.0)
+                    .bg(theme.accent.opacity(0.35)),
+            )
+        })
         .children(outlines.into_iter().filter(|_| !style.wrap).map(|range| {
             div()
                 .absolute()
