@@ -299,6 +299,22 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(click("diff-panel-previous-change"), Some(0));
     assert_eq!(click("diff-panel-previous-change"), Some(2));
     assert_eq!(click("diff-panel-next-change"), Some(0));
+    assert!(shown(cx, "diff-panel-counter: 1 of 3").is_some());
+
+    let code = shown(cx, "diff-row-1-new-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    let press = |cx: &mut VisualTestContext, keys: &str| {
+        cx.simulate_keystrokes(keys);
+        settle(cx);
+        view.read_with(cx, |model, _| {
+            model.tab(tab).and_then(|tab| tab.diff.change)
+        })
+    };
+    assert_eq!(press(cx, "alt-f5"), Some(1));
+    assert!(shown(cx, "diff-panel-counter: 2 of 3").is_some());
+    assert_eq!(press(cx, "shift-alt-f5"), Some(0));
+    assert_eq!(press(cx, "shift-alt-f5"), Some(2));
+    assert!(shown(cx, "diff-panel-counter: 3 of 3").is_some());
 }
 
 #[gpui::test]
@@ -781,16 +797,12 @@ fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
         });
         settle(cx);
     };
-    let scrolled = |cx: &mut VisualTestContext| {
-        view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get())
-    };
     let shows_column = |cx: &mut VisualTestContext, column: f32| {
         let text = shown(cx, "diff-row-5-new-text").expect("long line");
         let x = text.left() + advance(cx, "diff-row-5-new", 313.0) * column;
         let lines = shown(cx, "diff-panel-lines").expect("lines");
         x > lines.left() && x < lines.right()
     };
-    let width = advance(cx, "diff-row-0-old", 6.0);
     let code = shown(cx, "diff-row-0-new-code").expect("code");
     cx.simulate_click(code.center(), Modifiers::none());
     settle(cx);
@@ -811,14 +823,26 @@ fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
     let label = shown(cx, "diff-move-label-0-old").expect("moved label");
     cx.simulate_click(label.center(), Modifiers::none());
     settle(cx);
-    let jumped = scrolled(cx);
+    let target = view.read_with(cx, |model, _| {
+        let FileContent::Ready(file) = &model.diff_panels[&tab].file else {
+            panic!("diff not ready");
+        };
+        file.comparison
+            .side_by_side
+            .iter()
+            .position(|row| row.new == Some(30))
+            .expect("moved row")
+    });
+    let pane = shown(cx, &format!("diff-half-{target}-new")).expect("moved row");
+    let text = shown(cx, &format!("diff-row-{target}-new-text")).expect("moved text");
+    let landed = text.left() + advance(cx, &format!("diff-row-{target}-new"), 309.0) * 300.0;
 
     assert_eq!(found, (true, true));
     assert_eq!(change, Some(0));
     assert!(stepped);
     assert!(
-        jumped > px(0.0) && jumped < width * 300.0,
-        "{jumped:?} for 300 columns of {width:?}"
+        landed > pane.left() && landed < pane.right(),
+        "moved code at {landed:?}, pane {pane:?}"
     );
 }
 
@@ -1045,4 +1069,99 @@ fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
         start > lines.center().x && start < lines.right(),
         "needle at {start:?}, pane {lines:?}"
     );
+}
+
+#[gpui::test]
+fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
+    cx: &mut TestAppContext,
+) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 2\n", "line needle\n");
+    let settings = DiffSettings {
+        expanded: true,
+        find: Some("needle".into()),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    let find = shown(cx, "diff-find").expect("find widget");
+    let first = shown(cx, "diff-half-0-new").expect("first row");
+    assert!(first.top() >= find.bottom(), "{first:?} under {find:?}");
+
+    wheel(cx, point(px(0.0), px(-800.0)));
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let top = (0..300)
+        .filter_map(|row| shown(cx, &format!("diff-half-{row}-new")))
+        .map(|half| half.top())
+        .fold(lines.bottom(), Pixels::min);
+    assert!(top <= lines.top(), "first row at {top:?} in {lines:?}");
+}
+
+#[gpui::test]
+fn a_restored_change_on_the_last_line_shows_above_the_bottom(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 299\n", "line last\n");
+    let settings = DiffSettings {
+        expanded: true,
+        change: Some(0),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let row = shown(cx, "diff-half-299-new").expect("changed row");
+    assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
+}
+
+#[gpui::test]
+fn clicking_the_hidden_lines_controls_reveals_lines_above_below_and_all(cx: &mut TestAppContext) {
+    let old = (0..100)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 0\n", "line zero\n")
+        .replace("line 99\n", "line ninety-nine\n");
+    let (view, tab, cx) = opened(cx, &old, &new, DiffSettings::default());
+    let hidden = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let regions: Vec<_> = panel
+                .hidden
+                .iter()
+                .map(|region| (region.start, region.end))
+                .collect();
+            (regions, panel.list.item_count())
+        })
+    };
+    let click = |cx: &mut VisualTestContext, selector: &str| {
+        let control = shown(cx, selector).expect(selector).center();
+        cx.simulate_click(control, Modifiers::none());
+        settle(cx);
+    };
+    let below = |cx: &mut VisualTestContext, bar: &str, rows_above: usize| {
+        let bar = shown(cx, bar).expect("hidden lines bar");
+        let above = shown(cx, &format!("diff-half-{}-new", rows_above - 1)).expect("row above");
+        above.bottom() <= bar.top()
+    };
+    assert_eq!(hidden(cx), (vec![(4, 96)], 9));
+    assert!(below(cx, "diff-reveal-all-4", 4));
+
+    click(cx, "diff-reveal-below-4");
+    assert_eq!(hidden(cx), (vec![(4, 76)], 29));
+    assert!(below(cx, "diff-reveal-all-4", 4));
+
+    click(cx, "diff-reveal-above-4");
+    assert_eq!(hidden(cx), (vec![(24, 76)], 49));
+    assert!(below(cx, "diff-reveal-all-24", 24));
+
+    click(cx, "diff-reveal-all-24");
+    assert_eq!(hidden(cx), (vec![], 100));
 }

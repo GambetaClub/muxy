@@ -149,6 +149,9 @@ fn headed(panel: Option<&DiffPanel>, body: AnyElement, model: &AppModel) -> AnyE
         .size_full()
         .child(
             bar(model)
+                .when(loading, |header| {
+                    header.child(div().flex_none().size(model.metrics.control_small()))
+                })
                 .children(folder.map(|folder| {
                     div()
                         .min_w_0()
@@ -172,7 +175,7 @@ fn busy(model: &AppModel) -> AnyElement {
         .bottom_0()
         .h(px(2.0))
         .overflow_hidden()
-        .bg(model.theme.accent.opacity(0.25))
+        .bg(model.theme.accent.opacity(0.4))
         .child(
             div()
                 .absolute()
@@ -183,7 +186,7 @@ fn busy(model: &AppModel) -> AnyElement {
                 .with_animation(
                     "diff-panel-busy",
                     gpui::Animation::new(std::time::Duration::from_millis(1400)).repeat(),
-                    |bar, delta| bar.left(gpui::relative(delta * 1.3 - 0.3)),
+                    |bar, delta| bar.left(gpui::relative((delta + 0.5).fract() * 1.3 - 0.3)),
                 ),
         )
         .into_any_element()
@@ -1315,7 +1318,7 @@ fn file_body(
             |toolbar, counter| {
                 toolbar.child(
                     div()
-                        .debug_selector(|| "diff-panel-counter".into())
+                        .debug_selector(|| format!("diff-panel-counter: {counter}"))
                         .flex_none()
                         .ml(model.metrics.spacing3())
                         .min_w(counter_width(count.unwrap_or(0), model.metrics))
@@ -1499,7 +1502,7 @@ fn file_body(
                     } else {
                         tr!("Actual Size")
                     },
-                    tab.diff.image_actual,
+                    tab.diff.image_zoomed,
                     model,
                     move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::ImageSize, cx),
                     cx,
@@ -1615,6 +1618,7 @@ fn find_bar(
             whole_word: Some(tab.diff.find_word),
             regex: Some(tab.diff.find_regex),
             floating: true,
+            steppable: total > 0,
             no_results: total == 0
                 && tab
                     .diff
@@ -1707,7 +1711,7 @@ fn binary_body(
                         &label,
                         side.as_ref()?,
                         before,
-                        tab.diff.image_actual.then_some(zoom),
+                        tab.diff.image_zoomed.then_some(zoom),
                         panel,
                         model,
                     ))
@@ -1875,7 +1879,7 @@ fn image_pane(
     label: &SharedString,
     version: &crate::model::diff_panel::Version,
     before: Option<&crate::model::diff_panel::Version>,
-    actual: Option<u32>,
+    zoom: Option<u32>,
     panel: &DiffPanel,
     model: &AppModel,
 ) -> gpui::Div {
@@ -1884,12 +1888,12 @@ fn image_pane(
     let mut caption = image_caption(version, before);
     let room = image_room(panel, model);
     let picture = version.image.as_ref().map(|(image, (width, height))| {
-        let zoomed = actual
+        let zoomed = zoom
             .filter(|zoom| *zoom > 1)
             .and_then(|zoom| Some((zoom, version.zoomed(zoom * 2)?)));
         let (scale, source) = match zoomed {
             Some((zoom, zoomed)) => (zoom as f32, gpui::ImageSource::from(zoomed)),
-            None if actual.is_some() => (1.0, gpui::ImageSource::from(image.clone())),
+            None if zoom.is_some() => (1.0, gpui::ImageSource::from(image.clone())),
             None => (
                 fit_scale(room, (*width, *height)).min(1.0),
                 gpui::ImageSource::from(image.clone()),
@@ -2341,6 +2345,7 @@ fn perf_scroll(list: gpui::ListState, frames: u32, window: &mut Window) {
         perf_mark("scrolled");
         return;
     }
+    perf_mark("frame");
     list.scroll_by(px(120.0));
     window.refresh();
     window.on_next_frame(move |window, _| perf_scroll(list, frames - 1, window));
@@ -2350,7 +2355,7 @@ fn perf_mark(stage: &str) {
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
-        .as_millis();
+        .as_micros();
     let _ = std::io::Write::write_fmt(
         &mut std::io::stderr(),
         format_args!("diff-perf {stage} {at}\n"),
@@ -2580,16 +2585,31 @@ fn compared(
         cx.defer(move |cx| {
             let _ = entity.update(cx, |model, cx| model.reveal_diff_match(id, cx));
         });
+    } else if first
+        && let Some(start) = tab
+            .diff
+            .change
+            .and_then(|change| change_start(&lines, change))
+    {
+        let (entity, list) = (cx.entity().downgrade(), panel.list.clone());
+        cx.defer(move |cx| {
+            list.scroll_to(ListOffset {
+                item_ix: start.saturating_sub(compare::CONTEXT),
+                offset_in_item: px(0.0),
+            });
+            let _ = entity.update(cx, |_, cx| cx.notify());
+        });
     }
     perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
-    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
+    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(4.0);
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "A few rows under the find widget"
     )]
     let covered = (find_height / style.height).ceil() as usize;
+    let scrolled = -panel.list.scroll_px_offset_for_scrollbar().y;
     let under_find = finding
         && style
             .found
@@ -2660,16 +2680,37 @@ fn compared(
         if !item_style.banner(&item_view, row.1, inline) {
             return line.into_any_element();
         }
+        let through = row.1.change.is_some()
+            && row.1.change == item_style.change
+            && index
+                .checked_sub(1)
+                .and_then(|above| lines.get(above))
+                .is_some_and(
+                    |above| matches!(above, Line::Row(_, above) if above.change == row.1.change),
+                );
+        let current = |half: gpui::Div| {
+            half.relative().when(through, |half| {
+                half.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .bottom_0()
+                        .w(px(2.0))
+                        .bg(item_style.theme.accent),
+                )
+            })
+        };
         let labelled = |side, filler: bool| {
             let label = banner(Some(side));
-            div()
+            current(div())
                 .when(label.is_none() && filler, |half| {
                     half.bg(pattern_slash(item_style.theme.diff.hatch, 1.5, 5.0))
                 })
                 .children(label)
         };
         let banners = if inline {
-            div().flex().w_full().children(banner(None))
+            current(div().flex().w_full()).children(banner(None))
         } else {
             div()
                 .flex()
@@ -2693,7 +2734,13 @@ fn compared(
         } else {
             px(muxy_ui::scrollbar::WIDTH) + m.spacing2()
         })
-    .when(under_find, |lines| lines.pt(find_height));
+    .when(finding, |lines| {
+        lines.pt(if under_find {
+            find_height
+        } else {
+            (find_height - scrolled).max(px(0.0))
+        })
+    });
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
@@ -3883,7 +3930,23 @@ fn half(
                         .when(style.wrap, Styled::w_full)
                         .when(!style.wrap, |code| code.flex().ml(-scroll_x))
                         .children(code),
-                ),
+                )
+                .when(side == Some(Side::Old) && !style.wrap, |code| {
+                    let edge = background.unwrap_or(theme.bg);
+                    code.relative().child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .right_0()
+                            .w(m.spacing3())
+                            .bg(gpui::linear_gradient(
+                                90.0,
+                                gpui::linear_color_stop(edge.opacity(0.0), 0.0),
+                                gpui::linear_color_stop(edge, 1.0),
+                            )),
+                    )
+                }),
         )
 }
 

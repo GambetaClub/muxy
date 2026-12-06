@@ -429,6 +429,7 @@ pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option
             regex: None,
             floating: false,
             no_results: false,
+            steppable: true,
             theme: &find.theme,
             metrics: find.metrics,
         },
@@ -447,6 +448,10 @@ pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option
     ))
 }
 
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is one toggle or state the bar shows"
+)]
 pub(crate) struct FindBar<'a> {
     pub(crate) id: &'static str,
     pub(crate) label: gpui::SharedString,
@@ -457,6 +462,7 @@ pub(crate) struct FindBar<'a> {
     pub(crate) regex: Option<bool>,
     pub(crate) floating: bool,
     pub(crate) no_results: bool,
+    pub(crate) steppable: bool,
     pub(crate) theme: &'a Theme,
     pub(crate) metrics: Metrics,
 }
@@ -622,21 +628,42 @@ pub(crate) fn find_bar<V: 'static>(
         }))
         .child(
             div()
+                .min_w(metrics.scaled(72.0))
                 .max_w(metrics.scaled(140.0))
                 .truncate()
                 .text_size(metrics.font_caption())
-                .text_color(theme.fg_muted)
+                .text_color(if bar.no_results {
+                    theme.diff.removed
+                } else {
+                    theme.fg_muted
+                })
                 .child(muxy_ui::accessibility::label("find-counter", bar.counter)),
         )
         .child(
-            button("find-previous", Icon::ChevronUp, tr!("Previous match"))
-                .shortcut(key_for(&FindPrevious, cx))
-                .on_click(cx.listener(move |view, _, window, cx| previous(view, true, window, cx))),
+            div()
+                .when(!bar.steppable, |arrows| arrows.opacity(0.4))
+                .child(
+                    button("find-previous", Icon::ChevronUp, tr!("Previous match"))
+                        .shortcut(key_for(&FindPrevious, cx))
+                        .when(bar.steppable, |button| {
+                            button.on_click(cx.listener(move |view, _, window, cx| {
+                                previous(view, true, window, cx);
+                            }))
+                        }),
+                ),
         )
         .child(
-            button("find-next", Icon::ChevronDown, tr!("Next match"))
-                .shortcut(key_for(&FindNext, cx))
-                .on_click(cx.listener(move |view, _, window, cx| step(view, false, window, cx))),
+            div()
+                .when(!bar.steppable, |arrows| arrows.opacity(0.4))
+                .child(
+                    button("find-next", Icon::ChevronDown, tr!("Next match"))
+                        .shortcut(key_for(&FindNext, cx))
+                        .when(bar.steppable, |button| {
+                            button.on_click(cx.listener(move |view, _, window, cx| {
+                                step(view, false, window, cx);
+                            }))
+                        }),
+                ),
         )
         .child(
             button("find-close", Icon::X, tr!("Close search"))
