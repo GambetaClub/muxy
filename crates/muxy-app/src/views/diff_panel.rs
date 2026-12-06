@@ -2518,6 +2518,7 @@ fn compared(
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
+    let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
     let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
     #[allow(
         clippy::cast_possible_truncation,
@@ -2622,9 +2623,12 @@ fn compared(
             .into_any_element()
     })
     .size_full()
-    .when(!style.wrap, |lines| {
-        lines.pb(px(muxy_ui::scrollbar::WIDTH) + m.spacing2())
-    })
+    .pb(beyond_last_line
+        + if style.wrap {
+            px(0.0)
+        } else {
+            px(muxy_ui::scrollbar::WIDTH) + m.spacing2()
+        })
     .when(under_find, |lines| lines.pt(find_height));
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {

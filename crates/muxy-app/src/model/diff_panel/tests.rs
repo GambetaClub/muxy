@@ -1000,3 +1000,25 @@ fn the_files_list_of_two_files_opens_two_rows_tall(cx: &mut TestAppContext) {
     let rows = ((list.size.height - px(2.0)) / row.size.height).round();
     assert!((rows - 2.0).abs() < 0.01, "{list:?} with rows of {row:?}");
 }
+
+#[gpui::test]
+fn stepping_to_a_change_on_the_last_line_scrolls_it_past_the_bottom(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 299\n", "line last\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let next = shown(cx, "diff-panel-next-change").expect("next change");
+
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let row = shown(cx, "diff-half-299-new").expect("changed row");
+    assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
+}
