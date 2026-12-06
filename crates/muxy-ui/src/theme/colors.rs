@@ -117,7 +117,8 @@ impl Theme {
             alpha -= 0.02;
         }
         let list_selected = fill(alpha);
-        let listed = |color: Rgba| readable(color.into(), &[bg.into(), list_selected]);
+        let raised = blend(with_alpha(fg, 0.08).into(), bg.into());
+        let listed = |color: Rgba| readable(color.into(), &[bg.into(), list_selected, raised]);
 
         let mut theme = Self {
             bg: bg.into(),
@@ -365,6 +366,11 @@ mod tests {
             assert!(
                 field >= 3.0,
                 "{name}: a find field with no results has a border contrast of {field}"
+            );
+            let label = contrast(diff.removed, theme.raised());
+            assert!(
+                label >= 4.5,
+                "{name}: the find widget's no-results label has contrast {label}"
             );
             for status in [diff.modified, diff.added, diff.removed, diff.renamed] {
                 for background in [theme.bg, theme.list_selected] {

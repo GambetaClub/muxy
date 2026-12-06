@@ -1618,6 +1618,7 @@ fn find_bar(
             whole_word: Some(tab.diff.find_word),
             regex: Some(tab.diff.find_regex),
             floating: true,
+            steppable: total > 0,
             no_results: total == 0
                 && tab
                     .diff
