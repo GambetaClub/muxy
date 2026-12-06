@@ -2380,6 +2380,7 @@ fn compared(
     let key_hit = hit.clone();
     let focus = panel.code_focus.clone();
     let down_hit = hit.clone();
+    let menu_hit = hit.clone();
     let dragging = Rc::clone(&panel.dragging);
     let drag_entity = cx.entity().downgrade();
     let container = div()
@@ -2409,6 +2410,35 @@ fn compared(
                     }
                     model.select_diff(id, at, event.click_count, event.modifiers.shift, cx);
                 }
+            }),
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |model, event: &gpui::MouseDownEvent, window, cx| {
+                let line = menu_hit.line_at(event.position);
+                let copy = Item::action(tr!("Copy"), Command::DiffCopy(id));
+                let open = line.map(|line| {
+                    let item = Item::action(
+                        tr!("Open File at This Line"),
+                        Command::DiffOpenLine(id, line),
+                    )
+                    .separated();
+                    if model.diff_file_location(id).is_some() {
+                        item
+                    } else {
+                        item.disabled()
+                    }
+                });
+                let items = std::iter::once(if model.diff_selection_text(id).is_some() {
+                    copy
+                } else {
+                    copy.disabled()
+                })
+                .chain([Item::action(tr!("Select All"), Command::DiffSelectAll(id))])
+                .chain(open)
+                .collect();
+                model.open_menu(items, event.position, window, cx);
+                cx.stop_propagation();
             }),
         )
         .on_action(
@@ -2797,8 +2827,12 @@ impl Hit {
         found
     }
 
-    fn line_number_at(&self, position: gpui::Point<Pixels>, window: &Window) -> Option<u32> {
+    fn line_at(&self, position: gpui::Point<Pixels>) -> Option<u32> {
         let (index, _) = self.item(position.y)?;
+        Some(compare::file_line(&self.lines, index))
+    }
+
+    fn line_number_at(&self, position: gpui::Point<Pixels>, window: &Window) -> Option<u32> {
         let bounds = self.bounds.get();
         let char_width = self.style.char_width(window);
         let numbers = self.style.numbers(char_width, self.inline);
@@ -2809,7 +2843,7 @@ impl Hit {
         } else {
             x < numbers || (x > left && x < left + px(1.0) + numbers)
         };
-        in_numbers.then(|| compare::file_line(&self.lines, index))
+        in_numbers.then(|| self.line_at(position)).flatten()
     }
 
     #[allow(

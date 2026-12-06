@@ -387,6 +387,33 @@ fn dragging_across_three_lines_copies_only_that_side(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_right_click_menu_selects_all_and_copies(cx: &mut TestAppContext) {
+    let (view, _, cx) = selection_fixture(cx);
+    let menu = |cx: &mut VisualTestContext| {
+        let at = column(cx, 2, "old", 1.0);
+        cx.simulate_mouse_down(at, gpui::MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, gpui::MouseButton::Right, Modifiers::none());
+        settle(cx);
+        assert!(view.read_with(cx, |model, _| matches!(
+            model.overlay,
+            Some(crate::model::Overlay::Menu(_))
+        )));
+    };
+
+    menu(cx);
+    let all = cx.debug_bounds("menu-item-1").expect("Select All");
+    cx.simulate_click(all.center(), Modifiers::none());
+    settle(cx);
+    menu(cx);
+    let copy = cx.debug_bounds("menu-item-0").expect("Copy");
+    cx.simulate_click(copy.center(), Modifiers::none());
+    settle(cx);
+
+    let copied = cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert!(copied.is_some_and(|text| text.lines().count() > 3));
+}
+
+#[gpui::test]
 fn double_clicking_selects_the_word_under_the_pointer(cx: &mut TestAppContext) {
     let (view, tab, cx) = selection_fixture(cx);
     let position = column(cx, 2, "new", 10.0);

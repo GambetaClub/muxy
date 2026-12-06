@@ -1337,6 +1337,7 @@
 "Open" = "Open";
 "Open %@ with…" = "Open %@ with…";
 "Open File" = "Open File";
+"Open File at This Line" = "Open File at This Line";
 "Open File: no editor found" = "Open File: no editor found";
 "Open File: the file is on another computer" = "Open File: the file is on another computer";
 "Open File: the file was deleted on this branch" = "Open File: the file was deleted on this branch";
