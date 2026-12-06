@@ -2302,6 +2302,61 @@ fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
     }
 }
 
+fn perf_probe(
+    view: &FileView,
+    list: &gpui::ListState,
+    window: gpui::AnyWindowHandle,
+    cx: &mut Context<AppModel>,
+) {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    thread_local! {
+        static STAGE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    }
+    if !*ENABLED.get_or_init(|| {
+        std::env::var("MUXY_DIFF_PERF").is_ok_and(|value| value == "1")
+            && std::env::var_os("MUXY_DIR").is_some()
+    }) {
+        return;
+    }
+    let stage = STAGE.get();
+    if stage == 0 {
+        perf_mark("painted");
+        STAGE.set(1);
+    }
+    if stage <= 1 && view.spans.is_some() {
+        perf_mark("highlighted");
+        STAGE.set(2);
+        let list = list.clone();
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| perf_scroll(list, 600, window));
+        });
+    }
+}
+
+fn perf_scroll(list: gpui::ListState, frames: u32, window: &mut Window) {
+    if frames == 600 {
+        perf_mark("scrolling");
+    }
+    if frames == 0 {
+        perf_mark("scrolled");
+        return;
+    }
+    list.scroll_by(px(120.0));
+    window.refresh();
+    window.on_next_frame(move |window, _| perf_scroll(list, frames - 1, window));
+}
+
+fn perf_mark(stage: &str) {
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let _ = std::io::Write::write_fmt(
+        &mut std::io::stderr(),
+        format_args!("diff-perf {stage} {at}\n"),
+    );
+}
+
 fn sync_list(
     panel: &DiffPanel,
     view: &FileView,
@@ -2519,6 +2574,7 @@ fn compared(
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
+    perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
     let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
     #[allow(
