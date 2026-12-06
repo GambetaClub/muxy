@@ -4,10 +4,11 @@
 # frame time while it scrolls 600 frames, time from launch to the first painted rows and to the
 # highlighted rows, and terminal echo round-trip with the panel closed and open while a file in the
 # worktree changes every 100 ms. FAIL when the scroll p95 exceeds 8.3 ms.
-# MUXY_DIFF_PERF=1 (with MUXY_DIR set) makes the app print "diff-perf <stage> <epoch ms>" to stderr
+# MUXY_DIFF_PERF=1 (with MUXY_DIR set) makes the app print "diff-perf <stage> <epoch µs>" to stderr
 # and scroll the shown diff by itself once it is highlighted; without it the app does neither.
 # Frame times are gpui's own "frame duration" lines (ZED_MEASUREMENTS=1): the time to draw and
-# present one frame, not the interval between frames.
+# present one frame. Frame intervals are the time between the app's own per-frame scroll steps, so a
+# dropped frame shows as an interval of two or more refreshes.
 . "$(dirname "$0")/diff-lib.sh"
 log="$MUXY_DIR/app.log"
 
@@ -47,21 +48,28 @@ lines = open(sys.argv[1], errors="replace").read().splitlines()
 started = int(sys.argv[2])
 marks = {}
 frames = []
+steps = []
 units = {"s": 1000.0, "ms": 1.0, "µs": 0.001, "ns": 0.000001}
 for line in lines:
     mark = re.match(r"diff-perf (\w+) (\d+)", line)
     if mark:
-        marks[mark[1]] = int(mark[2])
+        marks[mark[1]] = int(mark[2]) / 1000
+        if mark[1] == "frame":
+            steps.append(marks["frame"])
         continue
     frame = re.match(r"frame duration: ([\d.]+)(s|ms|µs|ns)$", line)
     if frame and "scrolling" in marks and "scrolled" not in marks:
         frames.append(float(frame[1]) * units[frame[2]])
+pick = lambda values, share: values[min(len(values) - 1, int(len(values) * share))]
 frames.sort()
-pick = lambda share: frames[min(len(frames) - 1, int(len(frames) * share))]
-p95 = pick(0.95)
-print(f"scroll frames: {len(frames)}, p50 {pick(0.5):.2f} ms, p95 {p95:.2f} ms, p99 {pick(0.99):.2f} ms")
-print(f"launch to first painted rows: {marks['painted'] - started} ms")
-print(f"launch to highlighted rows: {marks['highlighted'] - started} ms")
+p95 = pick(frames, 0.95)
+print(f"scroll frames: {len(frames)}, p50 {pick(frames, 0.5):.2f} ms, p95 {p95:.2f} ms, p99 {pick(frames, 0.99):.2f} ms")
+gaps = sorted(later - earlier for earlier, later in zip(steps, steps[1:]))
+refresh = pick(gaps, 0.5)
+late = sum(gap > refresh * 1.5 for gap in gaps)
+print(f"frame intervals: {len(gaps)}, p50 {refresh:.2f} ms, p95 {pick(gaps, 0.95):.2f} ms, max {gaps[-1]:.2f} ms, {late} over 1.5 x p50")
+print(f"launch to first painted rows: {marks['painted'] - started:.0f} ms")
+print(f"launch to highlighted rows: {marks['highlighted'] - started:.0f} ms")
 sys.exit(0 if frames and p95 <= 8.3 else 1)
 PY
 quit
@@ -84,4 +92,6 @@ kill "$toucher" 2>/dev/null; wait "$toucher" 2>/dev/null
 [ $status -eq 0 ] || die "echo with the panel open failed"
 echo "echo round trip, panel open and refreshing: $open"
 quit
-[ "${scroll:-PASS}" = PASS ] && verdict PASS "scroll p95 within 8.3 ms" || verdict FAIL "scroll p95 over 8.3 ms"
+[ "${scroll:-PASS}" = PASS ] && { echo "PASS: scroll p95 within 8.3 ms"; exit 0; }
+echo "FAIL: scroll p95 over 8.3 ms"
+exit 1

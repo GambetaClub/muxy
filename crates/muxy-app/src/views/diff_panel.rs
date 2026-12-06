@@ -2345,6 +2345,7 @@ fn perf_scroll(list: gpui::ListState, frames: u32, window: &mut Window) {
         perf_mark("scrolled");
         return;
     }
+    perf_mark("frame");
     list.scroll_by(px(120.0));
     window.refresh();
     window.on_next_frame(move |window, _| perf_scroll(list, frames - 1, window));
@@ -2354,7 +2355,7 @@ fn perf_mark(stage: &str) {
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
-        .as_millis();
+        .as_micros();
     let _ = std::io::Write::write_fmt(
         &mut std::io::stderr(),
         format_args!("diff-perf {stage} {at}\n"),
