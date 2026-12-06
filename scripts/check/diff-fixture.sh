@@ -102,6 +102,10 @@ py_new = "def area(width, height):\n\treturn width * height   \n\n\ndef label(na
 long_old = "".join(f"export const row{n} = [" + ", ".join(f"'item-{n}-{k}'" for k in range(30)) + "];\n" for n in range(6))
 long_new = long_old.replace("'item-2-17'", "'changed-2-17'").replace("'item-4-3'", "'item-4-three'")
 
+engine_steps = "".join(f"        total += self.speed * {n};\n" for n in range(40))
+engine_old = "pub struct Engine {\n    pub speed: u32,\n}\n\nimpl Engine {\n    pub fn run(&self) -> u32 {\n        let mut total = 0;\n" + engine_steps + "        total\n    }\n}\n"
+engine_new = engine_old.replace("let mut total = 0;", "let mut total = self.speed;").replace("        total\n", "        total.min(u32::MAX / 2)\n")
+
 gen_old = "".join(f"export const OLD_{n} = {n};\n" for n in range(10000))
 gen_new = "".join(f"export const NEW_{n} = {n * 2};\n" for n in range(10000))
 routes_old = "".join(f"export const route{n} = '/old/{n}';\n" for n in range(600))
@@ -118,6 +122,7 @@ if stage == "base":
     put("src/lib.rs", moved + "\n" + "\n".join(body) + "\n")
     put("web/app.ts", ts_old)
     put("tools/format.py", py_old)
+    put("src/engine.rs", engine_old)
     put("src/old_module.rs", "pub fn legacy() -> u8 {\n    7\n}\n")
     put("src/utils/helpers.rs", "pub fn shout(text: &str) -> String {\n    text.to_uppercase()\n}\n\npub fn whisper(text: &str) -> String {\n    text.to_lowercase()\n}\n")
     put("assets/data.bin", bytes(range(256)) * 4)
@@ -135,6 +140,7 @@ else:
     put("src/lib.rs", "\n".join(new_body) + "\n\n" + moved)
     put("web/app.ts", ts_new)
     put("tools/format.py", py_new)
+    put("src/engine.rs", engine_new)
     put("src/added.rs", "pub fn added() -> &'static str {\n    \"new file\"\n}\n")
     put("src/utils/strings.rs", "pub fn shout(text: &str) -> String {\n    text.to_uppercase()\n}\n\npub fn whisper(text: &str) -> String {\n    text.to_lowercase().trim().to_owned()\n}\n")
     put("assets/data.bin", bytes(reversed(range(256))) * 4)

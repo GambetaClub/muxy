@@ -82,6 +82,7 @@ shoot current-change-filler feature '{"file":"src/lib.rs","change":5}'
 shoot loading-bar feature '{"file":"gen/routes.ts"}' 0
 shoot selection-multiline feature '{"file":"src/lib.rs","selection":{"anchor":[12,4],"head":[16,10]}}'
 shoot hidden-bar-centered feature '{"file":"web/app.ts","files_closed":true}'
+shoot hidden-bar-symbol feature '{"file":"src/engine.rs"}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'
