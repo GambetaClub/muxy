@@ -361,6 +361,11 @@ mod tests {
                     "{name}: a find match outline over {under:?} has contrast {ratio}"
                 );
             }
+            let field = contrast(diff.removed, theme.raised());
+            assert!(
+                field >= 3.0,
+                "{name}: a find field with no results has a border contrast of {field}"
+            );
             for status in [diff.modified, diff.added, diff.removed, diff.renamed] {
                 for background in [theme.bg, theme.list_selected] {
                     let ratio = contrast(status, background);

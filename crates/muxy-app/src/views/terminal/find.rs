@@ -428,6 +428,7 @@ pub(crate) fn bar(pane: &TerminalPane, cx: &mut Context<TerminalPane>) -> Option
             whole_word: None,
             regex: None,
             floating: false,
+            no_results: false,
             theme: &find.theme,
             metrics: find.metrics,
         },
@@ -455,6 +456,7 @@ pub(crate) struct FindBar<'a> {
     pub(crate) whole_word: Option<bool>,
     pub(crate) regex: Option<bool>,
     pub(crate) floating: bool,
+    pub(crate) no_results: bool,
     pub(crate) theme: &'a Theme,
     pub(crate) metrics: Metrics,
 }
@@ -515,9 +517,9 @@ pub(crate) fn find_bar<V: 'static>(
                     id,
                     name,
                     icon,
-                    metrics.icon_sm(),
+                    metrics.icon_md(),
                     metrics.control_medium(),
-                    if on { theme.fg } else { theme.fg_muted },
+                    theme.fg,
                     theme.fg,
                 )
                 .tooltip(theme)
@@ -526,7 +528,11 @@ pub(crate) fn find_bar<V: 'static>(
             )
     };
     let input_focus = bar.input.read(cx).focus_handle(cx);
-    let (field_border, field_focus) = (theme.fg.opacity(0.3), theme.accent);
+    let (field_border, field_focus) = if bar.no_results {
+        (theme.diff.removed, theme.diff.removed)
+    } else {
+        (theme.fg.opacity(0.3), theme.accent)
+    };
     div()
         .id(id)
         .role(gpui::Role::Group)

@@ -1614,6 +1614,12 @@ fn find_bar(
             whole_word: Some(tab.diff.find_word),
             regex: Some(tab.diff.find_regex),
             floating: true,
+            no_results: total == 0
+                && tab
+                    .diff
+                    .find
+                    .as_ref()
+                    .is_some_and(|query| !query.is_empty()),
             theme: &model.theme,
             metrics: model.metrics,
         },
