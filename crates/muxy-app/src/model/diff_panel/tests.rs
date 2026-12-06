@@ -171,11 +171,15 @@ fn keys_scroll_the_focused_diff_by_line_page_and_to_either_end(cx: &mut TestAppC
     let down = press("down", cx);
     let page = press("pagedown", cx);
     let end = press("cmd-down", cx);
+    let top = press("cmd-up", cx);
+    let last = press("end", cx);
     let home = press("home", cx);
 
     assert!(down == (1, false) || down == (0, true), "{down:?}");
     assert!(page.0 > 20, "{page:?}");
     assert!(end.0 > 250, "{end:?}");
+    assert_eq!(top, (0, false));
+    assert!(last.0 > 250, "{last:?}");
     assert_eq!(home, (0, false));
 }
 
