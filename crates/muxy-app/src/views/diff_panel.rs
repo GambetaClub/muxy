@@ -3251,6 +3251,17 @@ fn half(
                     .top_0()
                     .bottom_0()
                     .w(px(2.0))
+                    .bg(theme.accent.opacity(0.5)),
+            )
+        })
+        .when(current, |half| {
+            half.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(2.0))
                     .bg(theme.accent),
             )
         })
