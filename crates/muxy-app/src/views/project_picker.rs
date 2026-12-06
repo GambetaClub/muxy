@@ -1445,7 +1445,7 @@ mod tests {
             .expect("remapped secondary confirmation");
         assert_eq!(
             confirmation_shortcut(&remapped, secondary),
-            displayed("ctrl-alt-enter")
+            displayed(preferred)
         );
         let claimed = keymap
             .with_binding(
