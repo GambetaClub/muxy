@@ -2310,11 +2310,12 @@ fn hidden_bar(
         .items_center()
         .w_full()
         .h(style.height)
-        .pl(m.spacing3())
+        .justify_center()
+        .px(m.spacing3())
         .gap(m.spacing1())
         .cursor_pointer()
-        .bg(theme.surface)
-        .hover(|bar| bar.bg(theme.fg.opacity(0.12)))
+        .bg(theme.raised())
+        .hover(|bar| bar.bg(theme.bg.blend(theme.fg.opacity(0.12))))
         .on_click(move |_, _, cx| {
             let _ = reveal_all.update(cx, |model, cx| {
                 model.reveal_diff_lines(tab, start, Reveal::All, cx);
@@ -2610,6 +2611,16 @@ fn compared(
                 model.select_all_diff(id, cx);
             }),
         )
+        .when(!inline, |container| {
+            container.child(div().absolute().inset_0().child(super::splits::split(
+                SplitOwner::DiffSides(id),
+                Vec::new(),
+                Axis::Horizontal,
+                ratio,
+                [div().into_any_element(), div().into_any_element()],
+                model,
+            )))
+        })
         .child(lines)
         .child(
             canvas(
@@ -2664,16 +2675,6 @@ fn compared(
             .absolute()
             .inset_0(),
         )
-        .when(!inline, |container| {
-            container.child(div().absolute().inset_0().child(super::splits::split(
-                SplitOwner::DiffSides(id),
-                Vec::new(),
-                Axis::Horizontal,
-                ratio,
-                [div().into_any_element(), div().into_any_element()],
-                model,
-            )))
-        })
         .child(bars)
         .on_action({
             let list = panel.list.clone();
