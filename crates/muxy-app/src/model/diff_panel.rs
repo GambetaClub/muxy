@@ -74,7 +74,7 @@ impl DiffPanel {
 
     fn collapse(&mut self, expanded: bool) {
         self.hidden = match &self.file {
-            FileContent::Ready(view) if !expanded => {
+            FileContent::Ready(view) if !expanded && !view.comparison.changes.is_empty() => {
                 compare::hidden_regions(&view.comparison.side_by_side)
             }
             _ => Vec::new(),

@@ -1270,6 +1270,7 @@
 "No agent found. Install Claude Code, Codex, or another supported agent." = "No agent found. Install Claude Code, Codex, or another supported agent.";
 "No agent sessions in this project" = "No agent sessions in this project";
 "No agents running" = "No agents running";
+"No changes" = "No changes";
 "No clients paired yet." = "No clients paired yet.";
 "No commit was created" = "No commit was created";
 "No custom commands yet." = "No custom commands yet.";

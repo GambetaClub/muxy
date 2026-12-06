@@ -1217,37 +1217,43 @@ fn file_body(
                             .child(
                                 match tab.diff.change.filter(|change| (*change as usize) < count) {
                                     Some(change) => tr!("%lld of %lld", change + 1, count),
+                                    None if count == 0 => tr!("No changes"),
                                     None if count == 1 => tr!("1 change"),
                                     None => tr!("%lld changes", count),
                                 },
                             ),
                     )
-                    .child(tool_button(
-                        "diff-panel-previous-change",
-                        Icon::ChevronUp,
-                        muxy_ui::shortcuts::tooltip_text(
-                            tr!("Previous Change"),
-                            &super::workspace::PreviousDiffChange,
-                            cx,
-                        ),
-                        false,
-                        model,
-                        move |model, _, cx| model.step_diff_change(id, false, cx),
-                        cx,
-                    ))
-                    .child(tool_button(
-                        "diff-panel-next-change",
-                        Icon::ChevronDown,
-                        muxy_ui::shortcuts::tooltip_text(
-                            tr!("Next Change"),
-                            &super::workspace::NextDiffChange,
-                            cx,
-                        ),
-                        false,
-                        model,
-                        move |model, _, cx| model.step_diff_change(id, true, cx),
-                        cx,
-                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .when(count == 0, |arrows| arrows.opacity(0.4))
+                            .child(tool_button(
+                                "diff-panel-previous-change",
+                                Icon::ChevronUp,
+                                muxy_ui::shortcuts::tooltip_text(
+                                    tr!("Previous Change"),
+                                    &super::workspace::PreviousDiffChange,
+                                    cx,
+                                ),
+                                false,
+                                model,
+                                move |model, _, cx| model.step_diff_change(id, false, cx),
+                                cx,
+                            ))
+                            .child(tool_button(
+                                "diff-panel-next-change",
+                                Icon::ChevronDown,
+                                muxy_ui::shortcuts::tooltip_text(
+                                    tr!("Next Change"),
+                                    &super::workspace::NextDiffChange,
+                                    cx,
+                                ),
+                                false,
+                                model,
+                                move |model, _, cx| model.step_diff_change(id, true, cx),
+                                cx,
+                            )),
+                    )
             },
         )
         .when(!file.binary, |toolbar| {
