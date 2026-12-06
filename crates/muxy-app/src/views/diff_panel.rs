@@ -2678,16 +2678,37 @@ fn compared(
         if !item_style.banner(&item_view, row.1, inline) {
             return line.into_any_element();
         }
+        let through = row.1.change.is_some()
+            && row.1.change == item_style.change
+            && index
+                .checked_sub(1)
+                .and_then(|above| lines.get(above))
+                .is_some_and(
+                    |above| matches!(above, Line::Row(_, above) if above.change == row.1.change),
+                );
+        let current = |half: gpui::Div| {
+            half.relative().when(through, |half| {
+                half.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .bottom_0()
+                        .w(px(2.0))
+                        .bg(item_style.theme.accent),
+                )
+            })
+        };
         let labelled = |side, filler: bool| {
             let label = banner(Some(side));
-            div()
+            current(div())
                 .when(label.is_none() && filler, |half| {
                     half.bg(pattern_slash(item_style.theme.diff.hatch, 1.5, 5.0))
                 })
                 .children(label)
         };
         let banners = if inline {
-            div().flex().w_full().children(banner(None))
+            current(div().flex().w_full()).children(banner(None))
         } else {
             div()
                 .flex()
