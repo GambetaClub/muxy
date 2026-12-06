@@ -23,10 +23,6 @@ about what a change needs.
   agents: `user-guide/settings.md`, `user-guide/keyboard-shortcuts.md`,
   `features/ai-agents.md`, `features/muxy-cli.md` and everything in
   `extensions/`.
-- CI builds and tests on macOS, Linux and Windows. A local run covers one.
-- CI runs the `scripts/check-*.py` scripts: Clippy with warnings as errors,
-  then the workspace tests. A test that runs over 60 seconds fails the run.
-- Only the Linux job checks formatting, so the macOS script does not cover
-  `cargo fmt --all`.
-- `cargo xcheck` and `cargo xtest` are aliases for the workspace Clippy and
+- There is no CI. Checks run locally on macOS before merge: `cargo xcheck` and
+  `cargo xtest`, aliases for the workspace Clippy (warnings as errors) and
   test runs.

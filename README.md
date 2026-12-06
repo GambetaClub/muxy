@@ -1,60 +1,31 @@
-<p align="center">
-  <img src="packaging/macos/AppIcon.png" alt="Gambeterm" width="128" height="128">
-</p>
+# Gambeterm
 
-<h1 align="center">Gambeterm</h1>
+Gambeterm is just a personal fork of [Muxy](https://github.com/muxy-app/muxy),
+made so it can be personalised however its owner wants. It is not a product:
+it takes no contributions and ships no releases. Muxy is used under the Apache
+License 2.0, and its credit is kept in `LICENSE` and `NOTICE`.
 
-<p align="center">Lightweight and Memory efficient terminal multiplexer built with Rust, GPUI and libghostty.</p>
-<p align="center"><a href="#install">Mac</a> | <a href="docs/user-guide/getting-started.md#windows-desktop-app">Windows</a> | <a href="docs/user-guide/getting-started.md#linux-desktop-app">Linux</a> | <a href="https://discord.gg/4eMXAmJQ2n">Discord</a></p>
+It is a macOS terminal. `muxy-server` owns the terminals and projects; the
+desktop app and the `muxy` CLI talk to it over a Unix socket. It is built and
+installed locally, with no updater and no Linux, Windows or phone builds.
 
-## Screenshots
+## Build
 
-<img height="1592" alt="image" src="https://github.com/user-attachments/assets/eca8fb92-b2f4-4a53-a25f-6f75316222af" />
+Zig 0.17.0 must be on `PATH`:
 
-## Top level features
+```bash
+cargo build -p muxy-app -p muxy-cli -p muxy-server --release
+```
 
-- Background sessions
-- Remote sessions
-- Split panes
-- Git worktrees
-- Extensions
-- AI coding agent integrations
-- 490+ themes
-- TUI
+## Check
+
+```bash
+cargo xcheck
+cargo xtest
+```
 
 ## Install
 
-The desktop app runs on macOS 14 or newer, on Apple Silicon or Intel.
-
-```bash
-brew install --cask muxy-app/tap/muxy
-```
-
-Or download the DMG for your Mac from the [latest release](https://github.com/muxy-app/muxy/releases/latest).
-
-On **Windows 11**, download the portable ZIP for x64 or ARM64, extract it and
-run `muxy-app.exe`. See the [Windows guide](docs/user-guide/getting-started.md#windows-desktop-app)
-for stable and beta downloads, checksums and manual updates.
-
-On **Ubuntu 24.04**, use the [quick installer](docs/user-guide/getting-started.md#quick-installer-with-in-app-updates)
-for the latest stable release and in-app updates, or download a **`.deb`** or
-**AppImage** from the [latest release](https://github.com/muxy-app/muxy/releases/latest).
-The [Linux section](docs/user-guide/getting-started.md#linux-desktop-app) covers all
-three formats. See [Beta builds](docs/user-guide/getting-started.md#beta) for beta
-installs. Linux support is experimental, targeting x86_64 and ARM64.
-
-The `muxy` CLI and server also run on their own, on macOS and Linux:
-
-```bash
-brew install muxy-app/tap/muxy-cli
-```
-
-See [Getting started](docs/user-guide/getting-started.md) for the install script, upgrading from 1.x, and beta builds.
-
-## Documentation
-
-See [docs](https://muxy.app/docs).
-
-## License
-
-[Apache 2.0](LICENSE). Code contributed before the switch from MIT remains under the MIT License; see [NOTICE](NOTICE).
+`package_app` in `scripts/build-install.py` builds the signed `Gambeterm.app`
+from the release binaries, with an Apple Development identity and without
+notarization.
