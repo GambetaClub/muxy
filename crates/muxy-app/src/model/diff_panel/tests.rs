@@ -451,6 +451,15 @@ fn find_in_the_diff_counts_matches_and_reveals_one_in_a_folded_region(cx: &mut T
         assert_eq!(model.diff_matches(tab).map(|found| found.len()), Some(1));
         assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find_match), Some(0));
     });
+    view.update(cx, |model, cx| {
+        model.toggle_diff_find(tab, crate::views::terminal::find::FindOption::Regex, cx);
+    });
+    settle(cx);
+    view.read_with(cx, |model, _| {
+        let settings = &model.tab(tab).expect("tab").diff;
+        assert!(settings.find_regex);
+        assert_eq!(settings.find_match, Some(0));
+    });
     cx.simulate_keystrokes("escape");
     settle(cx);
     view.update_in(cx, |model, window, cx| {

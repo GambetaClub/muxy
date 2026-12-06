@@ -1327,6 +1327,12 @@ fn find_bar(
         .find_match
         .filter(|current| (*current as usize) < total)
         .map(|current| current as usize + 1);
+    if total > 0 && current.is_none() {
+        let entity = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            let _ = entity.update(cx, |model, cx| model.step_diff_find(id, false, cx));
+        });
+    }
     let counter = match current {
         _ if total == 0 => tr!("No results"),
         Some(current) => tr!("%lld of %lld", current, total),
