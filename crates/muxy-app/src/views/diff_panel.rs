@@ -1053,6 +1053,15 @@ fn file_row(
             };
             let focus = panel.focus.clone();
             let tiny = panel.width.get() > 0.0 && panel.width.get() < TINY_BELOW;
+            let (added, removed) = match &panel.file {
+                FileContent::Ready(view)
+                    if view.request.old_path == file.old_path
+                        && view.request.new_path == file.new_path =>
+                {
+                    view.comparison.line_counts()
+                }
+                _ => (file.added, file.removed),
+            };
             let widest = changes
                 .files
                 .iter()
@@ -1109,8 +1118,8 @@ fn file_row(
                 )
                 .children(
                     [
-                        (file.added, '+', theme.diff.added, None),
-                        (file.removed, '−', theme.diff.removed, Some(tr!("bin"))),
+                        (added, '+', theme.diff.added, None),
+                        (removed, '−', theme.diff.removed, Some(tr!("bin"))),
                     ]
                     .into_iter()
                     .filter(|_| !tiny)
@@ -1275,15 +1284,7 @@ fn file_body(
         .child(div().flex_1())
         .when(!file.binary && !compact, |toolbar| {
             let (added, removed) = shown.map_or((file.added, file.removed), |view| {
-                view.comparison
-                    .changes
-                    .iter()
-                    .fold((0, 0), |(added, removed), change| {
-                        (
-                            added + u64::from(change.new.end - change.new.start),
-                            removed + u64::from(change.old.end - change.old.start),
-                        )
-                    })
+                view.comparison.line_counts()
             });
             toolbar.child(counts(added, removed, &model.theme))
         })

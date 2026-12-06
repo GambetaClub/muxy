@@ -432,6 +432,17 @@ impl Comparison {
         Self::compute(old, new, ignore_whitespace, false)
     }
 
+    pub(crate) fn line_counts(&self) -> (u64, u64) {
+        self.changes
+            .iter()
+            .fold((0, 0), |(added, removed), change| {
+                (
+                    added + u64::from(change.new.end - change.new.start),
+                    removed + u64::from(change.old.end - change.old.start),
+                )
+            })
+    }
+
     pub(crate) fn stopped_early(&self) -> bool {
         self.moves_capped || self.align_capped
     }
