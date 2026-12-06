@@ -22,7 +22,7 @@ use crate::model::diff_panel::{
     display_path, selected,
 };
 use crate::model::diff_panel::{
-    DiffToggle, change_start, compare, lines as compare_lines, selection,
+    DiffToggle, change_start, compare, item_bounds, lead, lines as compare_lines, selection,
 };
 use muxy_app_core::DiffSelection;
 
@@ -2575,7 +2575,8 @@ fn compared(
 ) -> AnyElement {
     let m = model.metrics;
     let style = code_style(tab, panel, view, inline, model);
-    let finding = tab.diff.find.is_some() && panel.find_input.is_some();
+    let spacer = model.diff_find_space(tab.id);
+    let finding = spacer > px(0.0);
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     let first = panel.shown.borrow().is_none();
@@ -2602,25 +2603,6 @@ fn compared(
     }
     perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
-    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(4.0);
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "A few rows under the find widget"
-    )]
-    let covered = (find_height / style.height).ceil() as usize;
-    let scrolled = -panel.list.scroll_px_offset_for_scrollbar().y;
-    let under_find = finding
-        && style
-            .found
-            .as_ref()
-            .and_then(|(found, current)| found.get((*current)?))
-            .is_some_and(|found| {
-                (inline || !found.old || found.both)
-                    && lines[..covered.min(lines.len())]
-                        .iter()
-                        .any(|line| matches!(line, Line::Row(row, _) if *row == found.row))
-            });
     let entity = cx.entity().downgrade();
     let id = tab.id;
     let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
@@ -2628,7 +2610,7 @@ fn compared(
     let scroll_x = panel.scroll_x.get();
     let item_view = view.clone();
     let item_style = style.clone();
-    let lines = list(panel.list.clone(), move |index, window, _| {
+    let render = move |index: usize, window: &mut Window| {
         let row = match lines.get(index) {
             Some(Line::Row(row_index, row)) => (*row_index, row.to_owned()),
             Some(Line::Hidden(region)) => {
@@ -2726,6 +2708,14 @@ fn compared(
             .child(banners)
             .child(line)
             .into_any_element()
+    };
+    let lines = list(panel.list.clone(), move |index, window, _| {
+        let item = render(index, window);
+        if lead(index, spacer) > px(0.0) {
+            div().w_full().pt(spacer).child(item).into_any_element()
+        } else {
+            item
+        }
     })
     .size_full()
     .pb(beyond_last_line
@@ -2733,14 +2723,7 @@ fn compared(
             px(0.0)
         } else {
             px(muxy_ui::scrollbar::WIDTH) + m.spacing2()
-        })
-    .when(finding, |lines| {
-        lines.pt(if under_find {
-            find_height
-        } else {
-            (find_height - scrolled).max(px(0.0))
-        })
-    });
+        });
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
@@ -2752,6 +2735,7 @@ fn compared(
         inline,
         ratio,
         scroll_x,
+        spacer,
     };
     let ruler_strip = ruler(&hit, tab.diff.change, cx);
     let bars = scrollbars(&hit, panel, cx);
@@ -3217,6 +3201,7 @@ struct Hit {
     inline: bool,
     ratio: f32,
     scroll_x: Pixels,
+    spacer: Pixels,
 }
 
 impl Hit {
@@ -3304,7 +3289,7 @@ impl Hit {
         let top = self.list.logical_scroll_top().item_ix;
         let mut found = None;
         for index in top..self.lines.len() {
-            let Some(item) = self.list.bounds_for_item(index) else {
+            let Some(item) = item_bounds(&self.list, self.spacer, index) else {
                 break;
             };
             found = Some((index, item));
@@ -3491,9 +3476,14 @@ fn ruler(hit: &Hit, change: Option<u32>, cx: &mut Context<AppModel>) -> AnyEleme
         let share = f32::from(y - area.origin.y) / f32::from(area.size.height).max(1.0);
         let offsets = scroll_hit.offsets(window);
         let (item_ix, rows) = compare::ruler_scroll(&offsets, share, viewport_rows());
+        let skipped = if rows > 0.0 {
+            lead(item_ix, scroll_hit.spacer)
+        } else {
+            px(0.0)
+        };
         scroll_hit.list.scroll_to(ListOffset {
             item_ix,
-            offset_in_item: scroll_hit.style.height * rows,
+            offset_in_item: scroll_hit.style.height * rows + skipped,
         });
     };
     let scroll = Rc::new(scroll);
@@ -3565,7 +3555,9 @@ fn ruler(hit: &Hit, change: Option<u32>, cx: &mut Context<AppModel>) -> AnyEleme
                         return;
                     }
                     let rows = compare::ruler_offset(&offsets, top.item_ix)
-                        + f32::from(top.offset_in_item) / f32::from(paint_hit.style.height);
+                        + f32::from(
+                            (top.offset_in_item - lead(top.item_ix, paint_hit.spacer)).max(px(0.0)),
+                        ) / f32::from(paint_hit.style.height);
                     let start = y(rows);
                     let extent = (y(rows + viewport) - start).max(px(8.0));
                     window.paint_quad(

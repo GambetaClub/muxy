@@ -690,6 +690,20 @@ impl AppModel {
         });
     }
 
+    pub(crate) fn diff_find_space(&self, tab: TabId) -> Pixels {
+        let finding = self.tab(tab).is_some_and(|tab| tab.diff.find.is_some())
+            && self
+                .diff_panels
+                .get(&tab)
+                .is_some_and(|panel| panel.find_input.is_some());
+        let m = self.metrics;
+        if finding {
+            m.control_medium() + m.spacing2() * 3.0 + px(4.0)
+        } else {
+            px(0.0)
+        }
+    }
+
     pub(crate) fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
         let Some((comparison, inline)) = self.shown_diff(tab) else {
             return;
@@ -714,6 +728,7 @@ impl AppModel {
             self.reveal_diff_lines(tab, start, Reveal::All, cx);
         }
         let row_height = (self.terminal_font_size() * 1.4).round().max(1.0);
+        let spacer = self.diff_find_space(tab);
         let Some(panel) = self.diff_panels.get(&tab) else {
             return;
         };
@@ -721,6 +736,9 @@ impl AppModel {
         if let Some(index) = lines
             .iter()
             .position(|line| matches!(line, Line::Row(index, _) if *index == row))
+            .filter(|index| {
+                folded.is_some() || !fully_shown(&panel.list, spacer, *index..*index + 1)
+            })
         {
             let shown = panel.list.viewport_bounds().size.height;
             let fits = (f32::from(shown) / row_height / 2.0).max(1.0);
@@ -924,6 +942,7 @@ impl AppModel {
         let Some(current) = self.tab(tab).map(|tab| tab.diff.change) else {
             return;
         };
+        let spacer = self.diff_find_space(tab);
         let Some(panel) = self.diff_panels.get_mut(&tab) else {
             return;
         };
@@ -939,10 +958,19 @@ impl AppModel {
                 return;
             };
             if let Some(start) = change_start(&shown.lines, next) {
-                panel.list.scroll_to(gpui::ListOffset {
-                    item_ix: start.saturating_sub(compare::CONTEXT),
-                    offset_in_item: px(0.0),
-                });
+                let end = start
+                    + shown.lines[start..]
+                        .iter()
+                        .take_while(
+                            |line| matches!(line, Line::Row(_, row) if row.change == Some(next)),
+                        )
+                        .count();
+                if !fully_shown(&panel.list, spacer, start..end) {
+                    panel.list.scroll_to(gpui::ListOffset {
+                        item_ix: start.saturating_sub(compare::CONTEXT),
+                        offset_in_item: px(0.0),
+                    });
+                }
             }
             next
         };
@@ -1567,4 +1595,31 @@ impl AppModel {
         }
         cx.notify();
     }
+}
+
+pub(crate) fn lead(index: usize, spacer: Pixels) -> Pixels {
+    if index == 0 { spacer } else { px(0.0) }
+}
+
+pub(crate) fn item_bounds(
+    list: &ListState,
+    spacer: Pixels,
+    index: usize,
+) -> Option<gpui::Bounds<Pixels>> {
+    let mut bounds = list.bounds_for_item(index)?;
+    bounds.origin.y += lead(index, spacer);
+    bounds.size.height -= lead(index, spacer);
+    Some(bounds)
+}
+
+fn fully_shown(list: &ListState, spacer: Pixels, items: std::ops::Range<usize>) -> bool {
+    let viewport = list.viewport_bounds();
+    let top = item_bounds(list, spacer, items.start);
+    let bottom = items
+        .end
+        .checked_sub(1)
+        .and_then(|end| item_bounds(list, spacer, end));
+    top.zip(bottom).is_some_and(|(top, bottom)| {
+        top.top() >= viewport.top() + spacer && bottom.bottom() <= viewport.bottom()
+    })
 }
