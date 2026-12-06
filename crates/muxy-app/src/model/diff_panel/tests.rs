@@ -1111,3 +1111,49 @@ fn a_restored_change_on_the_last_line_shows_above_the_bottom(cx: &mut TestAppCon
     let row = shown(cx, "diff-half-299-new").expect("changed row");
     assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
 }
+
+#[gpui::test]
+fn clicking_the_hidden_lines_controls_reveals_lines_above_below_and_all(cx: &mut TestAppContext) {
+    let old = (0..100)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 0\n", "line zero\n")
+        .replace("line 99\n", "line ninety-nine\n");
+    let (view, tab, cx) = opened(cx, &old, &new, DiffSettings::default());
+    let hidden = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let regions: Vec<_> = panel
+                .hidden
+                .iter()
+                .map(|region| (region.start, region.end))
+                .collect();
+            (regions, panel.list.item_count())
+        })
+    };
+    let click = |cx: &mut VisualTestContext, selector: &str| {
+        let control = shown(cx, selector).expect(selector).center();
+        cx.simulate_click(control, Modifiers::none());
+        settle(cx);
+    };
+    let below = |cx: &mut VisualTestContext, bar: &str, rows_above: usize| {
+        let bar = shown(cx, bar).expect("hidden lines bar");
+        let above = shown(cx, &format!("diff-half-{}-new", rows_above - 1)).expect("row above");
+        above.bottom() <= bar.top()
+    };
+    assert_eq!(hidden(cx), (vec![(4, 96)], 9));
+    assert!(below(cx, "diff-reveal-all-4", 4));
+
+    click(cx, "diff-reveal-below-4");
+    assert_eq!(hidden(cx), (vec![(4, 76)], 29));
+    assert!(below(cx, "diff-reveal-all-4", 4));
+
+    click(cx, "diff-reveal-above-4");
+    assert_eq!(hidden(cx), (vec![(24, 76)], 49));
+    assert!(below(cx, "diff-reveal-all-24", 24));
+
+    click(cx, "diff-reveal-all-24");
+    assert_eq!(hidden(cx), (vec![], 100));
+}
