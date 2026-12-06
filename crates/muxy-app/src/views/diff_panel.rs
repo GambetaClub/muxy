@@ -149,6 +149,9 @@ fn headed(panel: Option<&DiffPanel>, body: AnyElement, model: &AppModel) -> AnyE
         .size_full()
         .child(
             bar(model)
+                .when(loading, |header| {
+                    header.child(div().flex_none().size(model.metrics.control_small()))
+                })
                 .children(folder.map(|folder| {
                     div()
                         .min_w_0()
@@ -172,7 +175,7 @@ fn busy(model: &AppModel) -> AnyElement {
         .bottom_0()
         .h(px(2.0))
         .overflow_hidden()
-        .bg(model.theme.accent.opacity(0.25))
+        .bg(model.theme.accent.opacity(0.4))
         .child(
             div()
                 .absolute()
@@ -183,7 +186,7 @@ fn busy(model: &AppModel) -> AnyElement {
                 .with_animation(
                     "diff-panel-busy",
                     gpui::Animation::new(std::time::Duration::from_millis(1400)).repeat(),
-                    |bar, delta| bar.left(gpui::relative(delta * 1.3 - 0.3)),
+                    |bar, delta| bar.left(gpui::relative((delta + 0.5).fract() * 1.3 - 0.3)),
                 ),
         )
         .into_any_element()
