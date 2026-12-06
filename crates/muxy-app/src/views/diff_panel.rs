@@ -3041,17 +3041,14 @@ fn half(
                 .take_while(|(_, found)| found.row == row_index)
             {
                 if side.is_none() || found.both || found.old == (source == Side::Old) {
-                    let highlight = if *current == Some(first + number) {
-                        HighlightStyle {
-                            underline: Some(gpui::UnderlineStyle {
-                                thickness: px(2.0),
-                                color: Some(theme.fg),
-                                wavy: false,
-                            }),
-                            ..background(theme.warning.opacity(0.65))
-                        }
+                    let (fill, text) = if *current == Some(first + number) {
+                        (theme.find_current, theme.find_current_text)
                     } else {
-                        background(theme.warning.opacity(0.4))
+                        (theme.find_match, theme.find_match_text)
+                    };
+                    let highlight = HighlightStyle {
+                        color: Some(text),
+                        ..background(fill)
                     };
                     overlays.push((found.range.clone(), highlight));
                 }
