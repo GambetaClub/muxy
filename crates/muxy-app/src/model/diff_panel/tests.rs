@@ -1022,3 +1022,27 @@ fn stepping_to_a_change_on_the_last_line_scrolls_it_past_the_bottom(cx: &mut Tes
     let row = shown(cx, "diff-half-299-new").expect("changed row");
     assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
 }
+
+#[gpui::test]
+fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
+    let old = (0..20)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 5\n", &format!("{}needle\n", "x".repeat(300)));
+    let settings = DiffSettings {
+        expanded: true,
+        find: Some("needle".into()),
+        find_match: Some(0),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    let text = shown(cx, "diff-row-5-new-text").expect("long line");
+    let start = text.left() + advance(cx, "diff-row-5-new", 306.0) * 300.0;
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    assert!(
+        start > lines.center().x && start < lines.right(),
+        "needle at {start:?}, pane {lines:?}"
+    );
+}

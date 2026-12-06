@@ -2573,7 +2573,14 @@ fn compared(
     let finding = tab.diff.find.is_some() && panel.find_input.is_some();
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
+    let first = panel.shown.borrow().is_none();
     sync_list(panel, view, inline, &lines, tab.diff.change);
+    if first && finding {
+        let (entity, id) = (cx.entity().downgrade(), tab.id);
+        cx.defer(move |cx| {
+            let _ = entity.update(cx, |model, cx| model.reveal_diff_match(id, cx));
+        });
+    }
     perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
     let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
