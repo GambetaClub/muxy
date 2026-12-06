@@ -2937,6 +2937,21 @@ impl AppModel {
                 _ => return false,
             };
             self.drag_diff_selection(tab, head[0], head[1], cx);
+            if let Some(index) = hit
+                .lines
+                .iter()
+                .position(|line| matches!(line, Line::Row(row, _) if *row == head[0]))
+            {
+                list.scroll_to_reveal_item(index);
+            }
+            let rows = rows(&hit.view, hit.inline);
+            if let Some(row) = rows.get(head[0] as usize) {
+                let text = selection::text(&hit.view.comparison, *row, selection.old, hit.inline)
+                    .unwrap_or_default();
+                let at = head[1] as usize;
+                let bytes = selection::bytes(text, at..at);
+                self.scroll_diff_to_columns(tab, (head[0], selection.old, bytes), window, cx);
+            }
             return true;
         }
         let step = hit.style.char_width(window) * 4.0;

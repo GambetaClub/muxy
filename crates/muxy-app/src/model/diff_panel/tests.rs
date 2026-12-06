@@ -779,3 +779,50 @@ fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut Te
         "needle at {start:?}..{end:?}, pane {lines:?}"
     );
 }
+
+#[gpui::test]
+fn extending_the_selection_with_shift_and_arrows_keeps_its_head_in_view(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let old = old.replace("line 60\n", &format!("line 60 {}\n", "x".repeat(400)));
+    let new = old.replace("line 150\n", "line one fifty\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let code = shown(cx, "diff-row-0-old-text").expect("code");
+    cx.simulate_click(
+        point(code.left() + px(1.0), code.center().y),
+        Modifiers::none(),
+    );
+    settle(cx);
+
+    cx.simulate_keystrokes(&["shift-down"; 60].join(" "));
+    settle(cx);
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let head = shown(cx, "diff-side-row-60-old").expect("head row drawn");
+    assert!(
+        head.top() >= lines.top() && head.bottom() <= lines.bottom(),
+        "{head:?} in {lines:?}"
+    );
+
+    cx.simulate_keystrokes(&["shift-right"; 300].join(" "));
+    settle(cx);
+    let text = shown(cx, "diff-row-60-old-text").expect("long line");
+    let caret = text.left() + advance(cx, "diff-row-60-old", 408.0) * 300.0;
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let head = view.read_with(cx, |model, _| {
+        model
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .map(|selection| selection.head)
+    });
+    assert_eq!(head, Some([60, 300]));
+    assert!(
+        caret > lines.left() && caret < lines.center().x,
+        "{caret:?} in {lines:?}"
+    );
+}
