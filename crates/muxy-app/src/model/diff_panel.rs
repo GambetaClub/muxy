@@ -62,6 +62,10 @@ impl DiffPanel {
         self.pending
     }
 
+    pub(crate) fn file_loading(&self) -> bool {
+        self.requested.is_some()
+    }
+
     pub(crate) fn folder(&self) -> Option<String> {
         let path = self
             .pinned

@@ -3,10 +3,10 @@ use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
-    ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, list,
-    pattern_slash, px, svg,
+    AnimationExt as _, AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement,
+    IntoElement, ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole,
+    ScrollWheelEvent, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas,
+    div, list, pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
 use muxy_protocol::{GitBranchChanges, GitChangeStatus, GitChangedFile};
@@ -157,7 +157,6 @@ fn headed(panel: Option<&DiffPanel>, body: AnyElement, model: &AppModel) -> AnyE
                         .text_color(model.theme.fg)
                         .child(folder)
                 }))
-                .child(div().flex_1())
                 .when(loading, |header| header.child(busy(model))),
         )
         .child(body)
@@ -167,12 +166,25 @@ fn headed(panel: Option<&DiffPanel>, body: AnyElement, model: &AppModel) -> AnyE
 fn busy(model: &AppModel) -> AnyElement {
     div()
         .debug_selector(|| "diff-panel-busy".into())
-        .flex_none()
-        .child(super::tab_activity::spinner(
-            "diff-panel-busy",
-            model.metrics.font_caption(),
-            model,
-        ))
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .h(px(2.0))
+        .overflow_hidden()
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(gpui::relative(0.3))
+                .bg(model.theme.accent)
+                .with_animation(
+                    "diff-panel-busy",
+                    gpui::Animation::new(std::time::Duration::from_millis(1400)).repeat(),
+                    |bar, delta| bar.left(gpui::relative(delta * 1.3 - 0.3)),
+                ),
+        )
         .into_any_element()
 }
 
@@ -278,6 +290,7 @@ fn state(
 fn bar(model: &AppModel) -> gpui::Div {
     let m = model.metrics;
     div()
+        .relative()
         .flex()
         .flex_none()
         .items_center()
@@ -379,7 +392,9 @@ fn ready(
             header.child(totals(changes.files.len(), added, removed, model))
         })
         .child(div().flex_1())
-        .when(panel.loading(), |header| header.child(busy(model)))
+        .when(panel.loading() && !listed, |header| {
+            header.child(busy(model))
+        })
         .when(listed, |header| header.child(buttons))
         .children(worktrees);
     let body = match &changes.target {
@@ -1486,6 +1501,9 @@ fn file_body(
             toolbar
                 .child(separator(model))
                 .child(open_file_button(id, file, model, cx))
+        })
+        .when(panel.loading() || panel.file_loading(), |toolbar| {
+            toolbar.child(busy(model))
         });
     let body = if file.binary {
         binary_body(tab, panel, file, model, cx)
