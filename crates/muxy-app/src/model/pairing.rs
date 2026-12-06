@@ -166,12 +166,10 @@ impl AppModel {
     }
 
     fn paired_with(&self, fingerprint: &[u8; 32]) -> Option<&ServerEntry> {
-        self.settings.servers.iter().find(|entry| {
-            entry
-                .paired
-                .as_ref()
-                .is_some_and(|paired| paired.has_certificate(fingerprint))
-        })
+        self.settings
+            .servers
+            .iter()
+            .find(|entry| entry.paired.has_certificate(fingerprint))
     }
 
     fn pair_computer(
@@ -257,7 +255,6 @@ impl AppModel {
         let mut entry = self
             .settings
             .server(id)
-            .filter(|entry| entry.paired.is_some())
             .cloned()
             .ok_or_else(|| tr!("This remote server is no longer listed").to_string())?;
         let name = form.name.trim();
@@ -297,11 +294,7 @@ impl AppModel {
         let paired: Vec<ServerId> = servers
             .iter()
             .copied()
-            .filter(|server| {
-                self.settings
-                    .server(*server)
-                    .is_some_and(|entry| entry.paired.is_some())
-            })
+            .filter(|server| self.settings.server(*server).is_some())
             .collect();
         if paired.is_empty() {
             return Ok(Vec::new());

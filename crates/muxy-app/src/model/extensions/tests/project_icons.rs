@@ -96,13 +96,15 @@ fn project_icons_wait_for_remote_creation_and_retry_after_file_reconnection(
         .expect("remote project");
     let server = muxy_app_core::settings::ServerEntry {
         id: remote,
-        name: "box".into(),
-        ssh: "dev@box".into(),
-        ssh_command: None,
-        identity_file: None,
-        password_login: false,
-        group: None,
-        paired: None,
+        ..muxy_app_core::settings::ServerEntry::paired(
+            "box".into(),
+            muxy_app_core::settings::PairedServer {
+                hosts: vec!["box.local".into()],
+                port: 7419,
+                fingerprint: "ab".repeat(32),
+                device: muxy_protocol::DeviceId::from_u128(1),
+            },
+        )
     };
     let (boot, _requests, _remotes) = crate::model::tests::remote_boot(state, vec![server]);
     let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));

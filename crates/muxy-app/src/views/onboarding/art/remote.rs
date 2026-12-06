@@ -155,7 +155,7 @@ fn lock(frame: &Frame, at: (f32, f32), reach: f32) -> Div {
         .border_1()
         .border_color(line())
         .opacity(progress(reach, 0.8, 0.2))
-        .child(text(frame, 8.0, muted(), "SSH"))
+        .child(text(frame, 8.0, muted(), "TLS"))
 }
 
 fn list(frame: &Frame, offline: f32) -> Div {

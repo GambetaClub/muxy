@@ -126,7 +126,7 @@ fn the_tour_comes_back_after_what_opened_over_it_closes(cx: &mut TestAppContext)
     });
     cx.run_until_parked();
     view.read_with(cx, |model, _| {
-        assert!(matches!(model.overlay, Some(Overlay::ServerForm(_))));
+        assert!(matches!(model.overlay, Some(Overlay::PairForm(_))));
     });
     view.update(cx, AppModel::dismiss_overlay);
     cx.run_until_parked();
@@ -258,7 +258,7 @@ fn the_window_can_be_moved_while_the_tour_is_open_but_not_under_another_modal(
 ) {
     let (view, cx) = open(cx);
     view.read_with(cx, |model, _| assert!(model.window_can_move()));
-    view.update(cx, |model, cx| model.open_server_form(None, cx));
+    view.update(cx, |model, cx| model.open_pair_form(None, cx));
     view.read_with(cx, |model, _| assert!(!model.window_can_move()));
     view.update(cx, AppModel::dismiss_overlay);
     cx.run_until_parked();
@@ -558,7 +558,7 @@ fn a_pending_window_move_survives_the_art_redrawing(cx: &mut TestAppContext) {
         view.read_with(cx, |model, _| model.window_move_cancels),
         before
     );
-    view.update(cx, |model, cx| model.open_server_form(None, cx));
+    view.update(cx, |model, cx| model.open_pair_form(None, cx));
     cx.run_until_parked();
     assert!(view.read_with(cx, |model, _| model.window_move_cancels) > before);
 }

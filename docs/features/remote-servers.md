@@ -1,6 +1,6 @@
 # Remote Servers
 
-Gambeterm can work with projects on other computers over SSH, or by
+The desktop app can work with projects on other computers by
 [pairing](#pair-with-another-computer) with them. Each computer runs its
 own `muxy-server`, so remote terminals keep running when you disconnect, just
 like local ones. Remote projects sit in the same sidebar as local ones, under
@@ -8,30 +8,13 @@ their server's heading.
 
 ```mermaid
 flowchart LR
-    APP["Desktop app or muxy"] -->|"SSH · muxy stdio"| REMOTE["muxy-server<br/>on the other computer"]
+    APP["Desktop app"] -->|"TLS after pairing"| REMOTE["muxy-server<br/>on the other computer"]
 ```
-
-## Requirements
-
-- SSH access to the computer with your keys, agent, or certificates. The
-  desktop app also supports password logins.
-- A trusted host key. Run `ssh <host>` once to accept it.
-- Gambeterm [installed there](../user-guide/getting-started.md#cli-and-server-only),
-  on `PATH` or in `~/.local/bin`, at a version that speaks the same protocol as yours.
-- macOS 14 or newer, or Linux with glibc 2.35 or newer, on x86_64 or ARM64.
-
-On Linux hosts that end your processes when you log out, run
-`loginctl enable-linger` so the server keeps running after SSH disconnects.
 
 ## In the desktop app
 
-1. Open the **Servers** section at the bottom of the sidebar and choose
-   **Add Server…**.
-2. Enter the SSH host (a host name, address, or `~/.ssh/config` alias), and
-   optionally the user, port, and identity file.
-3. Choose **Test Connection**. If Gambeterm isn't installed there, the app offers to
-   install the same version into `~/.local/bin`.
-4. Expand it in the sidebar, then add projects with its **Add Project →
+1. [Pair](#pair-with-another-computer) with the other computer.
+2. Expand it in the sidebar, then add projects with its **Add Project →
    Folder…**, which browses its folders.
 
 - Servers start disconnected each time Gambeterm opens, and their projects show
@@ -40,12 +23,11 @@ On Linux hosts that end your processes when you log out, run
   connects it. So does renaming or removing one of its projects, which waits
   for it. A server you add or pair connects right away. Its terminals that
   have nothing to show yet say it is disconnected, with **Connect**.
-- Passwords are asked when connecting and kept only in memory until you quit.
 - A connected server that drops reconnects on its own, waiting longer each time. It stops
-  retrying when it needs you, for example for a password or a new host key.
+  retrying when the other computer no longer accepts this one.
 - Right-click a server in the **Servers** popover for its actions, or hover it
   and use its pencil to edit it.
-- Put servers in a **Group** from **Add Server…** or **Edit…**, or with
+- Put servers in a **Group** from **Pair with Link…** or **Edit…**, or with
   **Move to Group** in their menu. The popover and **Settings → Servers** list
   them by group. In `settings.toml`, it is `group = "…"`.
 - **Manage Servers…** opens **Settings → Servers**. Under **Other Servers** it
@@ -91,8 +73,8 @@ again.
 
 ### Pair with another computer
 
-Pairing needs no SSH setup, only Gambeterm on both computers, macOS or Linux, which
-can reach each other on the network or through a VPN.
+Pairing needs Gambeterm on both computers, which can reach each other on the
+network or through a VPN.
 
 1. On the other computer, open **Settings → Servers** (**Manage Servers…** in the
    sidebar's **Servers** popover). Under **Clients**, turn on **Allow
@@ -100,52 +82,9 @@ can reach each other on the network or through a VPN.
 2. Here, in the **Servers** popover or **Settings → Servers**, choose **Pair with
    Link…** and paste it.
 
-The paired computer works like any remote server, except that it can't be
-restarted from here. This computer is listed under **Clients** in the other
+A paired computer can be stopped from here, but not restarted. This computer is listed under **Clients** in the other
 computer's **Settings → Servers**, where **Revoke** disconnects it. If it was revoked or reset, paste a
 new link in its **Edit…** form to pair again.
-
-### Custom SSH commands
-
-If a VM manager or another tool handles SSH for you, turn on **Custom command**
-in **Add Server…** (or **Edit…**) and enter its command prefix, for example:
-
-```text
-swiftvm ssh my-vm
-```
-
-Gambeterm runs that local program directly and appends its remote command as **one
-argument**. The prefix must include the target machine and any flags or `--`
-separator your tool needs. Gambeterm does not add SSH flags, a host, or a port in this
-mode. The same prefix is used for Test Connection, installation, normal
-connections, and reconnects.
-
-- The tool must accept a remote shell command as its last argument and relay
-  stdin/stdout unchanged **without allocating a TTY**. Interactive-shell-only
-  tools are not supported. Add your tool's non-interactive/no-TTY flags if needed.
-- Authentication and host-key verification belong to the tool. Set them up in a
-  terminal first; Gambeterm's password and identity-file controls do not apply here.
-- Single/double quotes and backslashes group arguments, so paths and VM names
-  can contain spaces. Shell variables, `~`, wildcards, pipelines, redirects,
-  aliases, and command substitutions are not expanded. Use an absolute program
-  path if the tool is not on the desktop app's `PATH`.
-- Only configure commands you trust: they run locally with your permissions on
-  connection and reconnection. Do not put passwords or tokens in the command;
-  it is saved in plain text in `settings.toml`.
-
-For tools with a different argument convention, use an executable wrapper
-script that accepts the last argument as the remote command and forwards it
-without changing stdin/stdout. The remote computer still needs Gambeterm and the
-same OS requirements listed above.
-
-A custom-command entry in `settings.toml` uses `ssh_command` instead of `ssh`:
-
-```toml
-[[servers]]
-id = "6f9619ff-8b86-4011-b42d-00c04fc964ff" # use a unique UUID
-name = "Development VM"
-ssh_command = "swiftvm ssh my-vm"
-```
 
 ## From a shell
 
@@ -173,7 +112,5 @@ arguments must be absolute paths on that computer.
 
 ## Updating
 
-Gambeterm never updates a remote computer by itself. When versions can't talk, the
-app shows the command to run there. To update by hand, follow
-the [installation instructions](../user-guide/getting-started.md#cli-and-server-only)
-on that computer with `--replace`, choosing the same channel and a compatible version.
+Gambeterm never updates a remote computer by itself. When versions can't talk,
+the app says so; update Gambeterm on that computer to a compatible version.

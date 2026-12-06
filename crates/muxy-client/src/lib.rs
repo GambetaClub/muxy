@@ -29,7 +29,7 @@ pub use error_tail::ErrorTail;
 pub use events::{ClientEvent, ClipboardWrite, take_attached};
 pub use git::AddedWorktree;
 pub use grid::{RunGrid, ScreenLinks, ScreenPrompts};
-pub use ssh::{Askpass, ProxyCommand, SshTarget};
+pub use ssh::SshTarget;
 
 mod catalog;
 

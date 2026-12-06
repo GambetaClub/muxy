@@ -584,74 +584,87 @@ fn server_names(settings: &Settings) -> Vec<&str> {
         .collect()
 }
 
+fn paired(fingerprint: &str) -> PairedServer {
+    PairedServer {
+        hosts: vec!["192.168.1.5".into(), "studio.local".into()],
+        port: 7419,
+        fingerprint: fingerprint.into(),
+        device: muxy_protocol::DeviceId::from_u128(3),
+    }
+}
+
+fn computer(name: &str) -> ServerEntry {
+    ServerEntry::paired(name.into(), paired(&"c3".repeat(32)))
+}
+
+fn hand_written(entry: &ServerEntry) -> Result<String> {
+    let mut document = toml::Table::new();
+    document.insert("servers".into(), toml::Value::try_from([entry])?);
+    Ok(toml::to_string(&document)?)
+}
+
 #[test]
 fn servers_load_and_saves_keep_other_settings_and_hand_edits() -> Result {
     let fixture = Fixture::new()?;
+    let first = computer("box");
     let path = fixture.write(
         "settings.toml",
-        "[window]\nconfirm_running_process = false\n\n[[servers]]\nid = \"6F9619FF-8B86-D011-B42D-00C04FC964FF\"\nname = \"box\"\nssh = \"dev@box\"\n",
-    )?;
-    let mut settings = Settings::load(&path)?;
-    let first: ServerId = "6f9619ff8b86d011b42d00c04fc964ff".parse()?;
-    assert_eq!(
-        settings.servers,
-        [ServerEntry {
-            id: first,
-            name: "box".into(),
-            ssh: "dev@box".into(),
-            ssh_command: None,
-            identity_file: None,
-            password_login: false,
-            group: None,
-            paired: None,
-        }]
-    );
-    assert_eq!(
-        settings.server(first).map(|server| server.ssh.as_str()),
-        Some("dev@box")
-    );
-
-    let build = ServerEntry::new("build".into(), "ci@build.example.com".into());
-    settings.add_server(build.clone(), &path)?;
-    let hand = ServerEntry::new("hand".into(), "hand@host".into());
-    let source = fs::read_to_string(&path)?;
-    fs::write(
-        &path,
-        format!(
-            "{source}\n[[servers]]\nid = \"{}\"\nname = \"hand\"\nssh = \"hand@host\"\n",
-            hand.id
+        &format!(
+            "[window]\nconfirm_running_process = false\n\n{}",
+            hand_written(&first)?
         ),
     )?;
+    let mut settings = Settings::load(&path)?;
+    assert_eq!(settings.servers, std::slice::from_ref(&first));
+
+    let build = computer("build");
+    settings.add_server(build.clone(), &path)?;
+    let hand = computer("hand");
+    let source = fs::read_to_string(&path)?;
+    fs::write(&path, format!("{source}\n{}", hand_written(&hand)?))?;
     settings.update_server(
         ServerEntry {
             name: "builder".into(),
-            identity_file: Some("~/.ssh/build key".into()),
-            password_login: true,
             ..build.clone()
         },
         &path,
     )?;
     assert_eq!(server_names(&settings), ["box", "builder", "hand"]);
-    let source = fs::read_to_string(&path)?;
-    assert!(source.contains("identity_file = \"~/.ssh/build key\""));
-    assert!(source.contains("password_login = true"));
-    assert_eq!(
-        source.matches("password_login").count(),
-        1,
-        "false is left out"
-    );
     let loaded = Settings::load(&path)?;
     assert_eq!(loaded.servers, settings.servers);
     assert!(!loaded.window.confirm_running_process);
     let backup: Settings = toml::from_str(&muxy_app_core::backup::settings_source(&loaded)?)?;
     assert_eq!(backup.servers, settings.servers);
 
-    settings.remove_servers(&[first], &path)?;
+    settings.remove_servers(&[first.id], &path)?;
     assert_eq!(server_names(&settings), ["builder", "hand"]);
     settings.remove_servers(&[build.id, hand.id], &path)?;
     assert!(settings.servers.is_empty());
     assert!(!fs::read_to_string(&path)?.contains("servers"));
     assert!(!Settings::load(&path)?.window.confirm_running_process);
+    Ok(())
+}
+
+#[test]
+fn ssh_servers_from_older_settings_are_dropped_and_the_rest_loads() -> Result {
+    let fixture = Fixture::new()?;
+    let studio = computer("Studio");
+    let path = fixture.write(
+        "settings.toml",
+        &format!(
+            "[window]\nconfirm_running_process = false\n\n[[servers]]\nid = \"6F9619FF-8B86-D011-B42D-00C04FC964FF\"\nname = \"box\"\nssh = \"dev@box\"\nidentity_file = \"~/.ssh/key\"\npassword_login = true\ngroup = \"Work\"\n\n[[servers]]\nid = \"{}\"\nname = \"vm\"\nssh_command = \"vm ssh box\"\n\n{}",
+            ServerId::new(),
+            hand_written(&studio)?
+        ),
+    )?;
+    let mut settings = Settings::load(&path)?;
+    assert_eq!(settings.servers, std::slice::from_ref(&studio));
+    assert!(!settings.window.confirm_running_process);
+
+    settings.set_servers_group(&[studio.id], Some("Home"), &path)?;
+    let source = fs::read_to_string(&path)?;
+    assert!(!source.contains("ssh"));
+    assert_eq!(server_names(&Settings::load(&path)?), ["Studio"]);
     Ok(())
 }
 
@@ -663,11 +676,11 @@ fn server_groups_are_set_in_one_write_and_keep_hand_edits() -> Result {
         "[window]\nconfirm_running_process = false\n",
     )?;
     let mut settings = Settings::load(&path)?;
-    let api = ServerEntry::new("api".into(), "deploy@api".into());
-    let db = ServerEntry::new("db".into(), "deploy@db".into());
+    let api = computer("api");
+    let db = computer("db");
     let devbox = ServerEntry {
         group: Some("personal".into()),
-        ..ServerEntry::new("devbox".into(), "me@devbox".into())
+        ..computer("devbox")
     };
     for server in [&api, &db, &devbox] {
         settings.add_server(server.clone(), &path)?;
@@ -678,14 +691,11 @@ fn server_groups_are_set_in_one_write_and_keep_hand_edits() -> Result {
         1,
         "no group is left out"
     );
-    let hand = ServerEntry::new("hand".into(), "hand@host".into());
-    fs::write(
-        &path,
-        format!(
-            "{source}\n[[servers]]\nid = \"{}\"\nname = \"hand\"\nssh = \"hand@host\"\ngroup = \"Production\"\n",
-            hand.id
-        ),
-    )?;
+    let hand = ServerEntry {
+        group: Some("Production".into()),
+        ..computer("hand")
+    };
+    fs::write(&path, format!("{source}\n{}", hand_written(&hand)?))?;
 
     settings.set_servers_group(&[api.id, db.id, ServerId::new()], Some("Production"), &path)?;
     let loaded = Settings::load(&path)?;
@@ -730,7 +740,7 @@ fn servers_are_placed_and_regrouped_in_one_write_in_listed_order() -> Result {
     let mut settings = Settings::load(&path)?;
     let server = |name: &str, group: Option<&str>| ServerEntry {
         group: group.map(str::to_owned),
-        ..ServerEntry::new(name.into(), format!("dev@{name}"))
+        ..computer(name)
     };
     let (a, b, c, d) = (
         server("a", None),
@@ -778,100 +788,23 @@ fn servers_are_placed_and_regrouped_in_one_write_in_listed_order() -> Result {
 }
 
 #[test]
-fn custom_commands_round_trip_beside_legacy_ssh_and_reject_ambiguous_logins() -> Result {
-    let fixture = Fixture::new()?;
-    let path = fixture.write(
-        "settings.toml",
-        "[window]\nconfirm_running_process = false\n",
-    )?;
-    let mut settings = Settings::load(&path)?;
-    settings.add_server(ServerEntry::new("box".into(), "dev@box".into()), &path)?;
-    let custom = ServerEntry {
-        ssh_command: Some("'/Applications/VM Tool/vm' ssh 'dev box' --".into()),
-        ..ServerEntry::new("VM".into(), String::new())
-    };
-    settings.add_server(custom.clone(), &path)?;
-    let loaded = Settings::load(&path)?;
-    assert_eq!(loaded.servers, settings.servers);
-    assert!(!loaded.window.confirm_running_process);
-    let backup: Settings = toml::from_str(&muxy_app_core::backup::settings_source(&loaded)?)?;
-    assert_eq!(backup.servers, loaded.servers);
-    let source = fs::read_to_string(&path)?;
-    assert!(!source.contains("ssh = \"\""));
-    for invalid in [
-        ServerEntry {
-            ssh: "box".into(),
-            ..custom.clone()
-        },
-        ServerEntry {
-            identity_file: Some("key".into()),
-            ..custom.clone()
-        },
-        ServerEntry {
-            password_login: true,
-            ..custom.clone()
-        },
-        ServerEntry {
-            ssh_command: Some("vm 'unterminated".into()),
-            ..custom.clone()
-        },
-        ServerEntry {
-            ssh_command: Some(String::new()),
-            ..custom.clone()
-        },
-    ] {
-        assert!(settings.update_server(invalid, &path).is_err());
-        assert_eq!(fs::read_to_string(&path)?, source);
-        assert_eq!(settings.servers, loaded.servers);
-    }
-    settings.update_server(
-        ServerEntry {
-            ssh: "another@host".into(),
-            ssh_command: None,
-            ..custom
-        },
-        &path,
-    )?;
-    assert!(
-        Settings::load(&path)?
-            .servers
-            .iter()
-            .all(|server| server.ssh_command.is_none())
-    );
-    Ok(())
-}
-
-fn paired(fingerprint: &str) -> PairedServer {
-    PairedServer {
-        hosts: vec!["192.168.1.5".into(), "studio.local".into()],
-        port: 7419,
-        fingerprint: fingerprint.into(),
-        device: muxy_protocol::DeviceId::from_u128(3),
-    }
-}
-
-#[test]
 fn paired_servers_round_trip_and_name_their_first_address() -> Result {
     let fixture = Fixture::new()?;
     let path = fixture.write("settings.toml", "")?;
     let mut settings = Settings::load(&path)?;
-    let studio = ServerEntry::paired("Studio".into(), paired(&"c3".repeat(32)));
+    let studio = computer("Studio");
     settings.add_server(studio.clone(), &path)?;
     assert_eq!(
         Settings::load(&path)?.servers,
         std::slice::from_ref(&studio)
     );
     assert_eq!(studio.destination(), "192.168.1.5");
-    assert_eq!(
-        studio.paired.as_ref().and_then(PairedServer::fingerprint),
-        Some([0xc3; 32])
-    );
-    assert!(!fs::read_to_string(&path)?.contains("ssh"));
+    assert_eq!(studio.paired.fingerprint(), Some([0xc3; 32]));
     Ok(())
 }
 
 #[test]
-fn paired_servers_need_a_full_endpoint_and_no_ssh() {
+fn paired_servers_need_a_full_endpoint() {
     let valid = paired(&"c3".repeat(32));
     for entry in [
         ServerEntry::paired("a".into(), paired("c3")),
@@ -896,14 +829,6 @@ fn paired_servers_need_a_full_endpoint_and_no_ssh() {
                 ..valid.clone()
             },
         ),
-        ServerEntry {
-            ssh: "dev@box".into(),
-            ..ServerEntry::paired("a".into(), valid.clone())
-        },
-        ServerEntry {
-            password_login: true,
-            ..ServerEntry::paired("a".into(), valid.clone())
-        },
     ] {
         assert!(entry.validate().is_err(), "{entry:?}");
     }
@@ -913,20 +838,24 @@ fn paired_servers_need_a_full_endpoint_and_no_ssh() {
 #[test]
 fn invalid_servers_are_rejected_without_changing_the_file() -> Result {
     let fixture = Fixture::new()?;
-    let entry = |id: &str, name: &str, ssh: &str| {
-        format!("[[servers]]\nid = \"{id}\"\nname = \"{name}\"\nssh = \"{ssh}\"\n")
+    let entry = |id: ServerId, name: &str| {
+        hand_written(&ServerEntry {
+            id,
+            ..computer(name)
+        })
     };
-    let local = ServerId::local().to_string();
-    let other = ServerId::new().to_string();
+    let other = ServerId::new();
+    let mut unknown_key = entry(other, "box")?;
+    unknown_key.insert_str(
+        unknown_key.find("[servers.paired]").unwrap_or(0),
+        "port = 22\n",
+    );
     for source in [
-        entry(&local, "This Mac", "me@localhost"),
-        entry(&other, "a", "a@host") + &entry(&other, "b", "b@host"),
-        entry(&other, " ", "dev@box"),
-        entry(&other, "box", " "),
-        entry(&other, "box", "dev@box\\u0007"),
-        entry(&other, "box", "dev@box") + "port = 22\n",
-        entry(&other, "box", "dev@box") + "identity_file = \" \"\n",
-        entry("box", "box", "dev@box"),
+        entry(ServerId::local(), "This Mac")?,
+        entry(other, "a")? + "\n" + &entry(other, "b")?,
+        entry(other, " ")?,
+        hand_written(&ServerEntry::paired("box".into(), paired("c3")))?,
+        unknown_key,
     ] {
         let path = fixture.write("settings.toml", &source)?;
         assert!(Settings::load(&path).is_err(), "{source}");
@@ -941,11 +870,10 @@ fn invalid_servers_are_rejected_without_changing_the_file() -> Result {
     let before = fs::read_to_string(&path)?;
     let this_mac = ServerEntry {
         id: ServerId::local(),
-        ..ServerEntry::new("This Mac".into(), "me@localhost".into())
+        ..computer("This Mac")
     };
     assert!(settings.add_server(this_mac, &path).is_err());
-    let unknown = ServerEntry::new("box".into(), "dev@box".into());
-    assert!(settings.update_server(unknown, &path).is_err());
+    assert!(settings.update_server(computer("box"), &path).is_err());
     assert_eq!(fs::read_to_string(&path)?, before);
     assert!(settings.servers.is_empty());
     Ok(())

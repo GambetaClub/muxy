@@ -12,7 +12,6 @@ workspaces belong to each app, so there are no commands for them. The
 
 - **With the desktop app:** choose **Install Command Line Tool…** from the app
   menu. It links `~/.local/bin/muxy` to the copy inside the app.
-- **On its own:** see [Getting started](../user-guide/getting-started.md#cli-and-server-only).
 
 Make sure `~/.local/bin` is on your `PATH`.
 

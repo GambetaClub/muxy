@@ -107,7 +107,7 @@ fn the_page_holds_this_computers_server_and_pairs_only_once_clients_are_allowed(
     cx: &mut TestAppContext,
 ) {
     let (view, cx, _) = servers_tab(cx, access(false, None, Vec::new()));
-    for selector in ["settings-row-server", "clients-access-row", "servers-add"] {
+    for selector in ["settings-row-server", "clients-access-row", "servers-pair"] {
         assert!(
             cx.debug_bounds(selector).is_some(),
             "{selector} is on screen"

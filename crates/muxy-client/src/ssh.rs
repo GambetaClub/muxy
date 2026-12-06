@@ -1,9 +1,7 @@
-mod config;
-
 use std::ffi::OsString;
 use std::fmt;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::str::FromStr;
 use std::time::Duration;
@@ -15,7 +13,8 @@ use crate::{Client, ClientError, ErrorTail, RemoteReason};
 
 const CONNECT_AND_START_TIMEOUT: Duration = Duration::from_secs(20);
 const EXIT_TIMEOUT: Duration = Duration::from_secs(1);
-const OPTIONS: [&str; 6] = [
+const OPTIONS: [&str; 7] = [
+    "BatchMode=yes",
     "ConnectTimeout=10",
     "ServerAliveInterval=15",
     "ServerAliveCountMax=3",
@@ -27,37 +26,6 @@ const OPTIONS: [&str; 6] = [
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SshTarget {
     destination: String,
-    program: Option<PathBuf>,
-    custom_arguments: Option<Vec<String>>,
-    identity: Option<PathBuf>,
-    askpass: Option<Askpass>,
-    proxy: Option<ProxyCommand>,
-    host_key_prompt: bool,
-}
-
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct ProxyCommand {
-    pub program: PathBuf,
-    pub arguments: Vec<String>,
-    pub environment: Vec<(OsString, OsString)>,
-}
-
-impl ProxyCommand {
-    fn option(&self) -> String {
-        let quote = |value: &str| format!("'{}'", value.replace('\'', r"'\''").replace('%', "%%"));
-        let mut line = quote(&self.program.to_string_lossy());
-        for argument in &self.arguments {
-            line.push(' ');
-            line.push_str(&quote(argument));
-        }
-        format!("ProxyCommand={line} %h %p")
-    }
-}
-
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct Askpass {
-    pub program: PathBuf,
-    pub environment: Vec<(OsString, OsString)>,
 }
 
 impl SshTarget {
@@ -77,153 +45,21 @@ impl SshTarget {
         }
         Ok(Self {
             destination: destination.into(),
-            program: None,
-            custom_arguments: None,
-            identity: None,
-            askpass: None,
-            proxy: None,
-            host_key_prompt: false,
         })
-    }
-
-    pub fn custom_command(source: &str) -> io::Result<Self> {
-        let mut arguments = muxy_core::executable::command_arguments(source)?.into_iter();
-        let program = arguments
-            .next()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Enter a command"))?;
-        Ok(Self {
-            destination: source.trim().into(),
-            program: Some(program.into()),
-            custom_arguments: Some(arguments.collect()),
-            identity: None,
-            askpass: None,
-            proxy: None,
-            host_key_prompt: false,
-        })
-    }
-
-    pub fn is_custom_command(&self) -> bool {
-        self.custom_arguments.is_some()
-    }
-
-    #[must_use]
-    pub fn with_identity(mut self, identity: impl Into<PathBuf>) -> Self {
-        self.identity = Some(identity.into());
-        self
-    }
-
-    #[must_use]
-    pub fn with_askpass(mut self, askpass: Askpass) -> Self {
-        self.askpass = Some(askpass);
-        self
-    }
-
-    #[must_use]
-    pub fn with_proxy(mut self, proxy: ProxyCommand) -> Self {
-        self.proxy = Some(proxy);
-        self
-    }
-
-    #[must_use]
-    pub fn with_host_key_prompt(mut self) -> Self {
-        self.host_key_prompt = true;
-        self
-    }
-
-    #[must_use]
-    pub fn with_program(mut self, program: impl Into<PathBuf>) -> Self {
-        self.program = Some(program.into());
-        self
     }
 
     pub fn destination(&self) -> &str {
         &self.destination
     }
 
-    pub fn askpass(&self) -> Option<&Askpass> {
-        self.askpass.as_ref()
-    }
-
     pub fn command(&self, remote: &str) -> io::Result<Command> {
-        let program = program(self.program.as_deref(), std::env::var_os("MUXY_SSH"))?;
-        let proxy = self
-            .proxy
-            .as_ref()
-            .filter(|_| !self.has_own_route().unwrap_or(false));
-        let mut command = Command::new(program);
-        command
-            .args(self.arguments_for(remote, proxy))
-            .envs(self.environment(proxy));
+        let mut command = Command::new(program(std::env::var_os("MUXY_SSH"))?);
+        command.arg("-T");
+        for option in OPTIONS {
+            command.args(["-o", option]);
+        }
+        command.args(["--", &self.destination, remote]);
         Ok(command)
-    }
-
-    fn arguments_for(&self, remote: &str, proxy: Option<&ProxyCommand>) -> Vec<OsString> {
-        if let Some(arguments) = &self.custom_arguments {
-            return arguments
-                .iter()
-                .map(OsString::from)
-                .chain([remote.into()])
-                .collect();
-        }
-        let mut arguments: Vec<OsString> = vec!["-T".into()];
-        let prompts: &[&str] = if self.askpass.is_some() {
-            &["BatchMode=no", "NumberOfPasswordPrompts=1"]
-        } else {
-            &["BatchMode=yes"]
-        };
-        for option in prompts.iter().chain(&OPTIONS) {
-            arguments.extend(["-o".into(), (*option).into()]);
-        }
-        if self.host_key_prompt {
-            for option in [
-                "StrictHostKeyChecking=ask",
-                "FingerprintHash=sha256",
-                "ControlPath=none",
-            ] {
-                arguments.extend(["-o".into(), option.into()]);
-            }
-        }
-        if let Some(proxy) = proxy {
-            arguments.extend([
-                "-o".into(),
-                "ControlPath=none".into(),
-                "-o".into(),
-                proxy.option().into(),
-            ]);
-        }
-        if let Some(identity) = &self.identity {
-            arguments.extend([
-                "-i".into(),
-                identity.clone().into_os_string(),
-                "-o".into(),
-                "IdentitiesOnly=yes".into(),
-            ]);
-        }
-        arguments.extend(["--".into(), self.destination.clone().into(), remote.into()]);
-        arguments
-    }
-
-    fn environment(&self, proxy: Option<&ProxyCommand>) -> Vec<(OsString, OsString)> {
-        if self.is_custom_command() {
-            return Vec::new();
-        }
-        let proxy = proxy
-            .into_iter()
-            .flat_map(|proxy| proxy.environment.iter().cloned());
-        let Some(askpass) = &self.askpass else {
-            return proxy.collect();
-        };
-        [
-            (
-                "SSH_ASKPASS".into(),
-                askpass.program.clone().into_os_string(),
-            ),
-            ("SSH_ASKPASS_REQUIRE".into(), "force".into()),
-        ]
-        .into_iter()
-        .chain(askpass.environment.iter().cloned())
-        .chain(proxy)
-        .collect()
     }
 }
 
@@ -241,15 +77,14 @@ impl fmt::Display for SshTarget {
     }
 }
 
-fn program(explicit: Option<&Path>, environment: Option<OsString>) -> io::Result<PathBuf> {
-    match (explicit, environment) {
-        (Some(program), _) => Ok(program.into()),
-        (None, Some(program)) if program.is_empty() => Err(io::Error::new(
+fn program(environment: Option<OsString>) -> io::Result<PathBuf> {
+    match environment {
+        Some(program) if program.is_empty() => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "MUXY_SSH must not be empty",
         )),
-        (None, Some(program)) => Ok(program.into()),
-        (None, None) => Ok("ssh".into()),
+        Some(program) => Ok(program.into()),
+        None => Ok("ssh".into()),
     }
 }
 
@@ -294,110 +129,6 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn custom_commands_do_not_inherit_ssh_arguments_or_credentials() -> io::Result<()> {
-        let target = SshTarget::custom_command("vm ssh 'dev box' --")?
-            .with_identity("/private/key")
-            .with_host_key_prompt()
-            .with_askpass(Askpass {
-                program: "/private/askpass".into(),
-                environment: vec![("TOKEN".into(), "secret".into())],
-            });
-        let remote = bridge::command(Start::Never);
-        let command = target.command(remote)?;
-        assert_eq!(command.get_program(), "vm");
-        assert_eq!(
-            command.get_args().collect::<Vec<_>>(),
-            ["ssh", "dev box", "--", remote]
-        );
-        assert_eq!(command.get_envs().count(), 0);
-        assert_eq!(
-            target.login().err().map(|error| error.kind()),
-            Some(io::ErrorKind::Unsupported)
-        );
-        assert_eq!(
-            target.default_identity().err().map(|error| error.kind()),
-            Some(io::ErrorKind::Unsupported)
-        );
-        assert_eq!(
-            target.has_own_route().err().map(|error| error.kind()),
-            Some(io::ErrorKind::Unsupported)
-        );
-        Ok(())
-    }
-
-    fn proxy() -> ProxyCommand {
-        ProxyCommand {
-            program: "/usr/bin/printf".into(),
-            arguments: vec!["%s|".into(), "it's".into()],
-            environment: vec![("MUXY_PROXY".into(), "secret".into())],
-        }
-    }
-
-    #[test]
-    fn a_proxy_reaches_ssh_as_an_option_and_its_environment() -> io::Result<()> {
-        let target = SshTarget::new("box")?
-            .with_program("/usr/bin/true")
-            .with_proxy(proxy());
-        let command = target.command("true")?;
-        let arguments: Vec<_> = command.get_args().collect();
-        assert!(
-            arguments
-                .windows(2)
-                .any(|pair| pair == ["-o", "ControlPath=none"])
-        );
-        assert!(arguments.windows(2).any(|pair| pair
-            == [
-                "-o",
-                r"ProxyCommand='/usr/bin/printf' '%%s|' 'it'\''s' %h %p"
-            ]));
-        assert_eq!(
-            command.get_envs().collect::<Vec<_>>(),
-            [("MUXY_PROXY".as_ref(), Some("secret".as_ref()))]
-        );
-        let custom = SshTarget::custom_command("vm ssh box")?.with_proxy(proxy());
-        let command = custom.command("true")?;
-        assert!(command.get_args().all(|argument| argument != "-o"));
-        assert_eq!(command.get_envs().count(), 0);
-        Ok(())
-    }
-
-    #[test]
-    fn a_missing_custom_program_is_not_a_missing_remote_installation() -> io::Result<()> {
-        let directory = tempfile::tempdir()?;
-        let source = format!(
-            "'{}' ssh box",
-            directory.path().join("missing-vm").display()
-        );
-        let target = SshTarget::custom_command(&source)?;
-        assert!(
-            matches!(Client::connect_ssh(&target, Start::IfNeeded), Err(ClientError::Remote {
-            reason: RemoteReason::SshMissing,
-            destination,
-            detail,
-        }) if destination == source && detail.ends_with("missing-vm"))
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn host_key_prompts_keep_verification_and_disable_shared_connections() -> io::Result<()> {
-        let target = SshTarget::new("ssh://dev@box:2222")?.with_host_key_prompt();
-        let args = target.arguments_for(bridge::command(Start::IfNeeded), None);
-        for option in [
-            "StrictHostKeyChecking=ask",
-            "FingerprintHash=sha256",
-            "ControlPath=none",
-        ] {
-            assert!(args.windows(2).any(|args| args == ["-o", option]));
-        }
-        assert!(
-            !args.iter().any(|arg| arg == "StrictHostKeyChecking=no"
-                || arg == "StrictHostKeyChecking=accept-new")
-        );
-        Ok(())
-    }
 
     #[test]
     fn destinations_that_ssh_could_misread_are_refused() {

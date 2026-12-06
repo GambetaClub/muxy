@@ -27,8 +27,6 @@ pub(crate) enum Action {
     DeleteGroup,
     Restart,
     Stop,
-    Install,
-    CopyUpdateCommand,
     Remove,
 }
 
@@ -130,21 +128,8 @@ fn single_server_items(server: &RemoteServer, groups: &[&str], controls: bool) -
         tr!("Move to Group"),
         move_items(groups, servers, &[server]),
     ));
-    if controls && server.entry.paired.is_none() {
-        items.push(item(tr!("Restart Server…"), servers, Action::Restart).separated());
-        items.push(item(tr!("Stop Server…"), servers, Action::Stop));
-    } else if controls {
+    if controls {
         items.push(item(tr!("Stop Server…"), servers, Action::Stop).separated());
-    }
-    if server.missing && crate::model::released_version().is_some() {
-        items.push(item(tr!("Install Gambeterm…"), servers, Action::Install));
-    }
-    if server.incompatible && crate::model::released_version().is_some() {
-        items.push(item(
-            tr!("Copy Update Command"),
-            servers,
-            Action::CopyUpdateCommand,
-        ));
     }
     items.push(item(tr!("Remove…"), servers, Action::Remove).separated());
     items
@@ -366,12 +351,7 @@ impl AppModel {
         };
         let leaves = matches!(
             action,
-            Action::NewTab
-                | Action::AddProject
-                | Action::Restart
-                | Action::Stop
-                | Action::Install
-                | Action::CopyUpdateCommand
+            Action::NewTab | Action::AddProject | Action::Restart | Action::Stop
         );
         if leaves && matches!(self.overlay, Some(Overlay::RemoteServers)) {
             self.dismiss_overlay(cx);
@@ -401,7 +381,7 @@ impl AppModel {
             }
             Action::Reconnect => self.reconnect_remote_servers(&ids, cx),
             Action::Disconnect => self.disconnect_remote_servers(&ids, cx),
-            Action::Edit => self.open_server_form(Some(first), cx),
+            Action::Edit => self.open_pair_form(Some(first), cx),
             Action::MoveTo(index) => {
                 let group = match index {
                     Some(index) => match self.settings.server_groups().get(index) {
@@ -429,8 +409,6 @@ impl AppModel {
                 let restart = matches!(action, Action::Restart);
                 self.confirm_server_control(first, restart, window.window_handle(), cx);
             }
-            Action::Install => self.confirm_install_server(first, window.window_handle(), cx),
-            Action::CopyUpdateCommand => self.copy_update_command(cx),
             Action::Remove => self.confirm_forget_servers(ids, window.window_handle(), cx),
         }
     }

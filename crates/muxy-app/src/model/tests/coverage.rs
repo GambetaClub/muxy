@@ -127,7 +127,7 @@ fn anchor(anchor: &muxy_ui::popover::PopoverAnchor) {
 
 pub(super) fn openers(project: ProjectId) -> Vec<(&'static str, Open)> {
     let at = gpui::point(px(200.0), px(200.0));
-    let openers: [(&'static str, Open); 22] = [
+    let openers: [(&'static str, Open); 20] = [
         ("updates", Box::new(AppModel::toggle_update_popover)),
         ("server", Box::new(AppModel::toggle_server_popover)),
         ("remote servers", Box::new(AppModel::toggle_remote_popover)),
@@ -209,16 +209,8 @@ pub(super) fn openers(project: ProjectId) -> Vec<(&'static str, Open)> {
             Box::new(move |model, window, cx| model.open_layout_picker(project, window, cx)),
         ),
         (
-            "server form",
-            Box::new(|model, _, cx| model.open_server_form(None, cx)),
-        ),
-        (
             "pair form",
             Box::new(|model, _, cx| model.open_pair_form(None, cx)),
-        ),
-        (
-            "password",
-            Box::new(|model, _, cx| model.ask_password(ServerId::local(), cx)),
         ),
     ];
     openers

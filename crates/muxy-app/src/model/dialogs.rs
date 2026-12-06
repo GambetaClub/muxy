@@ -20,8 +20,6 @@ pub(crate) enum Question {
     RevokeDevice(DeviceId),
     AddMarketplace(String),
     ForgetServers(Vec<ServerId>),
-    InstallServer(ServerId),
-    InstallFormServer(String),
 }
 
 type Show =

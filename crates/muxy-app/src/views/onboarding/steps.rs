@@ -558,7 +558,7 @@ fn remote(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
         .child(intro(
             tr!("Bring your servers in"),
             tr!(
-                "Add a computer over SSH and its projects sit beside your local ones. Its terminals keep running when you disconnect."
+                "Pair another computer and its projects sit beside your local ones. Its terminals keep running when you disconnect."
             ),
             model,
         ))
@@ -569,7 +569,7 @@ fn remote(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
                 .gap(model.metrics.spacing6())
                 .child(action(
                     "onboarding-add-server",
-                    controls::Button::secondary(&tr!("Add a Server…")),
+                    controls::Button::secondary(&tr!("Pair with Link…")),
                     model,
                     cx.listener(|model, _, _, cx| model.add_server_from_onboarding(cx)),
                 ))
@@ -578,14 +578,8 @@ fn remote(model: &AppModel, cx: &mut Context<AppModel>) -> Div {
         .child(points(
             [
                 point(
-                    Icon::Sparkles,
-                    tr!("Little to set up"),
-                    tr!("When a server lacks Gambeterm, the app offers to install it there."),
-                    model,
-                ),
-                point(
                     Icon::Network,
-                    tr!("No SSH? Pair instead"),
+                    tr!("Get a link"),
                     tr!("Another computer's Settings → Servers gives you a link to pair with."),
                     model,
                 ),

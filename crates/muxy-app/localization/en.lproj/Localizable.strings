@@ -1,5 +1,4 @@
 "%@\n\nChanges were staged before generating AI metadata." = "%@\n\nChanges were staged before generating AI metadata.";
-"%@\n\nVerify this fingerprint with your server administrator before trusting it." = "%@\n\nVerify this fingerprint with your server administrator before trusting it.";
 "%@  Focus navbar" = "%@  Focus navbar";
 "%@ (%@, unavailable)" = "%@ (%@, unavailable)";
 "%@ (unavailable)" = "%@ (unavailable)";
@@ -13,7 +12,6 @@
 "%@ already exists; move it before installing Gambeterm." = "%@ already exists; move it before installing Gambeterm.";
 "%@ and %@, but %@" = "%@ and %@, but %@";
 "%@ did not respond within five minutes" = "%@ did not respond within five minutes";
-"%@ exited with %@" = "%@ exited with %@";
 "%@ failed: %@" = "%@ failed: %@";
 "%@ has no changes compared to %@" = "%@ has no changes compared to %@";
 "%@ has no confirmed model flag. Clear the model to use its default." = "%@ has no confirmed model flag. Clear the model to use its default.";
@@ -61,7 +59,6 @@
 "%@ wants to run a shell command." = "%@ wants to run a shell command.";
 "%@ wants to type into a terminal." = "%@ wants to type into a terminal.";
 "%@ will be able to run shell commands, type into and read terminals, change files and git repositories, make network requests, read the clipboard, and delete projects without asking. Only do this for an extension you trust.\n\nTo undo it, choose Stop Always Allowing under Permission rules in Settings → Extensions." = "%@ will be able to run shell commands, type into and read terminals, change files and git repositories, make network requests, read the clipboard, and delete projects without asking. Only do this for an extension you trust.\n\nTo undo it, choose Stop Always Allowing under Permission rules in Settings → Extensions.";
-"%@ · Gambeterm keeps it in memory until it quits." = "%@ · Gambeterm keeps it in memory until it quits.";
 "%@ · Not installed" = "%@ · Not installed";
 "%@ · Unsupported" = "%@ · Unsupported";
 "%@ — %@" = "%@ — %@";
@@ -75,7 +72,6 @@
 "%@: %@" = "%@: %@";
 "%@: %lld agents use %@." = "%@: %lld agents use %@.";
 "%@: 1 agent uses %@." = "%@: 1 agent uses %@.";
-"%@; this app needs a version that speaks protocol V%lld, like %@. %@" = "%@; this app needs a version that speaks protocol V%lld, like %@. %@";
 "%lld Changes" = "%lld Changes";
 "%lld Existing Terminals" = "%lld Existing Terminals";
 "%lld changes" = "%lld changes";
@@ -158,14 +154,10 @@
 "Add Project" = "Add Project";
 "Add Project…" = "Add Project…";
 "Add Prompt" = "Add Prompt";
-"Add Remote Server" = "Add Remote Server";
 "Add Rule" = "Add Rule";
-"Add Server…" = "Add Server…";
 "Add a GitHub remote named origin to open a pull request" = "Add a GitHub remote named origin to open a pull request";
 "Add a Project…" = "Add a Project…";
 "Add a README.md that says what it does and why it needs each permission." = "Add a README.md that says what it does and why it needs each permission.";
-"Add a Server…" = "Add a Server…";
-"Add a computer over SSH and its projects sit beside your local ones. Its terminals keep running when you disconnect." = "Add a computer over SSH and its projects sit beside your local ones. Its terminals keep running when you disconnect.";
 "Add a marketplace block to muxy in package.json, with an icon and at least one screenshot." = "Add a marketplace block to muxy in package.json, with an icon and at least one screenshot.";
 "Add a package-lock.json. Run npm install to make one." = "Add a package-lock.json. Run npm install to make one.";
 "Add a project" = "Add a project";
@@ -278,7 +270,6 @@
 "Arrowshape Forward" = "Arrowshape Forward";
 "Ask Agent…" = "Ask Agent…";
 "Ask before ending a running command. Detaching never requires confirmation." = "Ask before ending a running command. Detaching never requires confirmation.";
-"Asked when connecting if empty" = "Asked when connecting if empty";
 "Asks for: %@" = "Asks for: %@";
 "Attach" = "Attach";
 "Attach File" = "Attach File";
@@ -392,7 +383,6 @@
 "Cancel Recording" = "Cancel Recording";
 "Cancel import" = "Cancel import";
 "Cancelled" = "Cancelled";
-"Cannot read the development build at %@: %@. Run scripts/build-linux-dev.sh in this checkout, then retry installation." = "Cannot read the development build at %@: %@. Run scripts/build-linux-dev.sh in this checkout, then retry installation.";
 "Capsule" = "Capsule";
 "Capsule Fill" = "Capsule Fill";
 "Cart" = "Cart";
@@ -437,7 +427,6 @@
 "Choose a folder inside the home folder on %@." = "Choose a folder inside the home folder on %@.";
 "Choose a folder inside the home folder on the server." = "Choose a folder inside the home folder on the server.";
 "Choose a new branch name that isn't used yet" = "Choose a new branch name that isn't used yet";
-"Choose a private key" = "Choose a private key";
 "Choose a target branch that exists on the remote" = "Choose a target branch that exists on the remote";
 "Choose an existing folder for the terminal." = "Choose an existing folder for the terminal.";
 "Choose an existing folder, or use Create & Add Project." = "Choose an existing folder, or use Create & Add Project.";
@@ -582,14 +571,12 @@
 "Connecting…" = "Connecting…";
 "Connection" = "Connection";
 "Connection lost. Its terminals keep running." = "Connection lost. Its terminals keep running.";
-"Connection succeeded · Gambeterm %@" = "Connection succeeded · Gambeterm %@";
 "Content changed, still %@" = "Content changed, still %@";
 "Continue" = "Continue";
 "Continue with Agent…" = "Continue with Agent…";
 "Controls the scale of the app interface." = "Controls the scale of the app interface.";
 "Copied image is larger than 25 MiB" = "Copied image is larger than 25 MiB";
 "Copied the path" = "Copied the path";
-"Copied the update command" = "Copied the update command";
 "Copied to clipboard" = "Copied to clipboard";
 "Copy" = "Copy";
 "Copy Details" = "Copy Details";
@@ -598,13 +585,11 @@
 "Copy Path" = "Copy Path";
 "Copy Project Path" = "Copy Project Path";
 "Copy Reading View Text" = "Copy Reading View Text";
-"Copy Update Command" = "Copy Update Command";
 "Copy on select" = "Copy on select";
 "Copy selected terminal text to the clipboard as soon as you finish selecting." = "Copy selected terminal text to the clipboard as soon as you finish selecting.";
 "Could Not Install Command Line Tool" = "Could Not Install Command Line Tool";
 "Could not check for extension updates: %@" = "Could not check for extension updates: %@";
 "Could not check the running process: %@" = "Could not check the running process: %@";
-"Could not choose a key file: %@" = "Could not choose a key file: %@";
 "Could not choose logo: %@" = "Could not choose logo: %@";
 "Could not clear terminal panes: %@" = "Could not clear terminal panes: %@";
 "Could not confirm the terminal’s move to its new project; it is sent again on reconnect: %@" = "Could not confirm the terminal’s move to its new project; it is sent again on reconnect: %@";
@@ -663,10 +648,8 @@
 "Could not show confirmation: %@" = "Could not show confirmation: %@";
 "Could not show the file: %@" = "Could not show the file: %@";
 "Could not stop server: %@" = "Could not stop server: %@";
-"Could not take the password: %@" = "Could not take the password: %@";
 "Could not update the extension (%@) or restore it (%@). The previous version is saved at %@" = "Could not update the extension (%@) or restore it (%@). The previous version is saved at %@";
 "Could not update the extension; the previous version was restored: %@" = "Could not update the extension; the previous version was restored: %@";
-"Could not use the proxy for SSH: %@" = "Could not use the proxy for SSH: %@";
 "Could not write clipboard data" = "Could not write clipboard data";
 "Couldn't close PR #%lld" = "Couldn't close PR #%lld";
 "Couldn't commit" = "Couldn't commit";
@@ -707,7 +690,6 @@
 "Cursor shape" = "Cursor shape";
 "Cursor text color" = "Cursor text color";
 "Cursor thickness" = "Cursor thickness";
-"Custom command" = "Custom command";
 "Custom commands shell terminal shortcuts" = "Custom commands shell terminal shortcuts";
 "Custom rules only" = "Custom rules only";
 "Cut" = "Cut";
@@ -786,7 +768,6 @@
 "Edit %@ with…" = "Edit %@ with…";
 "Edit Paired Server" = "Edit Paired Server";
 "Edit Project Prompt…" = "Edit Project Prompt…";
-"Edit Remote Server" = "Edit Remote Server";
 "Edit in %@" = "Edit in %@";
 "Edit with Agent…" = "Edit with Agent…";
 "Editors & IDEs" = "Editors & IDEs";
@@ -811,11 +792,8 @@
 "Enter a port from 1 to 65535" = "Enter a port from 1 to 65535";
 "Enter a summary of up to 10,000 characters" = "Enter a summary of up to 10,000 characters";
 "Enter a title of up to 256 characters" = "Enter a title of up to 256 characters";
-"Enter a user name without @ or :" = "Enter a user name without @ or :";
 "Enter a whole number from 0 to 100" = "Enter a whole number from 0 to 100";
 "Enter a worktree name." = "Enter a worktree name.";
-"Enter an SSH host: a ~/.ssh/config alias, a host name, or an address" = "Enter an SSH host: a ~/.ssh/config alias, a host name, or an address";
-"Enter the password to test logging in with it." = "Enter the password to test logging in with it.";
 "Enter the proxy's host name or address, without http://" = "Enter the proxy's host name or address, without http://";
 "Enter the user name for this password" = "Enter the user name for this password";
 "Envelope" = "Envelope";
@@ -882,7 +860,6 @@
 "Find in terminal…" = "Find in terminal…";
 "Find them later" = "Find them later";
 "Finder…" = "Finder…";
-"Finding SSH key…" = "Finding SSH key…";
 "Find…" = "Find…";
 "Finished working" = "Finished working";
 "Fix these before publishing:" = "Fix these before publishing:";
@@ -928,19 +905,15 @@
 "Forward Fill" = "Forward Fill";
 "From 1024 to 65535. Press Return to save." = "From 1024 to 65535. Press Return to save.";
 "Gambeterm %@" = "Gambeterm %@";
-"Gambeterm %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there." = "Gambeterm %@ is downloaded from GitHub and installed in ~/.local/bin on %@. It needs curl and glibc 2.35 or newer there.";
 "Gambeterm Quick Terminal" = "Gambeterm Quick Terminal";
 "Gambeterm Settings" = "Gambeterm Settings";
 "Gambeterm can open copies only of files in %@'s projects and Home." = "Gambeterm can open copies only of files in %@'s projects and Home.";
 "Gambeterm is already running but did not answer: %@" = "Gambeterm is already running but did not answer: %@";
 "Gambeterm is quitting" = "Gambeterm is quitting";
 "Gambeterm on %@ can't receive files. Update Gambeterm there." = "Gambeterm on %@ can't receive files. Update Gambeterm there.";
-"Gambeterm on %@ is %@" = "Gambeterm on %@ is %@";
-"Gambeterm on %@ is %@, but its running server is another version. Restart it there, which ends its terminals: pkill -x muxy-server" = "Gambeterm on %@ is %@, but its running server is another version. Restart it there, which ends its terminals: pkill -x muxy-server";
-"Gambeterm on %@ is another version" = "Gambeterm on %@ is another version";
+"Gambeterm on %@ is another version; this app needs a version that speaks protocol V%lld, like %@. Update Gambeterm there." = "Gambeterm on %@ is another version; this app needs a version that speaks protocol V%lld, like %@. Update Gambeterm there.";
 "Gambeterm recognizes AI agents like Claude Code and Codex, marks panes, tabs, and projects when they're working or need you, and notifies you when they're in the background." = "Gambeterm recognizes AI agents like Claude Code and Codex, marks panes, tabs, and projects when they're working or need you, and notifies you when they're in the background.";
 "Gambeterm updates" = "Gambeterm updates";
-"Gambeterm uses your SSH config, keys, and agent. A password is never saved." = "Gambeterm uses your SSH config, keys, and agent. A password is never saved.";
 "Gambeterm will ask the AI provider for a commit message, then commit." = "Gambeterm will ask the AI provider for a commit message, then commit.";
 "Gambeterm will create \"%@\" and add it as a project." = "Gambeterm will create \"%@\" and add it as a project.";
 "Gambeterm will create \"%@\" on %@ and add it as a project." = "Gambeterm will create \"%@\" on %@ and add it as a project.";
@@ -951,6 +924,7 @@
 "Gear Fill" = "Gear Fill";
 "General" = "General";
 "Get Started" = "Get Started";
+"Get a link" = "Get a link";
 "Get a notification when an agent needs you or finishes. Click it to jump right there." = "Get a notification when an agent needs you or finishes. Click it to jump right there.";
 "Getting the workspace ready…" = "Getting the workspace ready…";
 "Git" = "Git";
@@ -1008,8 +982,6 @@
 "Huge" = "Huge";
 "Icon" = "Icon";
 "Icons" = "Icons";
-"Identity file" = "Identity file";
-"Identity file (automatic)" = "Identity file (automatic)";
 "Idle" = "Idle";
 "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again." = "If it was revoked, moved, or reset, copy a new pairing link from its Settings → Servers to pair again.";
 "Ignore key" = "Ignore key";
@@ -1041,15 +1013,9 @@
 "Install %@ and open it from there before installing its command line tool." = "Install %@ and open it from there before installing its command line tool.";
 "Install & Enable" = "Install & Enable";
 "Install Command Line Tool…" = "Install Command Line Tool…";
-"Install Gambeterm…" = "Install Gambeterm…";
-"Install a Linux build there by hand, from scripts/build-linux-dev.sh." = "Install a Linux build there by hand, from scripts/build-linux-dev.sh.";
-"Install a matching build there by hand, from scripts/build-linux-dev.sh." = "Install a matching build there by hand, from scripts/build-linux-dev.sh.";
 "Install a supported AI provider CLI or choose one in Settings → AI." = "Install a supported AI provider CLI or choose one in Settings → AI.";
 "Install and Continue" = "Install and Continue";
 "Install and open %@.app before installing its command line tool." = "Install and open %@.app before installing its command line tool.";
-"Install failed: %@" = "Install failed: %@";
-"Install muxy-server & Test Connection" = "Install muxy-server & Test Connection";
-"Install muxy-server on %@?" = "Install muxy-server on %@?";
 "Install the muxy Command?" = "Install the muxy Command?";
 "Installed" = "Installed";
 "Installed %@." = "Installed %@.";
@@ -1057,7 +1023,6 @@
 "Installed (%@)" = "Installed (%@)";
 "Installed, not enabled" = "Installed, not enabled";
 "Installing %@…" = "Installing %@…";
-"Installing muxy-server, then testing connection…" = "Installing muxy-server, then testing connection…";
 "Installing the command line tool is not available on this platform yet." = "Installing the command line tool is not available on this platform yet.";
 "Installing…" = "Installing…";
 "Installs" = "Installs";
@@ -1132,7 +1097,6 @@
 "List program names, such as claude or nvim, separated by commas" = "List program names, such as claude or nvim, separated by commas";
 "List the current worktree first, then the most recently used. Off, the project comes first, then its worktrees." = "List the current worktree first, then the most recently used. Off, the project comes first, then its worktrees.";
 "Listening on port %lld" = "Listening on port %lld";
-"Little to set up" = "Little to set up";
 "Load Unpacked…" = "Load Unpacked…";
 "Load client access first" = "Load client access first";
 "Load more" = "Load more";
@@ -1157,7 +1121,6 @@
 "Lock Fill" = "Lock Fill";
 "Lock Shield" = "Lock Shield";
 "Lock Shield Fill" = "Lock Shield Fill";
-"Log in with a password" = "Log in with a password";
 "Logs" = "Logs";
 "MUXY TIP" = "MUXY TIP";
 "Made for AI coding agents" = "Made for AI coding agents";
@@ -1167,7 +1130,7 @@
 "Manage Servers" = "Manage Servers";
 "Manage Servers…" = "Manage Servers…";
 "Manage extensions marketplace installed unpacked" = "Manage extensions marketplace installed unpacked";
-"Manage servers clients remote ssh pairing paired mobile phones computers port" = "Manage servers clients remote ssh pairing paired mobile phones computers port";
+"Manage servers clients remote pairing paired mobile phones computers port" = "Manage servers clients remote pairing paired mobile phones computers port";
 "Manual Order" = "Manual Order";
 "Mark each agent with the color of the project it runs in." = "Mark each agent with the color of the project it runs in.";
 "Marketplace repository" = "Marketplace repository";
@@ -1256,7 +1219,7 @@
 "New Worktree…" = "New Worktree…";
 "New permissions: %@. After updating, review the permissions and enable the extension again." = "New permissions: %@. After updating, review the permissions and enable the extension again.";
 "New tab" = "New tab";
-"New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings." = "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings.";
+"New terminals on this computer and Gambeterm's own downloads use the proxy. Terminals already running keep their settings." = "New terminals on this computer and Gambeterm's own downloads use the proxy. Terminals already running keep their settings.";
 "Next Change" = "Next Change";
 "Next File" = "Next File";
 "Next Project" = "Next Project";
@@ -1265,7 +1228,6 @@
 "Next match" = "Next match";
 "Next screenshot" = "Next screenshot";
 "No Group" = "No Group";
-"No SSH? Pair instead" = "No SSH? Pair instead";
 "No Shortcut" = "No Shortcut";
 "No Tab" = "No Tab";
 "No agent CLI is installed" = "No agent CLI is installed";
@@ -1388,9 +1350,10 @@
 "Paintpalette" = "Paintpalette";
 "Pair" = "Pair";
 "Pair a client" = "Pair a client";
+"Pair another computer and its projects sit beside your local ones. Its terminals keep running when you disconnect." = "Pair another computer and its projects sit beside your local ones. Its terminals keep running when you disconnect.";
 "Pair with Another Computer" = "Pair with Another Computer";
 "Pair with Link…" = "Pair with Link…";
-"Pair with another computer, or add one you reach over SSH, to work with its projects here." = "Pair with another computer, or add one you reach over SSH, to work with its projects here.";
+"Pair with another computer to work with its projects here." = "Pair with another computer to work with its projects here.";
 "Paired with the other computer." = "Paired with the other computer.";
 "Pairing Link" = "Pairing Link";
 "Pairing link copied" = "Pairing link copied";
@@ -1399,8 +1362,6 @@
 "Pane" = "Pane";
 "Parent Directory" = "Parent Directory";
 "Password" = "Password";
-"Password for %@" = "Password for %@";
-"Password needed" = "Password needed";
 "Paste" = "Paste";
 "Paste a new link to pair again" = "Paste a new link to pair again";
 "Paste image contents into compatible terminal apps or insert the saved image path." = "Paste image contents into compatible terminal apps or insert the saved image path.";
@@ -1493,7 +1454,6 @@
 "Pull request: %@" = "Pull request: %@";
 "Push after committing" = "Push after committing";
 "Pushing" = "Pushing";
-"Put the user and port either in the host or in their own fields" = "Put the user and port either in the host or in their own fields";
 "Pyramid" = "Pyramid";
 "Pyramid Fill" = "Pyramid Fill";
 "Query is too long" = "Query is too long";
@@ -1663,11 +1623,6 @@
 "Run the teardown commands shown above" = "Run the teardown commands shown above";
 "Run these commands after creating the worktree" = "Run these commands after creating the worktree";
 "Running" = "Running";
-"Runs a local program with Gambeterm's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Gambeterm's PATH." = "Runs a local program with Gambeterm's remote command appended. It must connect without prompts or a TTY. Use an absolute program path if it isn't on Gambeterm's PATH.";
-"SSH can also try your other keys. Edit or browse to use a specific key." = "SSH can also try your other keys. Edit or browse to use a specific key.";
-"SSH command" = "SSH command";
-"SSH connected. Install muxy-server to finish setting up this server." = "SSH connected. Install muxy-server to finish setting up this server.";
-"SSH host" = "SSH host";
 "Same as App" = "Same as App";
 "Save" = "Save";
 "Save settings, themes, extension preferences, projects, workspaces, and terminal layouts to a .muxy file." = "Save settings, themes, extension preferences, projects, workspaces, and terminal layouts to a .muxy file.";
@@ -1904,8 +1859,6 @@
 "Terminal size" = "Terminal size";
 "Terminal transparency" = "Terminal transparency";
 "Terminals that keep running, organized around your projects. This short tour shows you around and sets up the essentials." = "Terminals that keep running, organized around your projects. This short tour shows you around and sets up the essentials.";
-"Test Connection" = "Test Connection";
-"Testing connection…" = "Testing connection…";
 "Text" = "Text";
 "Text color" = "Text color";
 "Text to send. Write special keys as escapes, such as \\e for Escape or \\x01 for Control-A." = "Text to send. Write special keys as escapes, such as \\e for Escape or \\x01 for Control-A.";
@@ -1933,7 +1886,6 @@
 "The connection closed before the server confirmed it stopped, so it may still be running." = "The connection closed before the server confirmed it stopped, so it may still be running.";
 "The desktop app, terminal UI, command line, and phone all connected to one server." = "The desktop app, terminal UI, command line, and phone all connected to one server.";
 "The desktop refused a notification: %@" = "The desktop refused a notification: %@";
-"The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer." = "The development build at %@ is uploaded to %@. It installs muxy-server and its muxy helper in ~/.local/bin, then tests the connection. It requires x86_64 Linux with glibc 2.35 or newer.";
 "The draft changed while it was being rewritten, so it was left as you wrote it." = "The draft changed while it was being rewritten, so it was left as you wrote it.";
 "The extension changed. Check for updates and try again." = "The extension changed. Check for updates and try again.";
 "The extension could not be found." = "The extension could not be found.";
@@ -2004,7 +1956,7 @@
 "This app is no longer installed" = "This app is no longer installed";
 "This backup format is not supported by this version of Gambeterm" = "This backup format is not supported by this version of Gambeterm";
 "This branch already has a pull request" = "This branch already has a pull request";
-"This computer connected to remote servers over SSH." = "This computer connected to remote servers over SSH.";
+"This computer connected to another computer's server." = "This computer connected to another computer's server.";
 "This computer has no pairing for it. Pair again with a new link." = "This computer has no pairing for it. Pair again with a new link.";
 "This computer isn't listening for clients yet. Try again in a moment." = "This computer isn't listening for clients yet. Try again in a moment.";
 "This computer's server" = "This computer's server";
@@ -2053,7 +2005,6 @@
 "Top padding" = "Top padding";
 "Trackpad scroll speed" = "Trackpad scroll speed";
 "Transparency of the terminal background." = "Transparency of the terminal background.";
-"Trust & Test" = "Trust & Test";
 "Try Again" = "Try Again";
 "Try a different name or clear your search." = "Try a different name or clear your search.";
 "Try a different search to find extensions." = "Try a different search to find extensions.";
@@ -2095,7 +2046,6 @@
 "Untracked" = "Untracked";
 "Update" = "Update";
 "Update Gambeterm on %@ to browse its files." = "Update Gambeterm on %@ to browse its files.";
-"Update Gambeterm on %@: %@" = "Update Gambeterm on %@: %@";
 "Update Gambeterm to see this status" = "Update Gambeterm to see this status";
 "Update all" = "Update all";
 "Update available" = "Update available";
@@ -2119,11 +2069,9 @@
 "Use Floating Composer" = "Use Floating Composer";
 "Use Global Prompt" = "Use Global Prompt";
 "Use Regular Expression" = "Use Regular Expression";
-"Use SSH config or agent" = "Use SSH config or agent";
 "Use Save to keep command edits. Shortcut changes apply immediately." = "Use Save to keep command edits. Shortcut changes apply immediately.";
 "Use Theme" = "Use Theme";
 "Use Theme for %@" = "Use Theme for %@";
-"Use a port from 1 to 65535" = "Use a port from 1 to 65535";
 "Use a port from 1024 to 65535" = "Use a port from 1024 to 65535";
 "Use a specific font for a Unicode range, such as U+E000-U+F8FF for icons." = "Use a specific font for a Unicode range, such as U+E000-U+F8FF for icons.";
 "Use a translucent macOS background while the sidebar is expanded." = "Use a translucent macOS background while the sidebar is expanded.";
@@ -2167,7 +2115,6 @@
 "Web content process terminated" = "Web content process terminated";
 "Welcome Tour" = "Welcome Tour";
 "Welcome to Gambeterm" = "Welcome to Gambeterm";
-"When a server lacks Gambeterm, the app offers to install it there." = "When a server lacks Gambeterm, the app offers to install it there.";
 "When closing tabs or panes" = "When closing tabs or panes";
 "Whole word" = "Whole word";
 "Width" = "Width";
@@ -2276,7 +2223,6 @@
 "from %@" = "from %@";
 "hide app" = "hide app";
 "hide others" = "hide others";
-"host, address, or ~/.ssh/config alias" = "host, address, or ~/.ssh/config alias";
 "increase font size" = "increase font size";
 "insert path" = "insert path";
 "install command line tool" = "install command line tool";

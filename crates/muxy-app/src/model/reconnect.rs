@@ -42,7 +42,6 @@ impl AppModel {
         if server.is_local()
             || self.quitting != Quitting::Idle
             || reason.is_some_and(|reason| !reason.recoverable())
-            || self.server_needs_password(server)
         {
             return;
         }
@@ -83,12 +82,5 @@ impl AppModel {
                 self.reconnect_now(server, generation, cx);
             }
         }
-    }
-
-    pub(super) fn server_needs_password(&self, server: ServerId) -> bool {
-        self.servers
-            .get(server)
-            .is_some_and(|runtime| runtime.password_login)
-            && !self.servers.passwords.has(server)
     }
 }

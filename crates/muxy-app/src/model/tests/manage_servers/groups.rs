@@ -194,18 +194,12 @@ fn group_headings_rename_and_delete_and_rows_start_new_groups(cx: &mut TestAppCo
     );
 
     view.update(cx, |model, cx| {
-        let typed = ServerFields {
-            group: " Build ".into(),
-            ..form("ci", "ci@build")
-        };
-        model.save_remote_server(None, &typed, cx).expect("added");
         assert!(
             model
                 .move_remote_servers(&[api], Some("\u{7}"), cx)
                 .is_err()
         );
     });
-    assert_eq!(groups(&path)[3], in_group("ci", "Build"));
 }
 
 #[gpui::test]
@@ -218,41 +212,6 @@ fn a_rows_edit_button_opens_its_form(cx: &mut TestAppContext) {
     press(cx, "remote-servers-section".into());
     press(cx, format!("remote-server-edit-{devbox}"));
     view.read_with(cx, |model, _| {
-        assert!(matches!(model.overlay, Some(Overlay::ServerForm(_))));
-    });
-}
-
-#[gpui::test]
-fn connecting_several_servers_asks_only_for_the_first_missing_password(cx: &mut TestAppContext) {
-    let (_directory, socket) = short_socket();
-    let (open, first, second) = (ServerId::new(), ServerId::new(), ServerId::new());
-    let asking = |id, name| ServerEntry {
-        password_login: true,
-        ..entry(id, name)
-    };
-    let (boot, _, _) = boot_with(vec![
-        asking(first, "first"),
-        entry(open, "open"),
-        asking(second, "second"),
-    ]);
-    cx.update(|cx| {
-        crate::views::workspace::bind_keys(&boot.settings.keymap, cx);
-        cx.bind_keys(muxy_ui::text_input::key_bindings());
-    });
-    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
-    view.update(cx, |model, cx| {
-        model.servers.passwords.set_socket(socket);
-        model.reconnect_remote_servers(&[first, open, second], cx);
-        assert_eq!(model.connection(open), ConnectionState::Connecting);
-        assert!(matches!(model.overlay, Some(Overlay::Password(_))));
-    });
-    cx.run_until_parked();
-    cx.simulate_input("hunter2");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    view.read_with(cx, |model, _| {
-        assert_eq!(model.connection(first), ConnectionState::Connecting);
-        assert_eq!(model.connection(second), ConnectionState::Disconnected);
-        assert!(model.overlay.is_none(), "the second one is left for later");
+        assert!(matches!(model.overlay, Some(Overlay::PairForm(_))));
     });
 }

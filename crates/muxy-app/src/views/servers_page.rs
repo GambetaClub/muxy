@@ -342,27 +342,13 @@ fn other_servers_heading(model: &AppModel, cx: &Context<AppModel>) -> AnyElement
                 )),
         )
         .child(
-            div()
-                .flex()
-                .gap(m.spacing3())
-                .child(
-                    controls::button(
-                        style(model),
-                        "servers-pair",
-                        controls::Button::secondary(&tr!("Pair with Link…")),
-                        cx.listener(|model, _, _, cx| model.open_pair_form(None, cx)),
-                    )
-                    .debug_selector(|| "servers-pair".into()),
-                )
-                .child(
-                    controls::button(
-                        style(model),
-                        "servers-add",
-                        controls::Button::secondary(&tr!("Add Server…")),
-                        cx.listener(|model, _, _, cx| model.open_server_form(None, cx)),
-                    )
-                    .debug_selector(|| "servers-add".into()),
-                ),
+            controls::button(
+                style(model),
+                "servers-pair",
+                controls::Button::secondary(&tr!("Pair with Link…")),
+                cx.listener(|model, _, _, cx| model.open_pair_form(None, cx)),
+            )
+            .debug_selector(|| "servers-pair".into()),
         )
         .into_any_element()
 }
@@ -508,9 +494,7 @@ fn empty_state(model: &AppModel, cx: &Context<AppModel>) -> AnyElement {
     let (title, description) = if none {
         (
             tr!("No remote servers yet"),
-            tr!(
-                "Pair with another computer, or add one you reach over SSH, to work with its projects here."
-            ),
+            tr!("Pair with another computer to work with its projects here."),
         )
     } else {
         (
@@ -540,9 +524,9 @@ fn empty_state(model: &AppModel, cx: &Context<AppModel>) -> AnyElement {
         .when(none, |empty| {
             empty.child(controls::button(
                 style(model),
-                "servers-empty-add",
-                controls::Button::secondary(&tr!("Add Server…")),
-                cx.listener(|model, _, _, cx| model.open_server_form(None, cx)),
+                "servers-empty-pair",
+                controls::Button::secondary(&tr!("Pair with Link…")),
+                cx.listener(|model, _, _, cx| model.open_pair_form(None, cx)),
             ))
         })
         .into_any_element()
@@ -741,12 +725,7 @@ fn row(
 fn row_text(server: &RemoteServer, model: &AppModel) -> AnyElement {
     let m = model.servers_page.metrics;
     let theme = &model.theme;
-    let error = match &server.install {
-        Some(crate::model::Install::Failed(error)) => {
-            Some(tr!("Install failed: %@", error).to_string())
-        }
-        _ => server.error.clone(),
-    };
+    let error = server.error.clone();
     div()
         .flex_1()
         .min_w(px(0.0))
@@ -823,7 +802,7 @@ fn row_actions(
             tr!("Edit…"),
             tr!("Edit %@", name),
             model,
-            cx.listener(move |model, _, _, cx| model.open_server_form(Some(id), cx)),
+            cx.listener(move |model, _, _, cx| model.open_pair_form(Some(id), cx)),
         ))
         .child(icon_button(
             format!("servers-more-{id}"),

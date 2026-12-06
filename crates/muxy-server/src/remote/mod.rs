@@ -12,7 +12,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use muxy_protocol::transport::tls::TlsIdentity;
 use muxy_protocol::{
     ClientId, DeviceCredential, DeviceId, DeviceKind, ErrorCode, ListenerStatus, MAX_DEVICES,
-    PairRequest, Paired, PairedDevice, PairingInvite, PairingOffer, RemoteAccessSettings, RemoteAccessState, ServerIdentity, Topic, UnreadableFile,
+    PairRequest, Paired, PairedDevice, PairingInvite, PairingOffer, RemoteAccessSettings,
+    RemoteAccessState, ServerIdentity, Topic, UnreadableFile,
 };
 
 use crate::ServerError;

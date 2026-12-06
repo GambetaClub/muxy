@@ -28,7 +28,10 @@ pub struct Settings {
     pub retired_privacy: serde::de::IgnoredAny,
     #[serde(skip_serializing, rename = "browser")]
     pub retired_browser: serde::de::IgnoredAny,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "super::servers::paired_only"
+    )]
     pub servers: Vec<super::ServerEntry>,
 }
 

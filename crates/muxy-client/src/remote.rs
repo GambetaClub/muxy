@@ -4,8 +4,7 @@ use std::time::Duration;
 use muxy_protocol::transport::{ByteStream, tls};
 use muxy_protocol::{
     DeviceCredential, DeviceId, DeviceKind, ErrorCode, ErrorReply, Feature, PairRequest, Paired,
-    PairingInvite, PairingOffer, RemoteAccessSettings,
-    RemoteAccessState, ReplyBody, RequestBody,
+    PairingInvite, PairingOffer, RemoteAccessSettings, RemoteAccessState, ReplyBody, RequestBody,
 };
 
 use crate::{Client, ClientError};
@@ -64,8 +63,9 @@ impl Client {
         if kind == DeviceKind::Computer && !self.supports(Feature::PAIRED_COMPUTERS) {
             return Err(ClientError::Server(ErrorReply {
                 code: ErrorCode::Unsupported,
-                message: "Gambeterm on that computer can't pair with other computers. Update it there."
-                    .into(),
+                message:
+                    "Gambeterm on that computer can't pair with other computers. Update it there."
+                        .into(),
             }));
         }
         match self.request(RequestBody::Pair(PairRequest {
@@ -123,7 +123,6 @@ impl Client {
     pub fn revoke_device(&self, device: DeviceId) -> Result<RemoteAccessState, ClientError> {
         remote_access(self.request(RequestBody::RevokeDevice(device))?)
     }
-
 }
 
 fn remote_access(body: ReplyBody) -> Result<RemoteAccessState, ClientError> {

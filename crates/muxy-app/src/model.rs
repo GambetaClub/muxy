@@ -37,10 +37,7 @@ pub(crate) mod reader;
 mod reconnect;
 pub(crate) mod remote_files;
 mod remote_servers;
-pub(crate) use remote_servers::{
-    ConnectionTest, Install, PendingRemote, RemoteIntent, RemoteServer, ServerFields, by_group,
-    join_destination, released_version, split_destination,
-};
+pub(crate) use remote_servers::{PendingRemote, RemoteIntent, RemoteServer, by_group};
 mod server_groups;
 mod server_status;
 mod servers;
@@ -164,8 +161,6 @@ pub(crate) struct AppModel {
     terminal: muxy_app_core::settings::TerminalSettings,
     server_preferences: preferences::ServerPreferences,
     client_access: client_access::ClientAccess,
-    server_probe: Option<(String, ConnectionTest)>,
-    server_probe_generation: u64,
     pub(crate) pairing: pairing::Pairing,
     server_anchor: muxy_ui::popover::PopoverAnchor,
     pub(crate) memory: memory::Memory,
@@ -621,8 +616,6 @@ impl AppModel {
             servers: servers::Servers::new(
                 boot.workers,
                 boot.work,
-                boot.state_path
-                    .with_file_name(format!("askpass-{}.sock", std::process::id())),
                 boot.state_path.with_file_name("paired-servers.toml"),
             ),
             proxy: proxy::ProxyState::load(boot.state_path.with_file_name("proxy.toml")),
@@ -651,8 +644,6 @@ impl AppModel {
             terminal: boot.terminal,
             server_preferences: preferences::ServerPreferences::default(),
             client_access: client_access::ClientAccess::default(),
-            server_probe: None,
-            server_probe_generation: 0,
             pairing: pairing::Pairing::default(),
             server_anchor: Rc::default(),
             memory: memory::Memory::default(),
@@ -766,7 +757,6 @@ impl AppModel {
         Self::start_diagnostics(cx);
         Self::start_memory(cx);
         model.start_tips(window, cx);
-        model.sync_ssh_proxy(cx);
         model.start_servers();
         if stopped_in_background {
             model.explain_background_stop(cx);
@@ -1377,10 +1367,6 @@ impl AppModel {
         if let Some(tab) = self.state.pane_tab(pane) {
             self.begin_close_tabs(vec![tab], Some(pane), None, cx);
         }
-    }
-
-    pub(crate) fn quitting(&self) -> bool {
-        self.quitting != Quitting::Idle
     }
 
     pub(crate) fn can_detach_terminal(&self, pane: PaneId) -> bool {
@@ -2455,7 +2441,6 @@ impl AppModel {
         runtime.connection = ConnectionState::Ready;
         runtime.catalog.identified = false;
         runtime.failure = None;
-        runtime.install = None;
         runtime.retry.connected();
         let failure = runtime.error.take();
         let navigation = runtime.activity.navigation.take();
@@ -2578,11 +2563,8 @@ impl AppModel {
                     runtime.failure = reason;
                     runtime.error = Some(error.clone());
                 }
-                if reason == Some(muxy_client::RemoteReason::AuthenticationFailed) {
-                    self.servers.passwords.forget(server);
-                }
                 if reason == Some(muxy_client::RemoteReason::Incompatible) {
-                    self.explain_incompatible(server, cx);
+                    self.explain_incompatible(server);
                 }
                 self.schedule_reconnect(server, reason, cx);
                 if self
@@ -3400,6 +3382,14 @@ pub(crate) mod tests {
         let (work, requests) = std::sync::mpsc::channel();
         let (_, updates) = async_channel::unbounded();
         let directory = crate::test_support::directory();
+        for server in &servers {
+            muxy_app_core::settings::PairingTokens::set(
+                &directory.join("paired-servers.toml"),
+                server.id,
+                &[1; 32],
+            )
+            .expect("pairing token");
+        }
         let remotes = Remotes::default();
         let started = Rc::clone(&remotes);
         let workers = crate::boot::Workers::with(move |server, _| {

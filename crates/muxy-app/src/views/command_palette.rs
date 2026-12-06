@@ -58,7 +58,7 @@ impl AppModel {
             dark,
             cx,
         ));
-        if self.supports(muxy_core::capability::Feature::SshRemotes) {
+        if self.supports(muxy_core::capability::Feature::RemoteServers) {
             registry.register(with_shortcut(
                 self,
                 ShortcutId::ShowServers,

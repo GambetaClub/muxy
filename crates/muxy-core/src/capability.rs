@@ -11,7 +11,7 @@ pub enum Feature {
     ClipboardImages,
     CommandLineTool,
     AppHiding,
-    SshRemotes,
+    RemoteServers,
 }
 
 impl Feature {
@@ -23,7 +23,7 @@ impl Feature {
         Self::ClipboardImages,
         Self::CommandLineTool,
         Self::AppHiding,
-        Self::SshRemotes,
+        Self::RemoteServers,
     ];
 
     pub fn unsupported_reason(self) -> Cow<'static, str> {
@@ -47,7 +47,7 @@ impl Feature {
                 tr!("Installing the command line tool is not available on this platform yet.")
             }
             Self::AppHiding => tr!("Hiding apps is not available on this platform."),
-            Self::SshRemotes => tr!("Remote servers are not available on this platform yet."),
+            Self::RemoteServers => tr!("Remote servers are not available on this platform yet."),
         }
     }
 }
@@ -82,7 +82,7 @@ impl Capability {
     }
 }
 
-const _: () = assert!(Feature::ALL.len() == Feature::SshRemotes as usize + 1);
+const _: () = assert!(Feature::ALL.len() == Feature::RemoteServers as usize + 1);
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Capabilities([Capability; Feature::ALL.len()]);

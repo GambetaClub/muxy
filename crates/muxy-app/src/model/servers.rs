@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use gpui::Context;
 use muxy_app_core::settings::ServerEntry;
 use muxy_app_core::{PaneId, Project, ServerId};
-use muxy_client::SshTarget;
 use muxy_core::capability::Feature;
 use muxy_protocol::{ChannelId, SessionId, SessionProgress};
 use muxy_ui::tr;
@@ -21,11 +20,9 @@ pub(crate) struct Runtime {
     pub(super) error: Option<String>,
     pub(super) stopping: bool,
     pub(super) failure: Option<muxy_client::RemoteReason>,
-    pub(super) install: Option<super::remote_servers::Install>,
     pub(super) target: Option<Target>,
     pub(super) retry: super::reconnect::Retry,
     pub(super) status_checks: u64,
-    pub(super) password_login: bool,
     pub(super) catalog: catalog::Synchronization,
     pub(super) references: Option<Vec<SessionId>>,
     pub(super) names_asked: BTreeMap<SessionId, Option<String>>,
@@ -48,11 +45,9 @@ impl Runtime {
             error: None,
             stopping: false,
             failure: None,
-            install: None,
             target: None,
             retry: super::reconnect::Retry::default(),
             status_checks: 0,
-            password_login: false,
             catalog: catalog::Synchronization::default(),
             references: None,
             names_asked: BTreeMap::new(),
@@ -68,41 +63,15 @@ impl Runtime {
 
 pub(crate) struct Servers {
     workers: Workers,
-    pub(super) passwords: crate::askpass::Passwords,
-    pub(super) proxy: Option<muxy_client::ProxyCommand>,
     pub(super) tokens: std::path::PathBuf,
     pub(crate) local: Runtime,
     remotes: BTreeMap<ServerId, Runtime>,
 }
 
-pub(super) fn ssh_target(
-    entry: &ServerEntry,
-    proxy: Option<&muxy_client::ProxyCommand>,
-) -> std::io::Result<SshTarget> {
-    if let Some(command) = &entry.ssh_command {
-        return SshTarget::custom_command(command);
-    }
-    let mut target = SshTarget::new(&entry.ssh)?;
-    if let Some(identity) = &entry.identity_file {
-        target = target.with_identity(identity);
-    }
-    if let Some(proxy) = proxy {
-        target = target.with_proxy(proxy.clone());
-    }
-    Ok(target)
-}
-
 impl Servers {
-    pub(super) fn new(
-        workers: Workers,
-        local: Worker,
-        askpass: std::path::PathBuf,
-        tokens: std::path::PathBuf,
-    ) -> Self {
+    pub(super) fn new(workers: Workers, local: Worker, tokens: std::path::PathBuf) -> Self {
         Self {
             workers,
-            passwords: crate::askpass::Passwords::new(askpass),
-            proxy: None,
             tokens,
             local: Runtime::new(Some(local), ConnectionState::Connecting, 1),
             remotes: BTreeMap::new(),
@@ -138,7 +107,6 @@ impl Servers {
 
     fn add(&mut self, entry: &ServerEntry, generation: u64) {
         let mut runtime = Runtime::new(None, ConnectionState::Disconnected, generation);
-        runtime.password_login = entry.password_login;
         match self.target(entry).and_then(|target| {
             runtime.target = Some(target.clone());
             self.workers.start(entry.id, target)
@@ -149,23 +117,8 @@ impl Servers {
         self.remotes.insert(entry.id, runtime);
     }
 
-    pub(super) fn target(&mut self, entry: &ServerEntry) -> std::io::Result<Target> {
-        if let Some(paired) = &entry.paired {
-            return self.paired_target(entry, paired);
-        }
-        let mut target = ssh_target(entry, self.proxy.as_ref())?;
-        if entry.password_login {
-            let login = target.login()?;
-            target = target.with_askpass(self.passwords.askpass(entry.id, login)?);
-        }
-        Ok(Target::Ssh(target))
-    }
-
-    fn paired_target(
-        &self,
-        entry: &ServerEntry,
-        paired: &muxy_app_core::settings::PairedServer,
-    ) -> std::io::Result<Target> {
+    pub(super) fn target(&self, entry: &ServerEntry) -> std::io::Result<Target> {
+        let paired = &entry.paired;
         let token = muxy_app_core::settings::PairingTokens::load(&self.tokens)
             .map_err(|error| std::io::Error::other(error.to_string()))?
             .token(entry.id)
@@ -202,14 +155,6 @@ impl Servers {
     pub(super) fn restart(&mut self, entry: &ServerEntry) {
         let generation = self.remove(entry.id).map_or(0, |generation| generation + 1);
         self.add(entry, generation);
-    }
-
-    pub(super) fn probe(&self) -> crate::boot::Probe {
-        self.workers.probe()
-    }
-
-    pub(super) fn run(&self) -> crate::boot::Run {
-        self.workers.run()
     }
 }
 
@@ -384,14 +329,8 @@ impl AppModel {
     ) {
         if self.quitting != Quitting::Idle
             || (server.is_local() && self.server_preferences.control_busy)
-            || (!server.is_local() && !self.supports(Feature::SshRemotes))
+            || (!server.is_local() && !self.supports(Feature::RemoteServers))
         {
-            return;
-        }
-        if self.server_needs_password(server) {
-            if self.connection(server) == ConnectionState::Disconnected {
-                self.ask_password(server, cx);
-            }
             return;
         }
         let instance = self

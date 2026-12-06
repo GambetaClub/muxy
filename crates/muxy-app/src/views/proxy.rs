@@ -282,7 +282,7 @@ fn notes(form: &ProxyForm, model: &AppModel) -> Vec<AnyElement> {
                 "proxy-scope",
                 if form.global {
                     tr!(
-                        "New terminals on this computer, Gambeterm's own downloads, and SSH to remote servers use the proxy. Terminals already running keep their settings."
+                        "New terminals on this computer and Gambeterm's own downloads use the proxy. Terminals already running keep their settings."
                     )
                 } else {
                     tr!(

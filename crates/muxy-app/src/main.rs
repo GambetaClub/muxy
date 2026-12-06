@@ -2,7 +2,6 @@
 
 mod ai;
 mod app_socket;
-mod askpass;
 mod backup;
 mod boot;
 mod cli_install;
@@ -25,7 +24,6 @@ mod profiler;
 mod project_icon;
 mod prompt;
 mod proxy;
-mod remote_install;
 mod repository_actions;
 mod server;
 #[cfg(test)]
@@ -146,27 +144,12 @@ fn main() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|argument| argument == proxy::TUNNEL)
-    {
-        return proxy::run_tunnel(std::env::args_os().skip(2));
-    }
     #[cfg(windows)]
     {
         muxy_ui::notifications::identify_process();
         let _ = muxy_ui::registry::register_url_scheme();
     }
     run()
-}
-
-fn run_askpass() -> Option<ExitCode> {
-    let socket = std::env::var_os(askpass::SOCKET)?;
-    let prompt = std::env::args_os()
-        .nth(1)
-        .map(|prompt| prompt.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    Some(askpass::run(&socket, &prompt))
 }
 
 fn run() -> ExitCode {
@@ -176,9 +159,6 @@ fn run() -> ExitCode {
         .is_some_and(|argument| argument == muxy_client::local::host::FLAG)
     {
         return muxy_client::local::host::run(std::env::args_os().skip(2));
-    }
-    if let Some(exit) = run_askpass() {
-        return exit;
     }
     #[cfg(target_os = "linux")]
     let _installation_lease = match muxy_core::executable::current_path()
