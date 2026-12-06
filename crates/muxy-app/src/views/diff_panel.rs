@@ -2747,10 +2747,11 @@ fn ruler(hit: &Hit, change: Option<u32>, cx: &mut Context<AppModel>) -> AnyEleme
         theme.diff_remove,
         theme.diff_add,
         theme.accent,
-        theme.warning,
+        theme.find_current,
         theme.accent.opacity(0.6),
         theme.fg,
     );
+    let ruler_bg = theme.bg;
     let (slider, outline) = (theme.fg.opacity(0.12), theme.fg.opacity(0.35));
     let bounds = Rc::new(std::cell::Cell::new(gpui::Bounds::<Pixels>::default()));
     let measured = Rc::clone(&bounds);
@@ -2813,23 +2814,24 @@ fn ruler(hit: &Hit, change: Option<u32>, cx: &mut Context<AppModel>) -> AnyEleme
                             Lane::Removed => (px(0.0), width / 2.0, remove),
                             Lane::Added => (width / 2.0, width / 2.0, add),
                             Lane::Moved => (width / 2.0 - px(1.0), px(2.0), moved),
-                            Lane::Found => (width / 4.0, width / 2.0, found),
+                            Lane::Found => (px(1.0), width - px(2.0), found),
                             Lane::Selection => (width - px(3.0), px(3.0), chosen),
                             Lane::Current => (px(0.0), px(2.0), current),
                         };
                         let (top, extent) = span_y(span);
-                        let extent = if *lane == Lane::Found {
-                            px(2.0)
-                        } else {
-                            extent
-                        };
-                        window.paint_quad(gpui::fill(
-                            gpui::Bounds::new(
-                                gpui::point(area.origin.x + x, top),
-                                gpui::size(lane_width, extent),
-                            ),
-                            color,
-                        ));
+                        let found = *lane == Lane::Found;
+                        let extent = if found { px(4.0) } else { extent };
+                        window.paint_quad(
+                            gpui::fill(
+                                gpui::Bounds::new(
+                                    gpui::point(area.origin.x + x, top),
+                                    gpui::size(lane_width, extent),
+                                ),
+                                color,
+                            )
+                            .border_widths(px(if found { 1.0 } else { 0.0 }))
+                            .border_color(ruler_bg),
+                        );
                     }
                     if compare::ruler_offset(&offsets, offsets.len()) <= viewport {
                         return;
