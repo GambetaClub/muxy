@@ -3049,6 +3049,10 @@ impl AppModel {
         cx: &mut Context<AppModel>,
     ) -> bool {
         let modifiers = keystroke.modifiers;
+        if keystroke.key == "f7" && !(modifiers.control || modifiers.alt || modifiers.platform) {
+            self.step_diff_change(tab, !modifiers.shift, cx);
+            return true;
+        }
         let list = &hit.list;
         let row = hit.style.height;
         let page = (list.viewport_bounds().size.height - row).max(row);

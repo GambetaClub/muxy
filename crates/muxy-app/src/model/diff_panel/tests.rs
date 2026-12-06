@@ -315,6 +315,10 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(press(cx, "shift-alt-f5"), Some(0));
     assert_eq!(press(cx, "shift-alt-f5"), Some(2));
     assert!(shown(cx, "diff-panel-counter: 3 of 3").is_some());
+    assert_eq!(press(cx, "ctrl-alt-down"), Some(0));
+    assert_eq!(press(cx, "ctrl-alt-up"), Some(2));
+    assert_eq!(press(cx, "f7"), Some(0));
+    assert_eq!(press(cx, "shift-f7"), Some(2));
 }
 
 #[gpui::test]
