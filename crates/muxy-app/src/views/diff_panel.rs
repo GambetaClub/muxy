@@ -1175,7 +1175,11 @@ fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElem
     } else if renamed.is_some() && file.added == 0 && file.removed == 0 && !file.binary {
         Some(tr!("Renamed without changes"))
     } else {
-        None
+        match file.status {
+            GitChangeStatus::Added => Some(tr!("Added")),
+            GitChangeStatus::Untracked => Some(tr!("Untracked")),
+            _ => None,
+        }
     };
     div()
         .id("diff-panel-file-title")

@@ -175,6 +175,7 @@
 "Add the %@ marketplace before installing from it." = "Add the %@ marketplace before installing from it.";
 "Add the essentials" = "Add the essentials";
 "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"" = "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"";
+"Added" = "Added";
 "Added, %@" = "Added, %@";
 "Adding…" = "Adding…";
 "Additional Prompt" = "Additional Prompt";
