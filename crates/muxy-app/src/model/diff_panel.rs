@@ -225,6 +225,7 @@ pub(crate) enum DiffToggle {
     Unchanged,
     Inline,
     ImageSize,
+    Tree,
 }
 
 impl AppModel {
@@ -243,6 +244,7 @@ impl AppModel {
                 DiffToggle::Unchanged => settings.expanded = !settings.expanded,
                 DiffToggle::Inline => settings.inline = !settings.inline,
                 DiffToggle::ImageSize => settings.image_actual = !settings.image_actual,
+                DiffToggle::Tree => settings.tree = !settings.tree,
             },
             cx,
         );

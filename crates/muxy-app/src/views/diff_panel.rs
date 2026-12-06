@@ -28,6 +28,8 @@ use muxy_app_core::DiffSelection;
 
 const INLINE_BELOW: f32 = 640.0;
 const MORE_BELOW: f32 = 420.0;
+const COUNTER_BELOW: f32 = 360.0;
+const TINY_BELOW: f32 = 280.0;
 const RULER: f32 = 14.0;
 
 pub(crate) fn wrap(
@@ -346,10 +348,11 @@ fn ready(
         .target
         .as_ref()
         .map(|target| tr!("against %@", target));
-    let worktrees = (changes.worktrees.len() > 1 || panel.pinned.is_some())
-        .then(|| worktree_picker(id, panel, changes, model, cx));
+    let measured = panel.width.get();
     let listed = changes.target.is_some() && !changes.files.is_empty();
-    let (toggle, buttons) = files_controls(tab, model, cx);
+    let folded = measured > 0.0 && measured < COUNTER_BELOW;
+    let (worktrees, worktree_menu) = worktree_controls(id, panel, changes, listed, model, cx);
+    let (toggle, buttons) = files_controls(tab, folded, worktree_menu, model, cx);
     let header = bar(model)
         .when(listed, |header| header.child(toggle))
         .child(
@@ -467,15 +470,37 @@ fn counts(added: u64, removed: u64, theme: &Theme) -> gpui::Div {
         )
 }
 
-fn worktree_picker(
-    tab: TabId,
+fn worktree_controls(
+    id: TabId,
     panel: &DiffPanel,
     changes: &GitBranchChanges,
+    listed: bool,
     model: &AppModel,
     cx: &mut Context<AppModel>,
-) -> AnyElement {
-    let m = model.metrics;
-    let theme = &model.theme;
+) -> (Option<AnyElement>, Option<Vec<Item>>) {
+    let measured = panel.width.get();
+    let tiny = measured > 0.0 && measured < TINY_BELOW;
+    let worktree_items = (changes.worktrees.len() > 1 || panel.pinned.is_some())
+        .then(|| worktree_items(id, panel, changes));
+    match worktree_items {
+        Some(items) if tiny && listed => (None, Some(items)),
+        Some(items) => {
+            let compact = measured > 0.0 && measured < MORE_BELOW;
+            let label = if panel.pinned.is_some() {
+                tr!("Pinned worktree")
+            } else {
+                tr!("Worktrees")
+            };
+            (
+                Some(worktree_picker(items, label, compact, model, cx)),
+                None,
+            )
+        }
+        None => (None, None),
+    }
+}
+
+fn worktree_items(tab: TabId, panel: &DiffPanel, changes: &GitBranchChanges) -> Vec<Item> {
     let mut items: Vec<Item> = changes
         .worktrees
         .iter()
@@ -502,6 +527,18 @@ fn worktree_picker(
             .separated(),
         );
     }
+    items
+}
+
+fn worktree_picker(
+    items: Vec<Item>,
+    label: SharedString,
+    compact: bool,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let m = model.metrics;
+    let theme = &model.theme;
     div()
         .id("diff-panel-worktrees")
         .debug_selector(|| "diff-panel-worktrees".into())
@@ -521,11 +558,7 @@ fn worktree_picker(
                 .size(m.icon_sm())
                 .text_color(theme.fg_muted),
         )
-        .child(if panel.pinned.is_some() {
-            tr!("Pinned worktree")
-        } else {
-            tr!("Worktrees")
-        })
+        .when(!compact, |button| button.child(label))
         .child(
             svg()
                 .path(Icon::ChevronDown.path())
@@ -626,9 +659,11 @@ fn files_split(
 )]
 fn files_controls(
     tab: &Tab,
+    folded: bool,
+    worktrees: Option<Vec<Item>>,
     model: &AppModel,
     cx: &mut Context<AppModel>,
-) -> (impl IntoElement, impl IntoElement) {
+) -> (impl IntoElement, AnyElement) {
     let id = tab.id;
     let open = !tab.diff.files_closed;
     let toggle = tool_button(
@@ -654,6 +689,22 @@ fn files_controls(
         },
         cx,
     );
+    let tree_label = if tab.diff.tree {
+        tr!("View as List")
+    } else {
+        tr!("View as Tree")
+    };
+    if folded {
+        let items = vec![
+            Item::action(tr!("Previous File"), Command::DiffFile(id, false)),
+            Item::action(tr!("Next File"), Command::DiffFile(id, true)),
+            Item::action(tree_label, Command::DiffToggle(id, DiffToggle::Tree)).separated(),
+        ]
+        .into_iter()
+        .chain(worktrees.map(|items| Item::submenu(tr!("Worktrees"), items).separated()))
+        .collect();
+        return (toggle, more_button("diff-files-more", items, model, cx));
+    }
     let buttons = div()
         .flex()
         .flex_none()
@@ -684,18 +735,13 @@ fn files_controls(
             } else {
                 Icon::Folder
             },
-            if tab.diff.tree {
-                tr!("View as List")
-            } else {
-                tr!("View as Tree")
-            },
+            tree_label,
             false,
             model,
-            move |model, _, cx| {
-                model.edit_diff_settings(id, |settings| settings.tree = !settings.tree, cx);
-            },
+            move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::Tree, cx),
             cx,
-        ));
+        ))
+        .into_any_element();
     (toggle, buttons)
 }
 
@@ -1002,6 +1048,7 @@ fn file_row(
                 _ => folder,
             };
             let focus = panel.focus.clone();
+            let tiny = panel.width.get() > 0.0 && panel.width.get() < TINY_BELOW;
             let widest = changes
                 .files
                 .iter()
@@ -1038,7 +1085,7 @@ fn file_row(
                 )
                 .child(
                     div()
-                        .flex_none()
+                        .min_w_0()
                         .max_w(gpui::relative(0.6))
                         .truncate()
                         .text_color(color)
@@ -1061,6 +1108,8 @@ fn file_row(
                         (file.added, '+', theme.diff.added, None),
                         (file.removed, '−', theme.diff.removed, Some(tr!("bin"))),
                     ]
+                    .into_iter()
+                    .filter(|_| !tiny)
                     .map(|(count, sign, color, binary)| {
                         let text = if file.binary {
                             binary.map(String::from)
@@ -1163,7 +1212,7 @@ fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElem
                     .child(format!("← {old}")),
             )
         })
-        .children(badge.map(|text| {
+        .children(badge.filter(|_| !compact).map(|text| {
             div()
                 .flex_none()
                 .px(m.spacing2())
@@ -1205,6 +1254,18 @@ fn file_body(
     let image = file.binary
         && matches!(&panel.file, FileContent::Binary(view) if view.old.iter().chain(&view.new).any(|side| side.image.is_some()));
     let compact = measured > 0.0 && measured < MORE_BELOW;
+    let counter_fits = !(measured > 0.0 && measured < COUNTER_BELOW);
+    let tiny = measured > 0.0 && measured < TINY_BELOW;
+    let count = shown.map(|view| view.comparison.changes.len());
+    let counter =
+        count.map(
+            |count| match tab.diff.change.filter(|change| (*change as usize) < count) {
+                Some(change) => tr!("%lld of %lld", change + 1, count),
+                None if count == 0 => tr!("No changes"),
+                None if count == 1 => tr!("1 change"),
+                None => tr!("%lld changes", count),
+            },
+        );
     let toolbar = bar(model)
         .child(file_title(file, compact, model))
         .child(div().flex_1())
@@ -1223,68 +1284,62 @@ fn file_body(
             toolbar.child(counts(added, removed, &model.theme))
         })
         .when_some(
-            shown.map(|view| view.comparison.changes.len()),
-            |toolbar, count| {
-                toolbar
-                    .child(
-                        div()
-                            .debug_selector(|| "diff-panel-counter".into())
-                            .flex_none()
-                            .ml(model.metrics.spacing3())
-                            .min_w(counter_width(count, model.metrics))
-                            .text_right()
-                            .map(|mut counter| {
-                                counter
-                                    .text_style()
-                                    .get_or_insert_with(Default::default)
-                                    .font_features = Some(gpui::FontFeatures(std::sync::Arc::new(
-                                    vec![("tnum".into(), 1)],
-                                )));
-                                counter
-                            })
-                            .text_color(model.theme.fg_muted)
-                            .child(
-                                match tab.diff.change.filter(|change| (*change as usize) < count) {
-                                    Some(change) => tr!("%lld of %lld", change + 1, count),
-                                    None if count == 0 => tr!("No changes"),
-                                    None if count == 1 => tr!("1 change"),
-                                    None => tr!("%lld changes", count),
-                                },
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .when(count == 0, |arrows| arrows.opacity(0.4))
-                            .child(tool_button(
-                                "diff-panel-previous-change",
-                                Icon::ChevronUp,
-                                muxy_ui::shortcuts::tooltip_text(
-                                    tr!("Previous Change"),
-                                    &super::workspace::PreviousDiffChange,
-                                    cx,
-                                ),
-                                false,
-                                model,
-                                move |model, _, cx| model.step_diff_change(id, false, cx),
-                                cx,
-                            ))
-                            .child(tool_button(
-                                "diff-panel-next-change",
-                                Icon::ChevronDown,
-                                muxy_ui::shortcuts::tooltip_text(
-                                    tr!("Next Change"),
-                                    &super::workspace::NextDiffChange,
-                                    cx,
-                                ),
-                                false,
-                                model,
-                                move |model, _, cx| model.step_diff_change(id, true, cx),
-                                cx,
-                            )),
-                    )
+            counter.clone().filter(|_| counter_fits),
+            |toolbar, counter| {
+                toolbar.child(
+                    div()
+                        .debug_selector(|| "diff-panel-counter".into())
+                        .flex_none()
+                        .ml(model.metrics.spacing3())
+                        .min_w(counter_width(count.unwrap_or(0), model.metrics))
+                        .text_right()
+                        .map(|mut counter| {
+                            counter
+                                .text_style()
+                                .get_or_insert_with(Default::default)
+                                .font_features = Some(gpui::FontFeatures(std::sync::Arc::new(
+                                vec![("tnum".into(), 1)],
+                            )));
+                            counter
+                        })
+                        .text_color(model.theme.fg_muted)
+                        .child(counter),
+                )
             },
         )
+        .when_some(count.filter(|_| !tiny), |toolbar, count| {
+            toolbar.child(
+                div()
+                    .flex()
+                    .when(count == 0, |arrows| arrows.opacity(0.4))
+                    .child(tool_button(
+                        "diff-panel-previous-change",
+                        Icon::ChevronUp,
+                        muxy_ui::shortcuts::tooltip_text(
+                            tr!("Previous Change"),
+                            &super::workspace::PreviousDiffChange,
+                            cx,
+                        ),
+                        false,
+                        model,
+                        move |model, _, cx| model.step_diff_change(id, false, cx),
+                        cx,
+                    ))
+                    .child(tool_button(
+                        "diff-panel-next-change",
+                        Icon::ChevronDown,
+                        muxy_ui::shortcuts::tooltip_text(
+                            tr!("Next Change"),
+                            &super::workspace::NextDiffChange,
+                            cx,
+                        ),
+                        false,
+                        model,
+                        move |model, _, cx| model.step_diff_change(id, true, cx),
+                        cx,
+                    )),
+            )
+        })
         .when(!file.binary, |toolbar| {
             let toggles = [
                 (
@@ -1335,18 +1390,42 @@ fn file_body(
             ];
             let toggles = &toggles[..toggles.len() - usize::from(one_sided)];
             if compact {
-                let items = std::iter::once(Item::heading(display_path(file)))
-                    .chain(toggles.iter().cloned().enumerate().map(
-                        |(index, (toggle, _, _, label, active))| {
-                            let item = Item::action(label, Command::DiffToggle(id, toggle))
-                                .checked_if(active);
-                            if index == 0 { item.separated() } else { item }
-                        },
-                    ))
-                    .collect();
-                return toolbar
-                    .child(separator(model))
-                    .child(more_button(items, model, cx));
+                let mut items = vec![Item::heading(display_path(file))];
+                if !counter_fits {
+                    items.extend(counter.clone().map(Item::heading));
+                }
+                if tiny && count.is_some() {
+                    items.push(
+                        Item::action(tr!("Previous Change"), Command::DiffChange(id, false))
+                            .separated(),
+                    );
+                    items.push(Item::action(
+                        tr!("Next Change"),
+                        Command::DiffChange(id, true),
+                    ));
+                }
+                items.extend(toggles.iter().cloned().enumerate().map(
+                    |(index, (toggle, _, _, label, active))| {
+                        let item =
+                            Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active);
+                        if index == 0 { item.separated() } else { item }
+                    },
+                ));
+                if tiny {
+                    let item =
+                        Item::action(tr!("Open File"), Command::DiffOpenFile(id)).separated();
+                    items.push(if open_file_reason(id, file, model).is_some() {
+                        item.disabled()
+                    } else {
+                        item
+                    });
+                }
+                return toolbar.child(separator(model)).child(more_button(
+                    "diff-panel-more",
+                    items,
+                    model,
+                    cx,
+                ));
             }
             let mut buttons = toggles
                 .iter()
@@ -1382,8 +1461,11 @@ fn file_body(
                 cx,
             ))
         })
-        .child(separator(model))
-        .child(open_file_button(id, file, model, cx));
+        .when(!tiny || file.binary, |toolbar| {
+            toolbar
+                .child(separator(model))
+                .child(open_file_button(id, file, model, cx))
+        });
     let body = if file.binary {
         binary_body(tab, panel, file, model, cx)
     } else if measured == 0.0 {
@@ -1866,13 +1948,18 @@ fn counter_width(count: usize, m: Metrics) -> Pixels {
     m.font_body() * 0.55 * characters
 }
 
-fn more_button(items: Vec<Item>, model: &AppModel, cx: &mut Context<AppModel>) -> AnyElement {
+fn more_button(
+    id: &'static str,
+    items: Vec<Item>,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
     let m = model.metrics;
-    let label = tr!("View Options");
+    let label = tr!("More Actions");
     super::titlebar::with_tooltip(
         div()
-            .id("diff-panel-more")
-            .debug_selector(|| "diff-panel-more".into())
+            .id(id)
+            .debug_selector(move || id.into())
             .role(AriaRole::Button)
             .aria_label(label.clone())
             .flex()
@@ -1902,13 +1989,8 @@ fn more_button(items: Vec<Item>, model: &AppModel, cx: &mut Context<AppModel>) -
     .into_any_element()
 }
 
-fn open_file_button(
-    id: TabId,
-    file: &GitChangedFile,
-    model: &AppModel,
-    cx: &mut Context<AppModel>,
-) -> AnyElement {
-    let reason = if file.new_path.is_none() {
+fn open_file_reason(id: TabId, file: &GitChangedFile, model: &AppModel) -> Option<SharedString> {
+    if file.new_path.is_none() {
         Some(tr!("Open File: the file was deleted on this branch"))
     } else if model.diff_file_location(id).is_none() {
         Some(tr!("Open File: the file is on another computer"))
@@ -1916,8 +1998,16 @@ fn open_file_button(
         Some(tr!("Open File: no editor found"))
     } else {
         None
-    };
-    let Some(reason) = reason else {
+    }
+}
+
+fn open_file_button(
+    id: TabId,
+    file: &GitChangedFile,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let Some(reason) = open_file_reason(id, file, model) else {
         return tool_button(
             "diff-panel-open-file",
             Icon::ExternalLink,
@@ -3294,7 +3384,12 @@ fn moved_banner(
                     .flex_none()
                     .text_color(theme.accent),
             )
-            .child(move_text(view, index, to_new))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(move_text(view, index, to_new)),
+            )
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));

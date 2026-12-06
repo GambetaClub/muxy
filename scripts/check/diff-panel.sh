@@ -128,6 +128,7 @@ shoot narrow-header feature '{"file":"src/lib.rs","ratio":0.85}'
 shoot end-of-file feature '{"file":"src/lib.rs","change":7}'
 shoot guides feature '{"file":"tools/format.py","expanded":true}'
 shoot find-match-offscreen feature '{"file":"web/long.js","find":"changed-2-17"}'
+shoot narrowest feature '{"file":"src/lib.rs","ratio":0.85,"width":1150.0}'
 theme "Atom One Light"
 shoot light-side-by-side-rust feature '{"file":"src/lib.rs"}'
 shoot light-inline-rust feature '{"inline":true,"file":"src/lib.rs"}'

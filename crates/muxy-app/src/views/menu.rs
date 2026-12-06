@@ -90,6 +90,9 @@ pub(crate) enum Command {
     DiffCopy(muxy_app_core::TabId),
     DiffSelectAll(muxy_app_core::TabId),
     DiffOpenLine(muxy_app_core::TabId, u32),
+    DiffOpenFile(muxy_app_core::TabId),
+    DiffChange(muxy_app_core::TabId, bool),
+    DiffFile(muxy_app_core::TabId, bool),
     CreateExtension,
     ManageExtensions,
 }
@@ -649,6 +652,12 @@ impl AppModel {
             }
             Command::DiffSelectAll(tab) => self.select_all_diff(tab, cx),
             Command::DiffOpenLine(tab, line) => self.open_diff_file(tab, Some(line), cx),
+            Command::DiffOpenFile(tab) => {
+                let line = self.diff_reading_line(tab);
+                self.open_diff_file(tab, line, cx);
+            }
+            Command::DiffChange(tab, forward) => self.step_diff_change(tab, forward, cx),
+            Command::DiffFile(tab, forward) => self.step_diff_file(tab, forward, cx),
             Command::RemoveWorktree(id) => {
                 self.git_request(id, muxy_protocol::GitAction::InspectRemoval, cx);
             }
