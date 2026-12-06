@@ -1383,7 +1383,9 @@ fn file_body(
                     DiffToggle::Inline,
                     "diff-panel-layout",
                     if inline { Icon::Rows } else { Icon::Columns },
-                    if narrow {
+                    if one_sided {
+                        tr!("Inline view: the file exists on one side only")
+                    } else if narrow {
                         tr!("Inline view: the panel is too narrow for side by side")
                     } else if inline {
                         tr!("Show Side by Side")
@@ -1393,7 +1395,6 @@ fn file_body(
                     false,
                 ),
             ];
-            let toggles = &toggles[..toggles.len() - usize::from(one_sided)];
             if compact {
                 let mut items = vec![Item::heading(display_path(file))];
                 if !counter_fits {
@@ -1413,7 +1414,12 @@ fn file_body(
                     |(index, (toggle, _, _, label, active))| {
                         let item =
                             Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active);
-                        if index == 0 { item.separated() } else { item }
+                        let item = if index == 0 { item.separated() } else { item };
+                        if one_sided && toggle == DiffToggle::Inline {
+                            item.disabled()
+                        } else {
+                            item
+                        }
                     },
                 ));
                 if tiny {
@@ -1447,7 +1453,13 @@ fn file_body(
                     )
                 })
                 .collect::<Vec<_>>();
-            let layout = if one_sided { None } else { buttons.pop() };
+            let layout = buttons.pop();
+            let layout = if one_sided {
+                let (_, name, icon, label, _) = toggles[toggles.len() - 1].clone();
+                Some(disabled_button(name, icon, label, model))
+            } else {
+                layout
+            };
             toolbar
                 .child(separator(model))
                 .children(buttons)
@@ -2026,11 +2038,20 @@ fn open_file_button(
             cx,
         );
     };
+    disabled_button("diff-panel-open-file", Icon::ExternalLink, reason, model)
+}
+
+fn disabled_button(
+    id: &'static str,
+    icon: Icon,
+    reason: SharedString,
+    model: &AppModel,
+) -> AnyElement {
     let m = model.metrics;
     super::titlebar::with_tooltip(
         div()
-            .id("diff-panel-open-file")
-            .debug_selector(|| "diff-panel-open-file".into())
+            .id(id)
+            .debug_selector(move || id.into())
             .role(AriaRole::Button)
             .aria_label(reason.clone())
             .flex()
@@ -2040,7 +2061,7 @@ fn open_file_button(
             .size(m.control_small())
             .child(
                 svg()
-                    .path(Icon::ExternalLink.path())
+                    .path(icon.path())
                     .size(m.icon_md())
                     .text_color(model.theme.fg_dim.opacity(0.5)),
             ),
