@@ -165,7 +165,7 @@ impl Theme {
                 variable: code(theme.palette_color(14).unwrap_or(diff_hunk).into()),
             },
         };
-        (theme.find_match, theme.find_match_text) = find_match(&theme, warning);
+        (theme.find_match, theme.find_match_text) = find_match(&theme, warning, light);
         (theme.find_current, theme.find_current_text) = find_current(warning.into(), light);
         theme
     }
@@ -205,8 +205,8 @@ fn blend(top: Hsla, bottom: Hsla) -> Hsla {
     .into()
 }
 
-fn find_match(theme: &Theme, warning: Rgba) -> (Hsla, Hsla) {
-    let mut alpha = 0.4;
+fn find_match(theme: &Theme, warning: Rgba, light: bool) -> (Hsla, Hsla) {
+    let mut alpha = if light { 0.0 } else { 0.4 };
     loop {
         let fill: Hsla = with_alpha(warning, alpha).into();
         let shown = [theme.bg, theme.diff.added_line, theme.diff.removed_line]
@@ -223,7 +223,8 @@ fn find_current(warning: Hsla, light: bool) -> (Hsla, Hsla) {
     let text = gpui::hsla(0.0, 0.0, 0.0, 1.0);
     let mut fill = warning;
     if light {
-        fill.l = fill.l.max(0.72);
+        fill.s = fill.s.max(0.9);
+        fill.l = 0.4;
     }
     while contrast(text, fill) < 7.0 && fill.l < 0.99 {
         fill.l += 0.01;
@@ -347,6 +348,11 @@ mod tests {
             assert!(
                 current >= 4.5,
                 "{name}: the current find match has contrast {current}"
+            );
+            let apart = contrast(theme.find_current, blend(theme.find_match, theme.bg));
+            assert!(
+                theme.find_match.a == 0.0 || apart >= 1.5,
+                "{name}: the current find match is {apart} apart from the others"
             );
             for under in [theme.bg, diff.added_line, diff.removed_line] {
                 let ratio = contrast(theme.find_border, under);

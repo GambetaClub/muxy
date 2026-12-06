@@ -3700,7 +3700,7 @@ fn half(
                         ..background(fill)
                     };
                     overlays.push((found.range.clone(), highlight));
-                    if chosen || kind.is_some() {
+                    if chosen || kind.is_some() || fill.a == 0.0 {
                         outlines.push(found.range.clone());
                     }
                 }
