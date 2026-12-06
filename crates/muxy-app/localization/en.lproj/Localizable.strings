@@ -2214,6 +2214,7 @@
 "archive must contain one extension package" = "archive must contain one extension package";
 "archive permissions do not match the marketplace" = "archive permissions do not match the marketplace";
 "archive size does not match the marketplace" = "archive size does not match the marketplace";
+"bin" = "bin";
 "blocked" = "blocked";
 "blocks all %@" = "blocks all %@";
 "button activate" = "button activate";

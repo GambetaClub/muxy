@@ -628,7 +628,6 @@ fn files_section(
                 .h(list_height)
                 .border_1()
                 .border_color(gpui::transparent_black())
-                .focus(|style| style.border_color(theme.accent))
                 .on_key_down(
                     cx.listener(move |model, event: &gpui::KeyDownEvent, _, cx| {
                         let forward = match event.keystroke.key.as_str() {
@@ -644,7 +643,7 @@ fn files_section(
                     gpui::uniform_list(
                         "diff-files-rows",
                         count,
-                        cx.processor(move |model, range: Range<usize>, _, cx| {
+                        cx.processor(move |model, range: Range<usize>, window, cx| {
                             let Some(tab) = model.tab(id) else {
                                 return Vec::new();
                             };
@@ -655,6 +654,10 @@ fn files_section(
                                 return Vec::new();
                             };
                             let current = selected(changes, &tab.diff).map(display_path);
+                            let focused = panel
+                                .focus
+                                .as_ref()
+                                .is_some_and(|focus| focus.is_focused(window));
                             model
                                 .diff_entries(tab)
                                 .into_iter()
@@ -665,7 +668,7 @@ fn files_section(
                                         id,
                                         entry,
                                         changes,
-                                        current.as_deref(),
+                                        (current.as_deref(), focused),
                                         panel,
                                         model,
                                         cx,
@@ -809,7 +812,7 @@ fn file_row(
     id: TabId,
     entry: Entry,
     changes: &GitBranchChanges,
-    current: Option<&str>,
+    (current, focused): (Option<&str>, bool),
     panel: &DiffPanel,
     model: &AppModel,
     cx: &mut Context<AppModel>,
@@ -891,7 +894,17 @@ fn file_row(
             let count_width = m.font_caption()
                 * (0.62 * f32::from(u8::try_from(widest.to_string().len() + 1).unwrap_or(u8::MAX)));
             row(format!("diff-file-{path}"))
-                .when(chosen, |row| row.bg(theme.list_selected))
+                .when(chosen, |row| {
+                    row.relative().bg(theme.list_selected).when(focused, |row| {
+                        row.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .border_1()
+                                .border_color(theme.accent),
+                        )
+                    })
+                })
                 .on_click(cx.listener(move |model, _, window, cx| {
                     if let Some(focus) = &focus {
                         window.focus(focus);
@@ -928,18 +941,23 @@ fn file_row(
                 )
                 .children(
                     [
-                        (file.added, '+', theme.diff.added),
-                        (file.removed, '−', theme.diff.removed),
+                        (file.added, '+', theme.diff.added, None),
+                        (file.removed, '−', theme.diff.removed, Some(tr!("bin"))),
                     ]
-                    .map(|(count, sign, color)| {
+                    .map(|(count, sign, color, binary)| {
+                        let text = if file.binary {
+                            binary.map(String::from)
+                        } else {
+                            (count > 0).then(|| format!("{sign}{count}"))
+                        };
                         div()
                             .flex_none()
                             .w(count_width)
                             .flex()
                             .justify_end()
                             .text_size(m.font_caption())
-                            .text_color(color)
-                            .when(!file.binary, |cell| cell.child(format!("{sign}{count}")))
+                            .text_color(if file.binary { theme.fg_muted } else { color })
+                            .children(text)
                     }),
                 )
                 .child(

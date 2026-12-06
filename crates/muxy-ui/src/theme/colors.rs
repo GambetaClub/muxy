@@ -105,8 +105,9 @@ impl Theme {
         while alpha > 0.06
             && on_bg
                 .iter()
-                .chain([&fg.into()])
-                .any(|color| contrast(*color, fill(alpha)) < 4.5)
+                .map(|color| readable(*color, &[bg.into(), fill(alpha)]))
+                .chain([fg.into()])
+                .any(|color| contrast(color, fill(alpha)) < 4.5 || contrast(color, bg.into()) < 4.5)
         {
             alpha -= 0.02;
         }
