@@ -2428,6 +2428,7 @@ fn compared(
 ) -> AnyElement {
     let m = model.metrics;
     let style = code_style(tab, panel, view, inline, model);
+    let finding = tab.diff.find.is_some() && panel.find_input.is_some();
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
@@ -2519,6 +2520,9 @@ fn compared(
     .size_full()
     .when(!style.wrap, |lines| {
         lines.pb(px(muxy_ui::scrollbar::WIDTH) + m.spacing2())
+    })
+    .when(finding, |lines| {
+        lines.pt(m.control_medium() + m.spacing2() * 3.0 + px(2.0))
     });
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
