@@ -664,10 +664,9 @@ fn scrolling_right_as_far_as_it_goes_shows_the_last_character_of_the_longest_lin
 
     let text = shown(cx, "diff-row-11-inline-text").expect("long line");
     let lines = shown(cx, "diff-panel-lines").expect("lines");
-    let end = lines.right() - muxy_ui::theme::Metrics::new(1.0).spacing5();
     assert!(
-        (text.right() - end).abs() < px(1.0),
-        "{text:?} ends at {end:?}"
+        (text.right() - lines.right()).abs() < px(1.0),
+        "{text:?} ends at {lines:?}"
     );
 }
 

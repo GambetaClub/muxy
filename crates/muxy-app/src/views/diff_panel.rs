@@ -2231,8 +2231,16 @@ impl Style {
         self.glyphs() + self.number_width(char_width) * columns
     }
 
-    fn code_extent(&self, side: Pixels, inline: bool, char_width: Pixels) -> Pixels {
-        side - self.numbers(char_width, inline) - gutter(char_width) - self.metrics.spacing5()
+    fn code_gap(&self, inline: bool, old: bool) -> Pixels {
+        if !inline && old {
+            self.metrics.spacing3()
+        } else {
+            px(0.0)
+        }
+    }
+
+    fn code_extent(&self, side: Pixels, inline: bool, old: bool, char_width: Pixels) -> Pixels {
+        side - self.numbers(char_width, inline) - gutter(char_width) - self.code_gap(inline, old)
     }
 
     fn banner(&self, view: &FileView, row: Row, inline: bool) -> bool {
@@ -2249,13 +2257,13 @@ impl Style {
 
     fn scroll_limit(&self, width: f32, ratio: f32, inline: bool, window: &Window) -> Pixels {
         let char_width = self.char_width(window);
-        let shown = if inline {
-            px(width)
+        let visible = if inline {
+            self.code_extent(px(width), true, false, char_width)
         } else {
             let left = left_width(width, ratio, window.scale_factor());
-            left.min(px(width - 1.0) - left)
+            self.code_extent(left, false, true, char_width)
+                .min(self.code_extent(px(width - 1.0) - left, false, false, char_width))
         };
-        let visible = self.code_extent(shown, inline, char_width);
         (columns(char_width, self.widest) - visible).max(px(0.0))
     }
 }
@@ -3029,7 +3037,7 @@ impl AppModel {
         } else {
             px(width - 1.0) - left
         };
-        let extent = style.code_extent(side, inline, char_width);
+        let extent = style.code_extent(side, inline, old, char_width);
         let margin = char_width * 4.0;
         let current = panel.scroll_x.get();
         let wanted = if start < current {
@@ -3079,29 +3087,27 @@ impl Hit {
         let style = &self.style;
         let char_width = style.char_width(window);
         let height = px(6.0);
-        let track = |left: Pixels, side: Pixels| {
-            let start = left + side
-                - style.metrics.spacing5()
-                - style.code_extent(side, self.inline, char_width);
+        let track = |left: Pixels, side: Pixels, old: bool| {
+            let extent = style.code_extent(side, self.inline, old, char_width);
+            let start = left + side - style.code_gap(self.inline, old) - extent;
             gpui::Bounds::new(
                 gpui::point(start, area.bottom() - height - px(2.0)),
-                gpui::size(
-                    style
-                        .code_extent(side, self.inline, char_width)
-                        .max(px(0.0)),
-                    height,
-                ),
+                gpui::size(extent.max(px(0.0)), height),
             )
         };
         if self.inline {
-            return [track(area.left(), area.size.width), gpui::Bounds::default()];
+            return [
+                track(area.left(), area.size.width, false),
+                gpui::Bounds::default(),
+            ];
         }
         let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
         [
-            track(area.left(), left),
+            track(area.left(), left, true),
             track(
                 area.left() + left + px(1.0),
                 area.size.width - left - px(1.0),
+                false,
             ),
         ]
     }
@@ -3116,15 +3122,16 @@ impl Hit {
         let char_width = style.char_width(window);
         let full = px(self.width.get() - RULER);
         let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
-        let fits = |side: Pixels| {
-            (f32::from(style.code_extent(side, self.inline, char_width)) / f32::from(char_width))
-                .floor()
-                .max(1.0) as usize
+        let fits = |side: Pixels, old: bool| {
+            (f32::from(style.code_extent(side, self.inline, old, char_width))
+                / f32::from(char_width))
+            .floor()
+            .max(1.0) as usize
         };
         let (old_fits, new_fits) = if self.inline {
-            (fits(full), fits(full))
+            (fits(full, false), fits(full, false))
         } else {
-            (fits(left), fits(full - left - px(1.0)))
+            (fits(left, true), fits(full - left - px(1.0), false))
         };
         let comparison = &self.view.comparison;
         let rows = |row: Row, old: bool, fits: usize| {
@@ -3230,7 +3237,7 @@ impl Hit {
             return None;
         }
         let along = if style.wrap {
-            let per_line = (f32::from(style.code_extent(extent, self.inline, char_width))
+            let per_line = (f32::from(style.code_extent(extent, self.inline, old, char_width))
                 / f32::from(char_width))
             .floor()
             .max(1.0);
@@ -3776,7 +3783,7 @@ fn half(
             div()
                 .flex_1()
                 .min_w_0()
-                .mr(m.spacing5())
+                .mr(style.code_gap(side.is_none(), side == Some(Side::Old)))
                 .overflow_hidden()
                 .child(
                     div()
