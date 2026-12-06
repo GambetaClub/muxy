@@ -5,7 +5,7 @@ use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, Hsla, InteractiveElement, IntoElement,
     ListOffset, MouseButton, ParentElement, Pixels, Role as AriaRole, ScrollWheelEvent,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, font, list,
+    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, list,
     pattern_slash, px, svg,
 };
 use muxy_app_core::{Axis, Tab, TabId};
@@ -1800,13 +1800,30 @@ struct Style {
     found: Option<(Rc<[crate::model::diff_panel::find::Match]>, Option<usize>)>,
     moves: bool,
     indent: usize,
+    advance: Rc<std::cell::Cell<Option<Pixels>>>,
 }
 
 impl Style {
     fn char_width(&self, window: &Window) -> Pixels {
-        let text = window.text_system();
-        text.ch_width(text.resolve_font(&font(self.family.clone())), self.size)
-            .unwrap_or(self.size * 0.6)
+        if let Some(advance) = self.advance.get() {
+            return advance;
+        }
+        let mut font = window.text_style().font();
+        font.family = self.family.clone();
+        let run = gpui::TextRun {
+            len: 64,
+            font,
+            color: self.theme.fg,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let line = window
+            .text_system()
+            .shape_line("0".repeat(64).into(), self.size, &[run], None);
+        let advance = line.width / 64.0;
+        self.advance.set(Some(advance));
+        advance
     }
 
     fn number_width(&self, char_width: Pixels) -> Pixels {
@@ -2054,6 +2071,7 @@ fn compared(
         } else {
             &comparison.new
         }),
+        advance: Rc::default(),
     };
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
@@ -2948,6 +2966,7 @@ fn half(
     let text = old
         .map(|line| (Side::Old, line))
         .or(new.map(|line| (Side::New, line)));
+    let row_number = index;
     let code = text.map(|(source, line)| {
         let (lines, marks) = match source {
             Side::Old => (&comparison.old, &comparison.old_marks),
@@ -3004,6 +3023,7 @@ fn half(
             strong,
             style,
             char_width,
+            &format!("diff-row-{row_number}-{}", side_name(side)),
         )
     });
     let base = div()
@@ -3047,16 +3067,9 @@ fn half(
             .overflow_hidden()
             .child(
                 div()
-                    .debug_selector(move || {
-                        let name = match side {
-                            Some(Side::Old) => "old",
-                            Some(Side::New) => "new",
-                            None => "inline",
-                        };
-                        format!("diff-row-{index}-{name}-code")
-                    })
+                    .debug_selector(move || format!("diff-row-{index}-{}-code", side_name(side)))
                     .when(style.wrap, Styled::w_full)
-                    .when(!style.wrap, |code| code.ml(-scroll_x))
+                    .when(!style.wrap, |code| code.flex().ml(-scroll_x))
                     .children(code),
             ),
     )
@@ -3071,6 +3084,14 @@ fn half(
                 .bg(theme.accent),
         )
     })
+}
+
+fn side_name(side: Option<Side>) -> &'static str {
+    match side {
+        Some(Side::Old) => "old",
+        Some(Side::New) => "new",
+        None => "inline",
+    }
 }
 
 fn role_color(role: Role, theme: &Theme) -> Hsla {
@@ -3089,10 +3110,6 @@ fn role_color(role: Role, theme: &Theme) -> Hsla {
     }
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Each layer of one line's highlighting"
-)]
 fn indent_unit(lines: &[String]) -> usize {
     lines
         .iter()
@@ -3102,6 +3119,10 @@ fn indent_unit(lines: &[String]) -> usize {
         .map_or(4, |spaces| spaces.clamp(2, 8))
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Each layer of one line's highlighting"
+)]
 fn styled_line(
     text: &str,
     marks: &[Range<usize>],
@@ -3110,6 +3131,7 @@ fn styled_line(
     strong: Hsla,
     style: &Style,
     char_width: Pixels,
+    key: &str,
 ) -> AnyElement {
     let theme = &style.theme;
     let leading: usize = text
@@ -3165,12 +3187,16 @@ fn styled_line(
                 .map(|style| (piece, style))
         })
         .collect();
+    let text_key = format!("{key}-text");
     div()
+        .debug_selector(move || text_key)
         .relative()
         .when(!style.wrap, Styled::flex_none)
         .text_color(theme.fg)
         .children((0..levels).map(|level| {
+            let key = format!("{key}-guide-{level}");
             div()
+                .debug_selector(move || key)
                 .absolute()
                 .top_0()
                 .bottom_0()
@@ -3206,6 +3232,7 @@ mod tests {
             found: None,
             moves: true,
             indent: 4,
+            advance: Rc::default(),
         };
         let view = FileView {
             request: GitFileVersionsRequest {

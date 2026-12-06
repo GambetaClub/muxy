@@ -587,3 +587,75 @@ fn clicking_the_end_of_a_horizontal_scrollbar_scrolls_long_lines_into_view(
     let scrolled = view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get());
     assert!(scrolled > px(1000.0), "{scrolled:?}");
 }
+
+fn advance(cx: &mut VisualTestContext, key: &str, characters: f32) -> Pixels {
+    shown(cx, &format!("{key}-text")).expect("text").size.width / characters
+}
+
+#[gpui::test]
+fn scrolling_right_as_far_as_it_goes_shows_the_last_character_of_the_longest_line(
+    cx: &mut TestAppContext,
+) {
+    let old = (0..20)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10\n", &format!("{}\n", "x".repeat(400)));
+    let settings = DiffSettings {
+        expanded: true,
+        inline: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    wheel(cx, point(px(-100_000.0), px(0.0)));
+
+    let text = shown(cx, "diff-row-11-inline-text").expect("long line");
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let end = lines.right() - muxy_ui::theme::Metrics::new(1.0).spacing5();
+    assert!(
+        (text.right() - end).abs() < px(1.0),
+        "{text:?} ends at {end:?}"
+    );
+}
+
+#[gpui::test]
+fn clicking_in_a_line_puts_the_caret_at_the_column_under_the_pointer(cx: &mut TestAppContext) {
+    let (view, tab, cx) = selection_fixture(cx);
+    let text = shown(cx, "diff-row-2-new-text").expect("text");
+    let width = advance(cx, "diff-row-2-new", 12.0);
+
+    cx.simulate_click(
+        point(text.left() + width * 8.3, text.center().y),
+        Modifiers::none(),
+    );
+    settle(cx);
+
+    let head = view.read_with(cx, |model, _| {
+        model
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .map(|selection| selection.head)
+    });
+    assert_eq!(head, Some([2, 8]));
+}
+
+#[gpui::test]
+fn indent_guides_sit_on_the_indent_columns(cx: &mut TestAppContext) {
+    let old = "a\n    b\n        c\n";
+    let new = "a\n    b\n        c\nd\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, old, new, settings);
+    let text = shown(cx, "diff-row-2-old-text").expect("text");
+    let width = advance(cx, "diff-row-2-old", 9.0);
+
+    let guide = shown(cx, "diff-row-2-old-guide-1").expect("second guide");
+
+    assert!(
+        (guide.left() - (text.left() + width * 4.0)).abs() < px(0.5),
+        "{guide:?} vs {text:?} at {width:?} per column"
+    );
+}
