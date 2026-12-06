@@ -1792,7 +1792,7 @@ pub const ALL: &[Shortcut] = &[
     },
     Shortcut {
         id: "copy_reader_text",
-        keys: platform_keys!(&["cmd-shift-c"], &["ctrl-shift-alt-c"]),
+        keys: platform_keys!(&["cmd-alt-shift-c"], &["ctrl-shift-alt-c"]),
         contexts: &[Some("WorkspaceTabs")],
         key_contexts: &[&[Some("WorkspaceTabs")]],
     },
