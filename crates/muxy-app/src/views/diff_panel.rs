@@ -2308,7 +2308,10 @@ fn compared(
             .child(line)
             .into_any_element()
     })
-    .size_full();
+    .size_full()
+    .when(!style.wrap, |lines| {
+        lines.pb(px(muxy_ui::scrollbar::WIDTH) + m.spacing2())
+    });
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
