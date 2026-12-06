@@ -43,7 +43,7 @@ pub(crate) struct DiffPanel {
     pub(crate) dragging: Rc<std::cell::Cell<bool>>,
     pub(crate) scrolling_x: Rc<std::cell::Cell<Option<usize>>>,
     pub(crate) image_area: Rc<std::cell::Cell<gpui::Size<Pixels>>>,
-    pub(crate) revealed: std::cell::RefCell<Option<String>>,
+    pub(crate) revealed: std::cell::RefCell<Option<(String, Pixels)>>,
     pub(crate) find_input: Option<gpui::Entity<muxy_ui::text_input::TextInput>>,
     find_subscription: Option<gpui::Subscription>,
     found: std::cell::RefCell<Option<(FoundKey, Rc<[find::Match]>)>>,

@@ -457,7 +457,7 @@ fn files_split(
     let m = model.metrics;
     let total = panel.height.get();
     let row = f32::from(m.control_small());
-    let rows = share_total(model.diff_entries(tab).len());
+    let rows = share_total(model.diff_entries(tab).len().min(6));
     let available = (total - 1.0).max(1.0);
     let ratio = tab
         .diff
@@ -594,27 +594,26 @@ fn files_section(
     let theme = &model.theme;
     let id = tab.id;
     let current = selected(changes, &tab.diff).map(display_path);
-    if *panel.revealed.borrow() != current {
-        let row = model.diff_entries(tab).iter().position(|entry| {
+    let entries = model.diff_entries(tab);
+    let count = entries.len();
+    let row_height = m.control_small();
+    let key = current.clone().map(|path| (path, list_height));
+    if list_height - px(2.0) >= row_height && key.is_some() && *panel.revealed.borrow() != key {
+        let row = entries.iter().position(|entry| {
             matches!(entry, Entry::File { index, .. } if changes.files.get(*index).map(display_path) == current)
         });
         if let Some(row) = row {
-            let fits = m.control_small() * u16::try_from(row + 1).map_or(f32::MAX, f32::from)
-                <= list_height;
-            if fits {
-                panel
-                    .files_scroll
-                    .scroll_to_item(0, gpui::ScrollStrategy::Top);
-            } else {
-                panel
-                    .files_scroll
-                    .scroll_to_item(row, gpui::ScrollStrategy::Center);
-            }
-            panel.revealed.replace(current.clone());
+            reveal_file_row(
+                &panel.files_scroll,
+                row,
+                count,
+                row_height,
+                list_height - px(2.0),
+            );
+            panel.revealed.replace(key);
         }
     }
     let focus = panel.focus.clone();
-    let count = model.diff_entries(tab).len();
     div()
         .flex()
         .flex_col()
@@ -685,6 +684,31 @@ fn files_section(
                 )),
         )
         .into_any_element()
+}
+
+fn reveal_file_row(
+    handle: &gpui::UniformListScrollHandle,
+    row: usize,
+    count: usize,
+    row_height: Pixels,
+    shown: Pixels,
+) {
+    let rows = |count: usize| row_height * u16::try_from(count).map_or(f32::MAX, f32::from);
+    let scroll = handle.0.borrow().base_handle.clone();
+    let fits = (shown / row_height).floor().max(1.0);
+    let top = -scroll.offset().y;
+    let first = rows(row.saturating_sub(1));
+    let last = rows(row + 2).min(rows(count));
+    let wanted = if first < top {
+        first
+    } else if last > top + shown {
+        last - row_height * fits
+    } else {
+        top
+    };
+    let wanted = (wanted / row_height).round() * row_height;
+    let wanted = wanted.min(rows(count) - row_height * fits).max(px(0.0));
+    scroll.set_offset(gpui::point(px(0.0), -wanted));
 }
 
 #[allow(

@@ -18,6 +18,16 @@ fn opened<'a>(
     new: &str,
     settings: DiffSettings,
 ) -> (Entity<AppModel>, TabId, &'a mut VisualTestContext) {
+    listing(cx, &["notes.txt", "docs/guide.txt"], old, new, settings)
+}
+
+fn listing<'a>(
+    cx: &'a mut TestAppContext,
+    names: &[&str],
+    old: &str,
+    new: &str,
+    settings: DiffSettings,
+) -> (Entity<AppModel>, TabId, &'a mut VisualTestContext) {
     let mut state = AppState::bootstrap().expect("state");
     let tab = state.open_terminal_tab(state.home().id).expect("tab");
     state.toggle_diff_panel(tab).expect("diff panel");
@@ -27,6 +37,7 @@ fn opened<'a>(
     let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
     cx.simulate_resize(size(px(2000.0), px(800.0)));
     let (old, new) = (old.to_owned(), new.to_owned());
+    let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
     view.update(cx, |model, cx| {
         model.servers.local.connection = ConnectionState::Ready;
         model.sync_diff_panels(cx);
@@ -37,7 +48,8 @@ fn opened<'a>(
             target: Some("develop".into()),
             base: Some("base".into()),
             tree: "tree".into(),
-            files: ["notes.txt", "docs/guide.txt"]
+            files: names
+                .iter()
                 .map(|name| GitChangedFile {
                     old_path: Some(path(name)),
                     new_path: Some(path(name)),
@@ -47,7 +59,7 @@ fn opened<'a>(
                     added: 1,
                     removed: 1,
                 })
-                .into(),
+                .collect(),
             worktrees: Vec::new(),
         };
         model.receive_diff(
@@ -661,5 +673,42 @@ fn indent_guides_sit_on_the_indent_columns(cx: &mut TestAppContext) {
     assert!(
         (guide.left() - (text.left() + width * 4.0)).abs() < px(0.5),
         "{guide:?} vs {text:?} at {width:?} per column"
+    );
+}
+
+fn thirty_files(
+    cx: &mut TestAppContext,
+    file: &str,
+) -> (gpui::Bounds<Pixels>, gpui::Bounds<Pixels>) {
+    let names: Vec<String> = (0..30).map(|index| format!("f{index:02}.txt")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let settings = DiffSettings {
+        file: Some(file.into()),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = listing(cx, &names, "a\n", "b\n", settings);
+    (
+        shown(cx, "diff-files").expect("list"),
+        shown(cx, &format!("diff-file-{file}")).expect("selected file"),
+    )
+}
+
+#[gpui::test]
+fn the_files_list_opens_at_its_first_row_when_the_selected_file_is_near_it(
+    cx: &mut TestAppContext,
+) {
+    let (list, third) = thirty_files(cx, "f02.txt");
+
+    let above = third.top() - list.top() - third.size.height * 2.0;
+    assert!(above.abs() < px(2.0), "{third:?} in {list:?}");
+}
+
+#[gpui::test]
+fn the_files_list_shows_the_selected_file_row_whole(cx: &mut TestAppContext) {
+    let (list, row) = thirty_files(cx, "f20.txt");
+
+    assert!(
+        row.top() >= list.top() && row.bottom() <= list.bottom(),
+        "{row:?} in {list:?}"
     );
 }
