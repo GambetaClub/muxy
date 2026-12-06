@@ -1337,3 +1337,70 @@ fn prompt_provider_picker_filters_and_enhance_flushes_dirty_model(cx: &mut TestA
         );
     });
 }
+
+fn watched_profile(cx: &mut TestAppContext) -> (Entity<AppModel>, &mut VisualTestContext, PathBuf) {
+    let (boot, _) = stub_boot(AppState::bootstrap().expect("state"));
+    let path = boot.state_path.with_file_name("settings.toml");
+    let (model, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
+    model.update(cx, AppModel::watch_configuration);
+    (model, cx, path)
+}
+
+fn save_by_rename(path: &std::path::Path, contents: &str) {
+    let temporary = path.with_extension("toml.swp");
+    std::fs::write(&temporary, contents).expect("temporary save");
+    std::fs::rename(&temporary, path).expect("rename save");
+}
+
+fn settle_until(
+    model: &Entity<AppModel>,
+    cx: &mut VisualTestContext,
+    done: impl Fn(&AppModel) -> bool,
+) -> bool {
+    for _ in 0..250 {
+        std::thread::sleep(Duration::from_millis(20));
+        cx.executor().advance_clock(Duration::from_millis(200));
+        cx.run_until_parked();
+        if model.read_with(cx, |model, _| done(model)) {
+            return true;
+        }
+    }
+    false
+}
+
+#[gpui::test]
+fn saving_settings_by_hand_applies_them_to_the_running_app(cx: &mut TestAppContext) {
+    let (model, cx, path) = watched_profile(cx);
+    assert!(!model.read_with(cx, |model, _| model.settings.clipboard.copy_on_select));
+
+    save_by_rename(&path, "[clipboard]\ncopy_on_select = true\n");
+
+    assert!(settle_until(&model, cx, |model| model
+        .settings
+        .clipboard
+        .copy_on_select));
+}
+
+#[gpui::test]
+fn a_bad_hand_save_keeps_the_last_good_settings_until_a_good_save(cx: &mut TestAppContext) {
+    let (model, cx, path) = watched_profile(cx);
+    save_by_rename(&path, "[clipboard]\ncopy_on_select = true\n");
+    assert!(settle_until(&model, cx, |model| model
+        .settings
+        .clipboard
+        .copy_on_select));
+
+    save_by_rename(&path, "[clipboard\ncopy_on_select = false\n");
+
+    assert!(settle_until(&model, cx, |model| model
+        .configuration_error
+        .as_deref()
+        .is_some_and(
+            |error| error.starts_with("Could not reload configuration")
+        )));
+    assert!(model.read_with(cx, |model, _| model.settings.clipboard.copy_on_select));
+    save_by_rename(&path, "[clipboard]\ncopy_on_select = true\n");
+    assert!(settle_until(&model, cx, |model| model
+        .configuration_error
+        .is_none()));
+}

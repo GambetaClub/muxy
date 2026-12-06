@@ -4073,6 +4073,7 @@ dependencies = [
  "muxy-protocol",
  "muxy-terminal",
  "muxy-ui",
+ "notify",
  "pulldown-cmark",
  "regex",
  "resvg",

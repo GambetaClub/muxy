@@ -955,22 +955,93 @@ impl AppModel {
             })
     }
 
+    pub(crate) fn watch_configuration(&mut self, cx: &mut Context<Self>) {
+        use notify::Watcher;
+        let Some(directory) = self.path.parent() else {
+            return;
+        };
+        let (wake, saves) = async_channel::bounded(1);
+        let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+            let touches_configuration = event.is_ok_and(|event| {
+                !event.kind.is_access()
+                    && event.paths.iter().any(|path| {
+                        path.file_name()
+                            .is_some_and(|name| name == "settings.toml" || name == "terminal.toml")
+                    })
+            });
+            if touches_configuration {
+                let _ = wake.try_send(());
+            }
+        })
+        .and_then(|mut watcher| {
+            watcher.watch(directory, notify::RecursiveMode::NonRecursive)?;
+            Ok(watcher)
+        });
+        match watcher {
+            Ok(watcher) => self.configuration_watcher = Some(watcher),
+            Err(error) => {
+                crate::diagnostics::event("configuration.watch", format_args!("error={error}"));
+                return;
+            }
+        }
+        cx.spawn(async move |model, cx| {
+            while saves.recv().await.is_ok() {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(150))
+                    .await;
+                while saves.try_recv().is_ok() {}
+                if model.update(cx, Self::configuration_saved).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn configuration_saved(&mut self, cx: &mut Context<Self>) {
+        let unchanged = self.configuration_error.is_none()
+            && self.load_saved_settings().is_ok_and(|(loaded, terminal)| {
+                loaded == self.adopted_settings()
+                    && (self.terminal_preview.is_some() || terminal == self.terminal)
+            });
+        if !unchanged {
+            let _ = self.reload_settings(cx);
+        }
+    }
+
+    fn load_saved_settings(
+        &self,
+    ) -> std::result::Result<
+        (
+            muxy_app_core::settings::Settings,
+            muxy_app_core::settings::TerminalSettings,
+        ),
+        String,
+    > {
+        muxy_app_core::settings::Settings::load(&self.path.with_file_name("settings.toml"))
+            .and_then(|loaded| {
+                let terminal = muxy_app_core::settings::TerminalSettings::load_native(
+                    &self.path.with_file_name("terminal.toml"),
+                )?;
+                loaded.validate_command_shortcuts(&terminal)?;
+                Ok((loaded, terminal))
+            })
+            .map_err(|error| error.to_string())
+            .and_then(|(mut loaded, terminal)| {
+                Self::quick_keymap_conflict(&loaded.keymap, &loaded.quick_terminal)?;
+                loaded.servers.clone_from(&self.settings.servers);
+                Ok((loaded, terminal))
+            })
+    }
+
+    fn adopted_settings(&self) -> muxy_app_core::settings::Settings {
+        let mut current = self.settings.clone();
+        current.appearance = self.appearance.clone();
+        current
+    }
+
     fn adopt_saved_settings(&mut self, cx: &mut Context<Self>) -> std::result::Result<(), String> {
-        let loaded =
-            muxy_app_core::settings::Settings::load(&self.path.with_file_name("settings.toml"))
-                .and_then(|loaded| {
-                    let terminal = muxy_app_core::settings::TerminalSettings::load_native(
-                        &self.path.with_file_name("terminal.toml"),
-                    )?;
-                    loaded.validate_command_shortcuts(&terminal)?;
-                    Ok((loaded, terminal))
-                })
-                .map_err(|error| error.to_string())
-                .and_then(|(loaded, terminal)| {
-                    Self::quick_keymap_conflict(&loaded.keymap, &loaded.quick_terminal)?;
-                    Ok((loaded, terminal))
-                });
-        let (mut loaded, terminal) = match loaded {
+        let (mut loaded, terminal) = match self.load_saved_settings() {
             Ok(loaded) => loaded,
             Err(error) => {
                 self.configuration_failed(&error, cx);
@@ -980,9 +1051,7 @@ impl AppModel {
         if self.terminal_preview.is_none() {
             self.adopt_terminal(terminal, cx);
         }
-        loaded.servers.clone_from(&self.settings.servers);
-        let mut current = self.settings.clone();
-        current.appearance = self.appearance.clone();
+        let current = self.adopted_settings();
         if loaded == current {
             return Ok(());
         }

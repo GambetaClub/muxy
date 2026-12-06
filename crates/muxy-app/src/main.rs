@@ -229,6 +229,7 @@ fn run() -> ExitCode {
             let model = cx.new(|cx| AppModel::new(boot, window, cx));
             model.update(cx, |_, cx| AppModel::open_urls_from(opened_urls, cx));
             model.update(cx, |model, cx| model.start_app_socket(window, cx));
+            model.update(cx, AppModel::watch_configuration);
             let configuration = model.downgrade();
             cx.on_action(move |_: &views::workspace::ReloadConfiguration, cx| {
                 let _ = configuration.update(cx, AppModel::reload_configuration);

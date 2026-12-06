@@ -41,14 +41,14 @@ section opens its file.
 | `themes/` | Your own themes |
 | `server.toml` | Server settings |
 
-- After editing `settings.toml` by hand, run `muxy config reload` or restart
-  the app. If the file has an error or an unknown key, the app won't open; see
+- Saving `settings.toml` or `terminal.toml` by hand applies it to the running
+  app. If the saved file has an error, the app shows it and keeps the last good
+  values. If `settings.toml` has an error or an unknown key when the app starts,
+  the app won't open; see
   [Troubleshooting](troubleshooting.md#the-app-doesnt-open). `muxy config`
   edits never save such a file.
 - **Welcome Tour** at the top of Settings replays the
   [welcome tour](../product/app-model.md#welcome-tour).
-- Hand edits to `terminal.toml` apply when Gambeterm or Settings becomes active. If
-  the file has an error, Settings shows it and keeps the last good values.
 
 ## Terminal configuration
 
