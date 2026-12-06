@@ -614,7 +614,27 @@ impl AppModel {
             }
         };
         self.edit_diff_settings(tab, |settings| settings.find_match = Some(next), cx);
-        self.reveal_diff_row(tab, found[next as usize].row, cx);
+        let found = &found[next as usize];
+        self.reveal_diff_row(tab, found.row, cx);
+        self.reveal_diff_columns(tab, found.row, found.old, found.range.clone(), cx);
+    }
+
+    fn reveal_diff_columns(
+        &mut self,
+        tab: TabId,
+        row: u32,
+        old: bool,
+        bytes: std::ops::Range<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        let (window, model) = (self.window, cx.entity().downgrade());
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, cx| {
+                model.update(cx, |model, cx| {
+                    model.scroll_diff_to_columns(tab, (row, old, bytes), window, cx);
+                })
+            });
+        });
     }
 
     pub(crate) fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
@@ -691,9 +711,13 @@ impl AppModel {
                     row.old == Some(moved.old.start)
                 }
         });
-        if let Some(row) = target.and_then(|row| u32::try_from(row).ok()) {
-            self.reveal_diff_row(tab, row, cx);
-        }
+        let Some(row) = target.and_then(|row| u32::try_from(row).ok()) else {
+            return;
+        };
+        let text = selection::text(&comparison, rows[row as usize], !to_new, inline);
+        let lead = text.map_or(0, |text| text.len() - text.trim_start().len());
+        self.reveal_diff_row(tab, row, cx);
+        self.reveal_diff_columns(tab, row, !to_new, lead..lead, cx);
     }
 
     pub(crate) fn diff_file_location(&self, tab: TabId) -> Option<std::path::PathBuf> {
@@ -857,6 +881,9 @@ impl AppModel {
             next
         };
         panel.flash = Some(next);
+        if let Some((row, old, bytes)) = self.first_changed_word(tab, next) {
+            self.reveal_diff_columns(tab, row, old, bytes, cx);
+        }
         self.edit_diff_settings(tab, |settings| settings.change = Some(next), cx);
         cx.spawn(async move |model, cx| {
             cx.background_executor()
@@ -872,6 +899,34 @@ impl AppModel {
             });
         })
         .detach();
+    }
+
+    fn first_changed_word(
+        &self,
+        tab: TabId,
+        change: u32,
+    ) -> Option<(u32, bool, std::ops::Range<usize>)> {
+        let (comparison, inline) = self.shown_diff(tab)?;
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let mut changed = (0_u32..)
+            .zip(rows)
+            .filter(|(_, row)| row.change == Some(change));
+        let (first, first_row) = changed.clone().next()?;
+        let word = changed.find_map(|(index, row)| {
+            let old = row
+                .old
+                .and_then(|line| comparison.old_marks[line as usize].first());
+            let new = row
+                .new
+                .and_then(|line| comparison.new_marks[line as usize].first());
+            old.map(|range| (index, true, range.clone()))
+                .or_else(|| new.map(|range| (index, false, range.clone())))
+        });
+        Some(word.unwrap_or((first, first_row.new.is_none(), 0..0)))
     }
 
     pub(crate) fn reveal_diff_lines(

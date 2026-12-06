@@ -2222,23 +2222,17 @@ fn hidden_bar(
         })
 }
 
-#[allow(
-    clippy::too_many_lines,
-    reason = "The list and its scroll wiring read together"
-)]
-fn compared(
+fn code_style(
     tab: &Tab,
     panel: &DiffPanel,
     view: &FileView,
     inline: bool,
     model: &AppModel,
-    cx: &mut Context<AppModel>,
-) -> AnyElement {
-    let m = model.metrics;
+) -> Style {
     let comparison = &view.comparison;
-    let style = Style {
+    Style {
         theme: model.theme.clone(),
-        metrics: m,
+        metrics: model.metrics,
         family: model
             .terminal_fonts()
             .first()
@@ -2278,7 +2272,23 @@ fn compared(
             &comparison.new
         }),
         advance: Rc::default(),
-    };
+    }
+}
+
+#[allow(
+    clippy::too_many_lines,
+    reason = "The list and its scroll wiring read together"
+)]
+fn compared(
+    tab: &Tab,
+    panel: &DiffPanel,
+    view: &FileView,
+    inline: bool,
+    model: &AppModel,
+    cx: &mut Context<AppModel>,
+) -> AnyElement {
+    let m = model.metrics;
+    let style = code_style(tab, panel, view, inline, model);
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
@@ -2714,6 +2724,64 @@ impl AppModel {
         }
         cx.notify();
         true
+    }
+
+    pub(crate) fn scroll_diff_to_columns(
+        &mut self,
+        tab: TabId,
+        (row, old, bytes): (u32, bool, Range<usize>),
+        window: &Window,
+        cx: &mut Context<AppModel>,
+    ) {
+        let (Some(settings), Some(panel)) = (self.tab(tab), self.diff_panels.get(&tab)) else {
+            return;
+        };
+        let FileContent::Ready(view) = &panel.file else {
+            return;
+        };
+        let Some(inline) = panel.shown.borrow().as_ref().map(|shown| shown.inline) else {
+            return;
+        };
+        let Some(line) = rows(view, inline).get(row as usize) else {
+            return;
+        };
+        if settings.diff.wrap {
+            return;
+        }
+        let style = code_style(settings, panel, view, inline, self);
+        let char_width = style.char_width(window);
+        let text = selection::text(&view.comparison, *line, old, inline).unwrap_or_default();
+        let x = |byte: usize| {
+            let shown: usize = text[..byte.min(text.len())]
+                .chars()
+                .map(|character| if character == '\t' { 4 } else { 1 })
+                .sum();
+            columns(char_width, shown)
+        };
+        let (start, end) = (x(bytes.start), x(bytes.end));
+        let ratio = settings.diff.sides_ratio.unwrap_or(0.5);
+        let width = panel.width.get() - RULER;
+        let left = left_width(width, ratio, window.scale_factor());
+        let side = if inline {
+            px(width)
+        } else if old {
+            left
+        } else {
+            px(width - 1.0) - left
+        };
+        let extent = style.code_extent(side, inline, char_width);
+        let margin = char_width * 4.0;
+        let current = panel.scroll_x.get();
+        let wanted = if start < current {
+            start - margin
+        } else if end > current + extent {
+            (end - extent + margin).min(start - margin)
+        } else {
+            return;
+        };
+        let limit = style.scroll_limit(width, ratio, inline, window);
+        panel.scroll_x.set(wanted.clamp(px(0.0), limit));
+        cx.notify();
     }
 }
 
