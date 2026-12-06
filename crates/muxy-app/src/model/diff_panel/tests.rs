@@ -18,6 +18,16 @@ fn opened<'a>(
     new: &str,
     settings: DiffSettings,
 ) -> (Entity<AppModel>, TabId, &'a mut VisualTestContext) {
+    listing(cx, &["notes.txt", "docs/guide.txt"], old, new, settings)
+}
+
+fn listing<'a>(
+    cx: &'a mut TestAppContext,
+    names: &[&str],
+    old: &str,
+    new: &str,
+    settings: DiffSettings,
+) -> (Entity<AppModel>, TabId, &'a mut VisualTestContext) {
     let mut state = AppState::bootstrap().expect("state");
     let tab = state.open_terminal_tab(state.home().id).expect("tab");
     state.toggle_diff_panel(tab).expect("diff panel");
@@ -27,6 +37,7 @@ fn opened<'a>(
     let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
     cx.simulate_resize(size(px(2000.0), px(800.0)));
     let (old, new) = (old.to_owned(), new.to_owned());
+    let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
     view.update(cx, |model, cx| {
         model.servers.local.connection = ConnectionState::Ready;
         model.sync_diff_panels(cx);
@@ -37,7 +48,8 @@ fn opened<'a>(
             target: Some("develop".into()),
             base: Some("base".into()),
             tree: "tree".into(),
-            files: ["notes.txt", "docs/guide.txt"]
+            files: names
+                .iter()
                 .map(|name| GitChangedFile {
                     old_path: Some(path(name)),
                     new_path: Some(path(name)),
@@ -47,7 +59,7 @@ fn opened<'a>(
                     added: 1,
                     removed: 1,
                 })
-                .into(),
+                .collect(),
             worktrees: Vec::new(),
         };
         model.receive_diff(
@@ -171,11 +183,15 @@ fn keys_scroll_the_focused_diff_by_line_page_and_to_either_end(cx: &mut TestAppC
     let down = press("down", cx);
     let page = press("pagedown", cx);
     let end = press("cmd-down", cx);
+    let top = press("cmd-up", cx);
+    let last = press("end", cx);
     let home = press("home", cx);
 
     assert!(down == (1, false) || down == (0, true), "{down:?}");
     assert!(page.0 > 20, "{page:?}");
     assert!(end.0 > 250, "{end:?}");
+    assert_eq!(top, (0, false));
+    assert!(last.0 > 250, "{last:?}");
     assert_eq!(home, (0, false));
 }
 
@@ -346,7 +362,7 @@ fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gp
     let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
     let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
     let metrics = muxy_ui::theme::Metrics::new(1.0);
-    let char_width = number.size.width - metrics.spacing5() * 2.0 - metrics.spacing3();
+    let char_width = number.size.width - metrics.spacing5() - metrics.spacing3();
     point(code.left() + char_width * column, code.center().y)
 }
 
@@ -368,6 +384,33 @@ fn dragging_across_three_lines_copies_only_that_side(cx: &mut TestAppContext) {
 
     let copied = cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
     assert_eq!(copied.as_deref(), Some("gamma delta\nepsilon zeta\neta"));
+}
+
+#[gpui::test]
+fn the_right_click_menu_selects_all_and_copies(cx: &mut TestAppContext) {
+    let (view, _, cx) = selection_fixture(cx);
+    let menu = |cx: &mut VisualTestContext| {
+        let at = column(cx, 2, "old", 1.0);
+        cx.simulate_mouse_down(at, gpui::MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, gpui::MouseButton::Right, Modifiers::none());
+        settle(cx);
+        assert!(view.read_with(cx, |model, _| matches!(
+            model.overlay,
+            Some(crate::model::Overlay::Menu(_))
+        )));
+    };
+
+    menu(cx);
+    let all = cx.debug_bounds("menu-item-1").expect("Select All");
+    cx.simulate_click(all.center(), Modifiers::none());
+    settle(cx);
+    menu(cx);
+    let copy = cx.debug_bounds("menu-item-0").expect("Copy");
+    cx.simulate_click(copy.center(), Modifiers::none());
+    settle(cx);
+
+    let copied = cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert!(copied.is_some_and(|text| text.lines().count() > 3));
 }
 
 #[gpui::test]
@@ -434,6 +477,15 @@ fn find_in_the_diff_counts_matches_and_reveals_one_in_a_folded_region(cx: &mut T
     view.read_with(cx, |model, _| {
         assert_eq!(model.diff_matches(tab).map(|found| found.len()), Some(1));
         assert_eq!(model.tab(tab).and_then(|tab| tab.diff.find_match), Some(0));
+    });
+    view.update(cx, |model, cx| {
+        model.toggle_diff_find(tab, crate::views::terminal::find::FindOption::Regex, cx);
+    });
+    settle(cx);
+    view.read_with(cx, |model, _| {
+        let settings = &model.tab(tab).expect("tab").diff;
+        assert!(settings.find_regex);
+        assert_eq!(settings.find_match, Some(0));
     });
     cx.simulate_keystrokes("escape");
     settle(cx);
@@ -586,4 +638,113 @@ fn clicking_the_end_of_a_horizontal_scrollbar_scrolls_long_lines_into_view(
 
     let scrolled = view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get());
     assert!(scrolled > px(1000.0), "{scrolled:?}");
+}
+
+fn advance(cx: &mut VisualTestContext, key: &str, characters: f32) -> Pixels {
+    shown(cx, &format!("{key}-text")).expect("text").size.width / characters
+}
+
+#[gpui::test]
+fn scrolling_right_as_far_as_it_goes_shows_the_last_character_of_the_longest_line(
+    cx: &mut TestAppContext,
+) {
+    let old = (0..20)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10\n", &format!("{}\n", "x".repeat(400)));
+    let settings = DiffSettings {
+        expanded: true,
+        inline: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    wheel(cx, point(px(-100_000.0), px(0.0)));
+
+    let text = shown(cx, "diff-row-11-inline-text").expect("long line");
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let end = lines.right() - muxy_ui::theme::Metrics::new(1.0).spacing5();
+    assert!(
+        (text.right() - end).abs() < px(1.0),
+        "{text:?} ends at {end:?}"
+    );
+}
+
+#[gpui::test]
+fn clicking_in_a_line_puts_the_caret_at_the_column_under_the_pointer(cx: &mut TestAppContext) {
+    let (view, tab, cx) = selection_fixture(cx);
+    let text = shown(cx, "diff-row-2-new-text").expect("text");
+    let width = advance(cx, "diff-row-2-new", 12.0);
+
+    cx.simulate_click(
+        point(text.left() + width * 8.3, text.center().y),
+        Modifiers::none(),
+    );
+    settle(cx);
+
+    let head = view.read_with(cx, |model, _| {
+        model
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .map(|selection| selection.head)
+    });
+    assert_eq!(head, Some([2, 8]));
+}
+
+#[gpui::test]
+fn indent_guides_sit_on_the_indent_columns(cx: &mut TestAppContext) {
+    let old = "a\n    b\n        c\n";
+    let new = "a\n    b\n        c\nd\n";
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, old, new, settings);
+    let text = shown(cx, "diff-row-2-old-text").expect("text");
+    let width = advance(cx, "diff-row-2-old", 9.0);
+
+    let guide = shown(cx, "diff-row-2-old-guide-1").expect("second guide");
+
+    assert!(
+        (guide.left() - (text.left() + width * 4.0)).abs() < px(0.5),
+        "{guide:?} vs {text:?} at {width:?} per column"
+    );
+}
+
+fn thirty_files(
+    cx: &mut TestAppContext,
+    file: &str,
+) -> (gpui::Bounds<Pixels>, gpui::Bounds<Pixels>) {
+    let names: Vec<String> = (0..30).map(|index| format!("f{index:02}.txt")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let settings = DiffSettings {
+        file: Some(file.into()),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = listing(cx, &names, "a\n", "b\n", settings);
+    (
+        shown(cx, "diff-files").expect("list"),
+        shown(cx, &format!("diff-file-{file}")).expect("selected file"),
+    )
+}
+
+#[gpui::test]
+fn the_files_list_opens_at_its_first_row_when_the_selected_file_is_near_it(
+    cx: &mut TestAppContext,
+) {
+    let (list, third) = thirty_files(cx, "f02.txt");
+
+    let above = third.top() - list.top() - third.size.height * 2.0;
+    assert!(above.abs() < px(2.0), "{third:?} in {list:?}");
+}
+
+#[gpui::test]
+fn the_files_list_shows_the_selected_file_row_whole(cx: &mut TestAppContext) {
+    let (list, row) = thirty_files(cx, "f20.txt");
+
+    assert!(
+        row.top() >= list.top() && row.bottom() <= list.bottom(),
+        "{row:?} in {list:?}"
+    );
 }

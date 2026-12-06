@@ -501,19 +501,32 @@ pub(crate) fn find_bar<V: 'static>(
                   id: &'static str,
                   cx: &mut Context<V>| {
         let toggle = toggle.clone();
-        IconButton::new(
-            id,
-            name,
-            icon,
-            metrics.icon_sm(),
-            metrics.control_medium(),
-            if on { theme.accent } else { theme.fg_muted },
-            theme.fg,
-        )
-        .tooltip(theme)
-        .selected(on, theme.accent_soft, metrics.radius_sm())
-        .on_click(cx.listener(move |view, _, _, cx| toggle(view, option, cx)))
+        div()
+            .flex_none()
+            .rounded(metrics.radius_sm())
+            .border_1()
+            .border_color(if on {
+                theme.accent
+            } else {
+                gpui::transparent_black()
+            })
+            .child(
+                IconButton::new(
+                    id,
+                    name,
+                    icon,
+                    metrics.icon_sm(),
+                    metrics.control_medium(),
+                    if on { theme.fg } else { theme.fg_muted },
+                    theme.fg,
+                )
+                .tooltip(theme)
+                .selected(on, theme.accent.opacity(0.3), metrics.radius_sm())
+                .on_click(cx.listener(move |view, _, _, cx| toggle(view, option, cx))),
+            )
     };
+    let input_focus = bar.input.read(cx).focus_handle(cx);
+    let (field_border, field_focus) = (theme.fg.opacity(0.3), theme.accent);
     div()
         .id(id)
         .role(gpui::Role::Group)
@@ -549,14 +562,29 @@ pub(crate) fn find_bar<V: 'static>(
         .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
         .child(
             div()
+                .relative()
                 .flex_1()
                 .min_w(px(0.0))
                 .px(metrics.spacing2())
                 .rounded(metrics.radius_sm())
-                .border_1()
-                .border_color(theme.border)
                 .bg(theme.bg)
-                .child(bar.input.clone()),
+                .child(bar.input.clone())
+                .child(
+                    gpui::canvas(
+                        |_, _, _| {},
+                        move |bounds, (), window, _| {
+                            let focused = input_focus.is_focused(window);
+                            window.paint_quad(
+                                gpui::fill(bounds, gpui::transparent_black())
+                                    .corner_radii(metrics.radius_sm())
+                                    .border_widths(px(1.0))
+                                    .border_color(if focused { field_focus } else { field_border }),
+                            );
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                ),
         )
         .child(option(
             !bar.ignore_case,

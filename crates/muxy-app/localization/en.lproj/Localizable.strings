@@ -9,7 +9,6 @@
 "%@ Images are sent as inline file paths." = "%@ Images are sent as inline file paths.";
 "%@ Isn't Ready to Publish" = "%@ Isn't Ready to Publish";
 "%@ added" = "%@ added";
-"%@ against %@" = "%@ against %@";
 "%@ already exists and isn't an extension. Move it and try again." = "%@ already exists and isn't an extension. Move it and try again.";
 "%@ already exists; move it before installing Gambeterm." = "%@ already exists; move it before installing Gambeterm.";
 "%@ and %@, but %@" = "%@ and %@, but %@";
@@ -507,6 +506,10 @@
 "Cloud" = "Cloud";
 "Cloud Fill" = "Cloud Fill";
 "Code" = "Code";
+"Code moved from lines %lld–%lld" = "Code moved from lines %lld–%lld";
+"Code moved to lines %lld–%lld" = "Code moved to lines %lld–%lld";
+"Code moved with changes from lines %lld–%lld" = "Code moved with changes from lines %lld–%lld";
+"Code moved with changes to lines %lld–%lld" = "Code moved with changes to lines %lld–%lld";
 "Codepoint fonts" = "Codepoint fonts";
 "Collapse Composer" = "Collapse Composer";
 "Collapse Project" = "Collapse Project";
@@ -587,6 +590,7 @@
 "Copied the update command" = "Copied the update command";
 "Copied to clipboard" = "Copied to clipboard";
 "Copy" = "Copy";
+"Copy Details" = "Copy Details";
 "Copy Link" = "Copy Link";
 "Copy My Pair Link" = "Copy My Pair Link";
 "Copy Path" = "Copy Path";
@@ -1219,10 +1223,6 @@
 "Move to New Window" = "Move to New Window";
 "Move to Project" = "Move to Project";
 "Move to Right" = "Move to Right";
-"Moved from line %lld" = "Moved from line %lld";
-"Moved to line %lld" = "Moved to line %lld";
-"Moved with changes from line %lld" = "Moved with changes from line %lld";
-"Moved with changes to line %lld" = "Moved with changes to line %lld";
 "Moves were not searched: this diff has too many changed blocks" = "Moves were not searched: this diff has too many changed blocks";
 "Music Note" = "Music Note";
 "Music Note List" = "Music Note List";
@@ -1269,6 +1269,7 @@
 "No agent found. Install Claude Code, Codex, or another supported agent." = "No agent found. Install Claude Code, Codex, or another supported agent.";
 "No agent sessions in this project" = "No agent sessions in this project";
 "No agents running" = "No agents running";
+"No changes" = "No changes";
 "No clients paired yet." = "No clients paired yet.";
 "No commit was created" = "No commit was created";
 "No custom commands yet." = "No custom commands yet.";
@@ -1336,6 +1337,7 @@
 "Open" = "Open";
 "Open %@ with…" = "Open %@ with…";
 "Open File" = "Open File";
+"Open File at This Line" = "Open File at This Line";
 "Open File: no editor found" = "Open File: no editor found";
 "Open File: the file is on another computer" = "Open File: the file is on another computer";
 "Open File: the file was deleted on this branch" = "Open File: the file was deleted on this branch";
@@ -2205,6 +2207,7 @@
 "Zoom Out" = "Zoom Out";
 "Zoomed" = "Zoomed";
 "add project" = "add project";
+"against %@" = "against %@";
 "allow" = "allow";
 "and %lld more" = "and %lld more";
 "apply layout" = "apply layout";
@@ -2214,6 +2217,7 @@
 "archive must contain one extension package" = "archive must contain one extension package";
 "archive permissions do not match the marketplace" = "archive permissions do not match the marketplace";
 "archive size does not match the marketplace" = "archive size does not match the marketplace";
+"bin" = "bin";
 "blocked" = "blocked";
 "blocks all %@" = "blocks all %@";
 "button activate" = "button activate";

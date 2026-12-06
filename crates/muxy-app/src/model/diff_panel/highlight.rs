@@ -128,6 +128,7 @@ pub(crate) fn highlight(path: &str, lines: &[String]) -> Option<Vec<Spans>> {
     let mut parser = ParseState::new(syntax);
     let mut state = HighlightState::new(&highlighter, ScopeStack::new());
     let mut line = String::new();
+    let rust = syntax.name == "Rust";
     let mut spans = Vec::with_capacity(lines.len());
     for text in lines {
         line.clear();
@@ -148,8 +149,29 @@ pub(crate) fn highlight(path: &str, lines: &[String]) -> Option<Vec<Spans>> {
                 })
                 .collect(),
         );
+        if rust && let Some(line) = spans.last_mut() {
+            type_names(text, line);
+        }
     }
     Some(spans)
+}
+
+fn type_names(text: &str, spans: &mut Spans) {
+    static TYPE: OnceLock<Option<regex::Regex>> = OnceLock::new();
+    let Some(pattern) =
+        TYPE.get_or_init(|| regex::Regex::new(r"\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b").ok())
+    else {
+        return;
+    };
+    for found in pattern.find_iter(text) {
+        let range = found.range();
+        if !spans
+            .iter()
+            .any(|(span, _)| span.start < range.end && range.start < span.end)
+        {
+            spans.push((range, Role::Type));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +198,12 @@ mod tests {
         let markdown = "# Title\n\nSome **bold** text.\n\n- one\n";
         for (path, text, token, expected) in [
             ("a.rs", rust, "u32", Some(Role::Type)),
+            (
+                "a.rs",
+                "struct A {\n    name: String,\n}\n",
+                "String",
+                Some(Role::Type),
+            ),
             ("a.rs", rust, "+=", Some(Role::Plain)),
             ("a.rs", rust, "fn", Some(Role::Keyword)),
             ("a.md", markdown, "**", Some(Role::Markup)),

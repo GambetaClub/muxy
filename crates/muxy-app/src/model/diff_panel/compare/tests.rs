@@ -57,6 +57,12 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
         ),
         ("x = OLD_0;", "x = NEW_0;", vec![4..7], vec![4..7]),
         (
+            "export const OLD_0 = 0;",
+            "export const NEW_0 = 0;",
+            vec![13..16],
+            vec![13..16],
+        ),
+        (
             "\"version\": \"1.0.0\",",
             "\"version\": \"1.1.0\",",
             vec![14..15],

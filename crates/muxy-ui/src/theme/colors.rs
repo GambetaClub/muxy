@@ -28,6 +28,10 @@ pub struct Theme {
     pub diff_hunk: Hsla,
     pub diff: DiffColors,
     pub list_selected: Hsla,
+    pub find_match: Hsla,
+    pub find_match_text: Hsla,
+    pub find_current: Hsla,
+    pub find_current_text: Hsla,
     pub syntax: SyntaxColors,
 }
 
@@ -70,6 +74,14 @@ impl Theme {
         let danger = theme.palette_color(1).unwrap_or(rgb(0xec_48_99));
         let diff_add = theme.palette_color(2).unwrap_or(rgb(0x22_c5_5e));
         let diff_hunk = theme.palette_color(6).unwrap_or(accent);
+        let renamed = [diff_hunk, accent, theme.palette_color(5).unwrap_or(accent)]
+            .into_iter()
+            .find(|color| {
+                [diff_add, danger, warning]
+                    .iter()
+                    .all(|other| hue_gap((*color).into(), (*other).into()) >= 0.06)
+            })
+            .unwrap_or(diff_hunk);
         let light = Hsla::from(bg).l > 0.5;
         let over = |color: Rgba, alpha: f32, under: Hsla| {
             let mut alpha = alpha;
@@ -90,22 +102,23 @@ impl Theme {
             over(danger, 0.28, removed_line),
         ];
         let code = |color: Hsla| readable(color, &code_backgrounds);
-        let on_bg = [warning, diff_add, danger, diff_hunk]
-            .map(|color| readable(color.into(), &[bg.into()]));
+        let on_bg =
+            [warning, diff_add, danger, renamed].map(|color| readable(color.into(), &[bg.into()]));
         let fill = |alpha: f32| blend(with_alpha(accent, alpha).into(), bg.into());
         let mut alpha = if light { 0.16 } else { 0.24 };
         while alpha > 0.06
             && on_bg
                 .iter()
-                .chain([&fg.into()])
-                .any(|color| contrast(*color, fill(alpha)) < 4.5)
+                .map(|color| readable(*color, &[bg.into(), fill(alpha)]))
+                .chain([fg.into()])
+                .any(|color| contrast(color, fill(alpha)) < 4.5 || contrast(color, bg.into()) < 4.5)
         {
             alpha -= 0.02;
         }
         let list_selected = fill(alpha);
         let listed = |color: Rgba| readable(color.into(), &[bg.into(), list_selected]);
 
-        Self {
+        let mut theme = Self {
             bg: bg.into(),
             fg: fg.into(),
             fg_muted: with_alpha(fg, 0.65).into(),
@@ -131,9 +144,13 @@ impl Theme {
                 modified: listed(warning),
                 added: listed(diff_add),
                 removed: listed(danger),
-                renamed: listed(diff_hunk),
+                renamed: listed(renamed),
             },
             list_selected,
+            find_match: with_alpha(warning, 0.4).into(),
+            find_match_text: fg.into(),
+            find_current: warning.into(),
+            find_current_text: fg.into(),
             syntax: SyntaxColors {
                 comment: code(blend(with_alpha(fg, 0.55).into(), bg.into())),
                 string: code(diff_add.into()),
@@ -145,7 +162,10 @@ impl Theme {
                 attribute: code(theme.palette_color(11).unwrap_or(warning).into()),
                 variable: code(theme.palette_color(14).unwrap_or(diff_hunk).into()),
             },
-        }
+        };
+        (theme.find_match, theme.find_match_text) = find_match(&theme, warning);
+        (theme.find_current, theme.find_current_text) = find_current(warning.into(), light);
+        theme
     }
 
     pub fn raised(&self) -> Hsla {
@@ -181,6 +201,34 @@ fn blend(top: Hsla, bottom: Hsla) -> Hsla {
         a: 1.0,
     }
     .into()
+}
+
+fn find_match(theme: &Theme, warning: Rgba) -> (Hsla, Hsla) {
+    let mut alpha = 0.4;
+    loop {
+        let fill: Hsla = with_alpha(warning, alpha).into();
+        let shown = [theme.bg, theme.diff.added_line, theme.diff.removed_line]
+            .map(|under| blend(fill, under));
+        let text = readable(theme.fg, &shown);
+        if alpha <= 0.1 || shown.iter().all(|shown| contrast(text, *shown) >= 4.5) {
+            return (fill, text);
+        }
+        alpha -= 0.02;
+    }
+}
+
+fn find_current(warning: Hsla, light: bool) -> (Hsla, Hsla) {
+    let text = gpui::hsla(0.0, 0.0, if light { 1.0 } else { 0.0 }, 1.0);
+    let mut fill = warning;
+    while contrast(text, fill) < 7.0 && (0.01..=0.99).contains(&fill.l) {
+        fill.l += if light { -0.01 } else { 0.01 };
+    }
+    (fill, text)
+}
+
+fn hue_gap(left: Hsla, right: Hsla) -> f32 {
+    let gap = (left.h - right.h).abs();
+    gap.min(1.0 - gap)
 }
 
 fn relative_luminance(color: Hsla) -> f32 {
@@ -282,6 +330,19 @@ mod tests {
                     );
                 }
             }
+            for under in [theme.bg, diff.added_line, diff.removed_line] {
+                let found = blend(theme.find_match, under);
+                let ratio = contrast(theme.find_match_text, found);
+                assert!(
+                    ratio >= 4.5,
+                    "{name}: a find match over {under:?} has contrast {ratio}"
+                );
+            }
+            let current = contrast(theme.find_current_text, theme.find_current);
+            assert!(
+                current >= 4.5,
+                "{name}: the current find match has contrast {current}"
+            );
             for status in [diff.modified, diff.added, diff.removed, diff.renamed] {
                 for background in [theme.bg, theme.list_selected] {
                     let ratio = contrast(status, background);
@@ -294,6 +355,13 @@ mod tests {
             if ["Dark Modern", "Brogrammer", "Atom One Light"].contains(&name) {
                 for color in colored {
                     assert!(color.s >= 0.4, "{name}: {color:?} lost its hue");
+                }
+                let statuses = [diff.modified, diff.added, diff.removed, diff.renamed];
+                for (index, status) in statuses.iter().enumerate() {
+                    for other in &statuses[index + 1..] {
+                        let gap = hue_gap(*status, *other);
+                        assert!(gap >= 0.05, "{name}: {status:?} and {other:?} share a hue");
+                    }
                 }
             }
         }

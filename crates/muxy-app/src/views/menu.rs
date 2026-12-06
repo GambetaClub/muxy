@@ -87,6 +87,9 @@ pub(crate) enum Command {
     OpenProjectIn(usize),
     DiffWorktree(muxy_app_core::TabId, Option<usize>),
     DiffToggle(muxy_app_core::TabId, crate::model::diff_panel::DiffToggle),
+    DiffCopy(muxy_app_core::TabId),
+    DiffSelectAll(muxy_app_core::TabId),
+    DiffOpenLine(muxy_app_core::TabId, u32),
     CreateExtension,
     ManageExtensions,
 }
@@ -639,6 +642,13 @@ impl AppModel {
             }
             Command::DiffWorktree(tab, index) => self.select_diff_worktree(tab, index, cx),
             Command::DiffToggle(tab, toggle) => self.toggle_diff_setting(tab, toggle, cx),
+            Command::DiffCopy(tab) => {
+                if let Some(text) = self.diff_selection_text(tab) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                }
+            }
+            Command::DiffSelectAll(tab) => self.select_all_diff(tab, cx),
+            Command::DiffOpenLine(tab, line) => self.open_diff_file(tab, Some(line), cx),
             Command::RemoveWorktree(id) => {
                 self.git_request(id, muxy_protocol::GitAction::InspectRemoval, cx);
             }

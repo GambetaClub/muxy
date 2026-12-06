@@ -43,7 +43,7 @@ pub(crate) struct DiffPanel {
     pub(crate) dragging: Rc<std::cell::Cell<bool>>,
     pub(crate) scrolling_x: Rc<std::cell::Cell<Option<usize>>>,
     pub(crate) image_area: Rc<std::cell::Cell<gpui::Size<Pixels>>>,
-    pub(crate) revealed: std::cell::RefCell<Option<String>>,
+    pub(crate) revealed: std::cell::RefCell<Option<(String, Pixels)>>,
     pub(crate) find_input: Option<gpui::Entity<muxy_ui::text_input::TextInput>>,
     find_subscription: Option<gpui::Subscription>,
     found: std::cell::RefCell<Option<(FoundKey, Rc<[find::Match]>)>>,
@@ -58,9 +58,23 @@ pub(crate) struct Shown {
 }
 
 impl DiffPanel {
+    pub(crate) fn loading(&self) -> bool {
+        self.pending
+    }
+
+    pub(crate) fn folder(&self) -> Option<String> {
+        let path = self
+            .pinned
+            .as_ref()
+            .or(self.source.as_ref().map(|(_, path)| path))?;
+        let path = String::from_utf8_lossy(&path.0);
+        let path = path.trim_end_matches('/');
+        Some(path.rsplit('/').next().unwrap_or(path).to_owned())
+    }
+
     fn collapse(&mut self, expanded: bool) {
         self.hidden = match &self.file {
-            FileContent::Ready(view) if !expanded => {
+            FileContent::Ready(view) if !expanded && !view.comparison.changes.is_empty() => {
                 compare::hidden_regions(&view.comparison.side_by_side)
             }
             _ => Vec::new(),
@@ -1379,7 +1393,11 @@ impl AppModel {
             .old
             .iter()
             .chain(&comparison.new)
-            .map(|line| line.chars().count())
+            .map(|line| {
+                line.chars()
+                    .map(|character| if character == '\t' { 4 } else { 1 })
+                    .sum::<usize>()
+            })
             .max()
             .unwrap_or(0);
         let expanded: Vec<TabId> = self
