@@ -2733,23 +2733,43 @@ fn compared(
         .into_any_element()
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "The thumbs, their hover and their drag share one canvas"
+)]
 fn scrollbars(hit: &Hit, panel: &DiffPanel, cx: &mut Context<AppModel>) -> AnyElement {
     let hit = hit.clone();
     let entity = cx.entity().downgrade();
     let scroll_x = Rc::clone(&panel.scroll_x);
     let held = Rc::clone(&panel.scrolling_x);
+    let hovered = Rc::clone(&panel.scrollbars_hovered);
+    let shown = held.get().is_some()
+        || hovered.get()
+        || panel
+            .scrollbars_until
+            .get()
+            .is_some_and(|until| std::time::Instant::now() < until);
+    let hover_entity = entity.clone();
     canvas(
         {
             let hit = hit.clone();
             move |area, window, _| hit.tracks(area, window)
         },
-        move |_, tracks, window, _| {
+        move |area, tracks, window, _| {
             let style = &hit.style;
             let content = columns(style.char_width(window), style.widest);
             let limit = style.scroll_limit(hit.width.get() - RULER, hit.ratio, hit.inline, window);
             if style.wrap || limit <= px(0.0) {
                 return;
             }
+            let (hover, hover_entity) = (Rc::clone(&hovered), hover_entity.clone());
+            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
+                let inside = area.contains(&event.position);
+                if phase == gpui::DispatchPhase::Capture && inside != hover.get() {
+                    hover.set(inside);
+                    let _ = hover_entity.update(cx, |_, cx| cx.notify());
+                }
+            });
             let shown_x = Rc::clone(&scroll_x);
             let thumb = move |track: &gpui::Bounds<Pixels>| {
                 let width =
@@ -2760,7 +2780,7 @@ fn scrollbars(hit: &Hit, panel: &DiffPanel, cx: &mut Context<AppModel>) -> AnyEl
                     gpui::size(width, track.size.height),
                 )
             };
-            for track in &tracks {
+            for track in tracks.iter().filter(|_| shown) {
                 if track.size.width <= px(0.0) || track.size.width >= content {
                     continue;
                 }
@@ -2870,6 +2890,7 @@ impl AppModel {
                 panel
                     .scroll_x
                     .set((panel.scroll_x.get() + delta).clamp(px(0.0), limit));
+                self.reveal_diff_scrollbars(tab, cx);
             }
             _ => return false,
         }
@@ -2932,7 +2953,23 @@ impl AppModel {
         };
         let limit = style.scroll_limit(width, ratio, inline, window);
         panel.scroll_x.set(wanted.clamp(px(0.0), limit));
+        self.reveal_diff_scrollbars(tab, cx);
         cx.notify();
+    }
+
+    fn reveal_diff_scrollbars(&mut self, tab: TabId, cx: &mut Context<AppModel>) {
+        let Some(panel) = self.diff_panels.get(&tab) else {
+            return;
+        };
+        let duration = muxy_ui::scrollbar::REVEAL_DURATION;
+        panel
+            .scrollbars_until
+            .set(Some(std::time::Instant::now() + duration));
+        cx.spawn(async move |model, cx| {
+            cx.background_executor().timer(duration).await;
+            let _ = model.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
     }
 }
 
