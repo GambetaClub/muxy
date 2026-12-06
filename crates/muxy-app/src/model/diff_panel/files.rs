@@ -22,6 +22,12 @@ struct Folder {
     files: Vec<(String, usize)>,
 }
 
+fn by_name(left: &str, right: &str) -> std::cmp::Ordering {
+    left.to_lowercase()
+        .cmp(&right.to_lowercase())
+        .then_with(|| left.cmp(right))
+}
+
 fn split(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
@@ -29,7 +35,7 @@ fn split(path: &str) -> (&str, &str) {
 pub(crate) fn entries(paths: &[String], tree: bool, closed: &HashSet<String>) -> Vec<Entry> {
     if !tree {
         let mut order: Vec<usize> = (0..paths.len()).collect();
-        order.sort_by(|left, right| paths[*left].cmp(&paths[*right]));
+        order.sort_by(|left, right| by_name(&paths[*left], &paths[*right]));
         return order
             .into_iter()
             .map(|index| {
@@ -60,7 +66,9 @@ pub(crate) fn entries(paths: &[String], tree: bool, closed: &HashSet<String>) ->
 }
 
 fn emit(node: &Folder, prefix: &str, depth: usize, closed: &HashSet<String>, out: &mut Vec<Entry>) {
-    for (name, child) in &node.folders {
+    let mut folders: Vec<(&String, &Folder)> = node.folders.iter().collect();
+    folders.sort_by(|left, right| by_name(left.0, right.0));
+    for (name, child) in folders {
         let (mut name, mut child) = (name.clone(), child);
         while child.files.is_empty() && child.folders.len() == 1 {
             let Some((next, grandchild)) = child.folders.iter().next() else {
@@ -82,7 +90,7 @@ fn emit(node: &Folder, prefix: &str, depth: usize, closed: &HashSet<String>, out
         }
     }
     let mut files = node.files.clone();
-    files.sort();
+    files.sort_by(|left, right| by_name(&left.0, &right.0));
     out.extend(files.into_iter().map(|(name, index)| Entry::File {
         index,
         depth,
@@ -122,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tree_compacts_single_child_folders_and_hides_closed_ones() {
+    fn the_tree_compacts_single_child_folders_hides_closed_ones_and_ignores_case() {
         let paths: Vec<String> = [
             "src/lib.rs",
             "web/app.ts",
@@ -164,6 +172,11 @@ mod tests {
             ]
         );
         assert_eq!(order(&paths, true), [3, 5, 2, 0, 1, 4]);
-        assert_eq!(order(&paths, false), [4, 3, 5, 0, 2, 1]);
+        assert_eq!(order(&paths, false), [3, 5, 4, 0, 2, 1]);
+        let mixed: Vec<String> = ["Build/b.rs", "a/z.rs", "a/Y.rs"].map(str::to_owned).into();
+        assert_eq!(
+            shape(&entries(&mixed, true, &HashSet::new())),
+            ["a/", "  Y.rs", "  z.rs", "Build/", "  b.rs"]
+        );
     }
 }
