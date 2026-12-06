@@ -187,3 +187,44 @@ fn every_cmux_key_runs_its_gambeterm_action_in_a_terminal() {
         Some(&TerminalAction::Text(b"\x15".to_vec()))
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn ctrl_tab_switches_tabs_after_the_tab_keys_are_rebound() {
+    use gpui::{Action, KeyContext, Keystroke};
+    use muxy_app_core::settings::Keymap;
+
+    use crate::views::workspace as w;
+
+    let rebound = Keymap::default()
+        .with_binding("next_tab", Some("cmd-]".parse().expect("chord")))
+        .and_then(|keymap| {
+            keymap.with_binding("previous_tab", Some("cmd-[".parse().expect("chord")))
+        })
+        .expect("keymap");
+    let keymap = gpui::Keymap::new(super::super::workspace_bindings(&rebound));
+    let mut terminal = [
+        KeyContext::new_with_defaults(),
+        KeyContext::default(),
+        KeyContext::default(),
+    ];
+    terminal[1].add("WorkspaceTabs");
+    terminal[2].add("TerminalPane");
+    let table: [(&str, Box<dyn Action>); 4] = [
+        ("cmd-]", Box::new(w::NextTab)),
+        ("cmd-[", Box::new(w::PreviousTab)),
+        ("ctrl-tab", Box::new(w::NextTab)),
+        ("ctrl-shift-tab", Box::new(w::PreviousTab)),
+    ];
+    for (key, expected) in table {
+        let keystroke = Keystroke::parse(key).expect("keystroke");
+        let (bindings, _) = keymap.bindings_for_input(&[keystroke], &terminal);
+        let action = bindings.first().map(gpui::KeyBinding::action);
+        assert!(
+            action.is_some_and(|action| action.partial_eq(&*expected)),
+            "{key} runs {:?}, not {}",
+            action.map(Action::name),
+            expected.name()
+        );
+    }
+}

@@ -521,21 +521,24 @@ impl ShortcutSettings for Keymap {
             key.parse::<KeyChord>()
                 .is_ok_and(|default| default == *primary)
         });
-        if !is_default {
-            return vec![primary.as_str().to_owned()];
-        }
-        shortcut
+        let defaults = shortcut
             .keys
             .iter()
             .zip(shortcut.key_contexts)
+            .skip(usize::from(!is_default))
             .filter(|(_, scopes)| scopes.contains(&context))
             .filter_map(|(key, _)| key.parse::<KeyChord>().ok())
+            .filter(|key| is_default || key != primary)
             .filter(|key| {
                 !self.0.iter().any(|(other, chord)| {
                     other != id && chord == key && primary_applies(other, chord, context)
                 })
             })
-            .map(|key| key.as_str().to_owned())
+            .map(|key| key.as_str().to_owned());
+        (!is_default)
+            .then(|| primary.as_str().to_owned())
+            .into_iter()
+            .chain(defaults)
             .collect()
     }
 }
