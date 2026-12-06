@@ -3923,23 +3923,35 @@ fn half(
                         .when(!style.wrap, |code| code.flex().ml(-scroll_x))
                         .children(code),
                 )
+                .relative()
+                .when(scroll_x > px(0.0) && !style.wrap, |code| {
+                    code.child(edge_fade(background.unwrap_or(theme.bg), true))
+                })
                 .when(side == Some(Side::Old) && !style.wrap, |code| {
-                    let edge = background.unwrap_or(theme.bg);
-                    code.relative().child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .right_0()
-                            .w(m.spacing3())
-                            .bg(gpui::linear_gradient(
-                                90.0,
-                                gpui::linear_color_stop(edge.opacity(0.0), 0.0),
-                                gpui::linear_color_stop(edge, 1.0),
-                            )),
-                    )
+                    code.child(edge_fade(background.unwrap_or(theme.bg), false))
                 }),
         )
+}
+
+fn edge_fade(edge: Hsla, left: bool) -> gpui::Div {
+    let (from, to) = if left {
+        (
+            gpui::linear_color_stop(edge, 0.34),
+            gpui::linear_color_stop(edge.opacity(0.0), 1.0),
+        )
+    } else {
+        (
+            gpui::linear_color_stop(edge.opacity(0.0), 0.0),
+            gpui::linear_color_stop(edge, 0.66),
+        )
+    };
+    div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(px(3.0))
+        .map(|fade| if left { fade.left_0() } else { fade.right_0() })
+        .bg(gpui::linear_gradient(90.0, from, to))
 }
 
 fn side_name(side: Option<Side>) -> &'static str {
