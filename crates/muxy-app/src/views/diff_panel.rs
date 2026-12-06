@@ -1702,7 +1702,7 @@ fn image_pane(
         } else {
             (f32::from(room.width) / width)
                 .min(f32::from(room.height) / height)
-                .min(8.0)
+                .min(1.0)
         };
         let size = gpui::size(px(width * scale), px(height * scale));
         let fits = size.width <= room.width && size.height <= room.height;
