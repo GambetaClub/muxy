@@ -3550,6 +3550,7 @@ fn half(
             })
             .into_iter()
             .collect();
+        let mut outlines = Vec::new();
         if let Some((found, current)) = &style.found {
             let first = found.partition_point(|found| found.row < row_index);
             for (number, found) in found[first..]
@@ -3558,7 +3559,8 @@ fn half(
                 .take_while(|(_, found)| found.row == row_index)
             {
                 if side.is_none() || found.both || found.old == (source == Side::Old) {
-                    let (fill, text) = if *current == Some(first + number) {
+                    let chosen = *current == Some(first + number);
+                    let (fill, text) = if chosen {
                         (theme.find_current, theme.find_current_text)
                     } else {
                         (theme.find_match, theme.find_match_text)
@@ -3568,6 +3570,9 @@ fn half(
                         ..background(fill)
                     };
                     overlays.push((found.range.clone(), highlight));
+                    if chosen || kind.is_some() {
+                        outlines.push(found.range.clone());
+                    }
                 }
             }
         }
@@ -3576,6 +3581,7 @@ fn half(
             marks,
             spans.and_then(|spans| spans.get(index)),
             overlays,
+            outlines,
             strong,
             style,
             char_width,
@@ -3691,6 +3697,7 @@ fn styled_line(
     marks: &[Range<usize>],
     spans: Option<&Spans>,
     overlays: Vec<(Range<usize>, HighlightStyle)>,
+    outlines: Vec<Range<usize>>,
     strong: Hsla,
     style: &Style,
     char_width: Pixels,
@@ -3750,6 +3757,13 @@ fn styled_line(
                 .map(|style| (piece, style))
         })
         .collect();
+    let at = |byte: usize| {
+        let columns: usize = text[..byte.min(text.len())]
+            .chars()
+            .map(|character| if character == '\t' { 4 } else { 1 })
+            .sum();
+        char_width * u16::try_from(columns).map_or(f32::MAX, f32::from)
+    };
     let text_key = format!("{key}-text");
     div()
         .debug_selector(move || text_key)
@@ -3768,6 +3782,16 @@ fn styled_line(
                 .bg(theme.fg.opacity(0.14))
         }))
         .child(StyledText::new(text.replace('\t', "    ")).with_highlights(highlights))
+        .children(outlines.into_iter().filter(|_| !style.wrap).map(|range| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(at(range.start))
+                .w(at(range.end) - at(range.start))
+                .border_1()
+                .border_color(theme.find_border)
+        }))
         .into_any_element()
 }
 

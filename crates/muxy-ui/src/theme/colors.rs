@@ -32,6 +32,7 @@ pub struct Theme {
     pub find_match_text: Hsla,
     pub find_current: Hsla,
     pub find_current_text: Hsla,
+    pub find_border: Hsla,
     pub syntax: SyntaxColors,
 }
 
@@ -151,6 +152,7 @@ impl Theme {
             find_match_text: fg.into(),
             find_current: warning.into(),
             find_current_text: fg.into(),
+            find_border: readable(warning.into(), &[bg.into(), added_line, removed_line]),
             syntax: SyntaxColors {
                 comment: code(blend(with_alpha(fg, 0.55).into(), bg.into())),
                 string: code(diff_add.into()),
@@ -218,10 +220,13 @@ fn find_match(theme: &Theme, warning: Rgba) -> (Hsla, Hsla) {
 }
 
 fn find_current(warning: Hsla, light: bool) -> (Hsla, Hsla) {
-    let text = gpui::hsla(0.0, 0.0, if light { 1.0 } else { 0.0 }, 1.0);
+    let text = gpui::hsla(0.0, 0.0, 0.0, 1.0);
     let mut fill = warning;
-    while contrast(text, fill) < 7.0 && (0.01..=0.99).contains(&fill.l) {
-        fill.l += if light { -0.01 } else { 0.01 };
+    if light {
+        fill.l = fill.l.max(0.72);
+    }
+    while contrast(text, fill) < 7.0 && fill.l < 0.99 {
+        fill.l += 0.01;
     }
     (fill, text)
 }
@@ -343,6 +348,13 @@ mod tests {
                 current >= 4.5,
                 "{name}: the current find match has contrast {current}"
             );
+            for under in [theme.bg, diff.added_line, diff.removed_line] {
+                let ratio = contrast(theme.find_border, under);
+                assert!(
+                    ratio >= 3.0,
+                    "{name}: a find match outline over {under:?} has contrast {ratio}"
+                );
+            }
             for status in [diff.modified, diff.added, diff.removed, diff.renamed] {
                 for background in [theme.bg, theme.list_selected] {
                     let ratio = contrast(status, background);
