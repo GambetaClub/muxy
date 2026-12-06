@@ -1330,8 +1330,9 @@ fn file_body(
             toolbar
                 .child(separator(model))
                 .children(buttons)
-                .child(separator(model))
-                .children(layout)
+                .when_some(layout, |toolbar, layout| {
+                    toolbar.child(separator(model)).child(layout)
+                })
         })
         .when(image, |toolbar| {
             toolbar.child(separator(model)).child(tool_button(
@@ -1940,6 +1941,7 @@ struct Style {
     moves: bool,
     indent: usize,
     advance: Rc<std::cell::Cell<Option<Pixels>>>,
+    only: Option<Side>,
 }
 
 impl Style {
@@ -1974,7 +1976,12 @@ impl Style {
     }
 
     fn numbers(&self, char_width: Pixels, inline: bool) -> Pixels {
-        self.glyphs() + self.number_width(char_width) * if inline { 2.0 } else { 1.0 }
+        let columns = if inline && self.only.is_none() {
+            2.0
+        } else {
+            1.0
+        };
+        self.glyphs() + self.number_width(char_width) * columns
     }
 
     fn code_extent(&self, side: Pixels, inline: bool, char_width: Pixels) -> Pixels {
@@ -2221,6 +2228,13 @@ fn compared(
             .diff_matches(tab.id)
             .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
         moves: !tab.diff.hide_moves,
+        only: if comparison.old.is_empty() {
+            Some(Side::New)
+        } else if comparison.new.is_empty() {
+            Some(Side::Old)
+        } else {
+            None
+        },
         indent: indent_unit(if comparison.new.is_empty() {
             &comparison.old
         } else {
@@ -3301,7 +3315,11 @@ fn half(
     let columns = match side {
         Some(Side::Old) => vec![(Side::Old, old)],
         Some(Side::New) => vec![(Side::New, new)],
-        None => vec![(Side::Old, old), (Side::New, new)],
+        None => match style.only {
+            Some(Side::Old) => vec![(Side::Old, old)],
+            Some(Side::New) => vec![(Side::New, new)],
+            None => vec![(Side::Old, old), (Side::New, new)],
+        },
     };
     base.child(div().flex_none().w(style.glyphs()))
         .children(
@@ -3505,6 +3523,7 @@ mod tests {
             moves: true,
             indent: 4,
             advance: Rc::default(),
+            only: None,
         };
         let view = FileView {
             request: GitFileVersionsRequest {
