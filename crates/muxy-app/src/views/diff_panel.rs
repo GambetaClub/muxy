@@ -1283,8 +1283,10 @@ fn file_body(
         _ => None,
     };
     let moves_capped = shown.is_some_and(|view| view.comparison.moves_capped);
-    let image = file.binary
-        && matches!(&panel.file, FileContent::Binary(view) if view.old.iter().chain(&view.new).any(|side| side.image.is_some()));
+    let image = match &panel.file {
+        FileContent::Binary(view) if file.binary => image_zoom(view, image_room(panel, model)),
+        _ => None,
+    };
     let compact = measured > 0.0 && measured < MORE_BELOW;
     let counter_fits = !(measured > 0.0 && measured < COUNTER_BELOW);
     let tiny = measured > 0.0 && measured < TINY_BELOW;
@@ -1486,16 +1488,30 @@ fn file_body(
                     toolbar.child(separator(model)).child(layout)
                 })
         })
-        .when(image, |toolbar| {
-            toolbar.child(separator(model)).child(tool_button(
-                "diff-panel-image-size",
-                Icon::Maximize,
-                tr!("Actual Size"),
-                tab.diff.image_actual,
-                model,
-                move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::ImageSize, cx),
-                cx,
-            ))
+        .when_some(image, |toolbar, (zoom, fits)| {
+            let button = if zoom > 1 || !fits {
+                tool_button(
+                    "diff-panel-image-size",
+                    Icon::Maximize,
+                    if zoom > 1 {
+                        tr!("Zoom to Fit")
+                    } else {
+                        tr!("Actual Size")
+                    },
+                    tab.diff.image_actual,
+                    model,
+                    move |model, _, cx| model.toggle_diff_setting(id, DiffToggle::ImageSize, cx),
+                    cx,
+                )
+            } else {
+                disabled_button(
+                    "diff-panel-image-size",
+                    Icon::Maximize,
+                    tr!("Actual Size: the image already fits"),
+                    model,
+                )
+            };
+            toolbar.child(separator(model)).child(button)
         })
         .when(!tiny || file.binary, |toolbar| {
             toolbar
@@ -1671,12 +1687,7 @@ fn binary_body(
         _ => return div().flex_1().into_any_element(),
     };
     let sides = [(tr!("Before"), &view.old), (tr!("After"), &view.new)];
-    if view
-        .old
-        .iter()
-        .chain(&view.new)
-        .any(|side| side.image.is_some())
-    {
+    if let Some((zoom, _)) = image_zoom(view, image_room(panel, model)) {
         return div()
             .flex()
             .flex_1()
@@ -1689,7 +1700,7 @@ fn binary_body(
                         &label,
                         side.as_ref()?,
                         before,
-                        tab,
+                        tab.diff.image_actual.then_some(zoom),
                         panel,
                         model,
                     ))
@@ -1767,20 +1778,57 @@ fn size_delta(old: u64, new: u64) -> String {
     }
 }
 
+fn image_room(panel: &DiffPanel, model: &AppModel) -> gpui::Size<Pixels> {
+    let area = panel.image_area.get();
+    let inset = model.metrics.spacing5() * 2.0;
+    gpui::size(
+        (area.width - inset).max(px(1.0)),
+        (area.height - inset).max(px(1.0)),
+    )
+}
+
 #[allow(
     clippy::cast_precision_loss,
     reason = "Image sides are far below f32's exact integer range"
 )]
-fn image_pane(
-    label: &SharedString,
+fn fit_scale(room: gpui::Size<Pixels>, (width, height): (u32, u32)) -> f32 {
+    (f32::from(room.width) / width as f32).min(f32::from(room.height) / height as f32)
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Zoom factors are small positive whole numbers"
+)]
+fn image_zoom(
+    view: &crate::model::diff_panel::BinaryView,
+    room: gpui::Size<Pixels>,
+) -> Option<(u32, bool)> {
+    let images: Vec<_> = view
+        .old
+        .iter()
+        .chain(&view.new)
+        .filter_map(|side| side.image.as_ref())
+        .collect();
+    let scale = images
+        .iter()
+        .map(|(_, size)| fit_scale(room, *size))
+        .reduce(f32::min)?;
+    let still = images
+        .iter()
+        .all(|(image, _)| image.format() != gpui::ImageFormat::Gif);
+    let zoom = if still {
+        scale.floor().max(1.0) as u32
+    } else {
+        1
+    };
+    Some((zoom, scale >= 1.0))
+}
+
+fn image_caption(
     version: &crate::model::diff_panel::Version,
     before: Option<&crate::model::diff_panel::Version>,
-    tab: &Tab,
-    panel: &DiffPanel,
-    model: &AppModel,
-) -> gpui::Div {
-    let m = model.metrics;
-    let theme = &model.theme;
+) -> String {
     let mut caption = match (&version.image, version.size) {
         (Some((_, (width, height))), Some(size)) => {
             format!("{width} × {height} · {}", byte_size(size))
@@ -1809,27 +1857,47 @@ fn image_pane(
             caption = format!("{caption} ({})", changes.join(", "));
         }
     }
-    let area = panel.image_area.get();
-    let actual = tab.diff.image_actual;
-    let inset = m.spacing5() * 2.0;
-    let room = gpui::size(
-        (area.width - inset).max(px(1.0)),
-        (area.height - inset).max(px(1.0)),
-    );
+    caption
+}
+
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "Image sides are far below f32's exact integer range"
+)]
+fn image_pane(
+    label: &SharedString,
+    version: &crate::model::diff_panel::Version,
+    before: Option<&crate::model::diff_panel::Version>,
+    actual: Option<u32>,
+    panel: &DiffPanel,
+    model: &AppModel,
+) -> gpui::Div {
+    let m = model.metrics;
+    let theme = &model.theme;
+    let mut caption = image_caption(version, before);
+    let room = image_room(panel, model);
     let picture = version.image.as_ref().map(|(image, (width, height))| {
-        let (width, height) = (*width as f32, *height as f32);
-        let scale = if actual {
-            1.0
-        } else {
-            (f32::from(room.width) / width)
-                .min(f32::from(room.height) / height)
-                .min(1.0)
+        let zoomed = actual
+            .filter(|zoom| *zoom > 1)
+            .and_then(|zoom| Some((zoom, version.zoomed(zoom * 2)?)));
+        let (scale, source) = match zoomed {
+            Some((zoom, zoomed)) => (zoom as f32, gpui::ImageSource::from(zoomed)),
+            None if actual.is_some() => (1.0, gpui::ImageSource::from(image.clone())),
+            None => (
+                fit_scale(room, (*width, *height)).min(1.0),
+                gpui::ImageSource::from(image.clone()),
+            ),
         };
-        let size = gpui::size(px(width * scale), px(height * scale));
+        let size = gpui::size(px(*width as f32 * scale), px(*height as f32 * scale));
         let fits = size.width <= room.width && size.height <= room.height;
-        (image.clone(), size, fits)
+        (source, size, fits, scale)
     });
-    let fits = picture.as_ref().is_none_or(|(_, _, fits)| *fits);
+    if let Some((_, _, _, scale)) = &picture
+        && (scale - 1.0).abs() > f32::EPSILON
+    {
+        caption = format!("{caption} · {}%", (scale * 100.0).round());
+    }
+    let fits = picture.as_ref().is_none_or(|(_, _, fits, _)| *fits);
     let measured = Rc::clone(&panel.image_area);
     let (light, dark) = (theme.bg, theme.fg.opacity(0.1));
     div()
@@ -1859,7 +1927,7 @@ fn image_pane(
                 .overflow_scroll()
                 .child(checkerboard(measured, light, dark))
                 .child(match picture {
-                    Some((image, size, _)) => div()
+                    Some((image, size, _, _)) => div()
                         .flex_none()
                         .border_1()
                         .border_color(theme.fg.opacity(0.45))

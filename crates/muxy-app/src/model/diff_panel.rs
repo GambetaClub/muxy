@@ -150,10 +150,37 @@ pub(crate) struct BinaryView {
     pub(crate) new: Option<Version>,
 }
 
+type Zoomed = (u32, std::sync::Arc<gpui::RenderImage>);
+
 #[derive(Clone)]
 pub(crate) struct Version {
     pub(crate) size: Option<u64>,
     pub(crate) image: Option<(std::sync::Arc<gpui::Image>, (u32, u32))>,
+    zoomed: std::sync::Arc<std::sync::Mutex<Option<Zoomed>>>,
+}
+
+impl Version {
+    pub(crate) fn zoomed(&self, factor: u32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let mut cache = self.zoomed.lock().ok()?;
+        if let Some((cached, zoomed)) = &*cache
+            && *cached == factor
+        {
+            return Some(std::sync::Arc::clone(zoomed));
+        }
+        let (source, (width, height)) = self.image.as_ref()?;
+        let mut pixels = image::imageops::resize(
+            &image::load_from_memory(source.bytes()).ok()?.into_rgba8(),
+            width * factor,
+            height * factor,
+            image::imageops::FilterType::Nearest,
+        );
+        for pixel in pixels.pixels_mut() {
+            pixel.0.swap(0, 2);
+        }
+        let zoomed = std::sync::Arc::new(gpui::RenderImage::new([image::Frame::new(pixels)]));
+        *cache = Some((factor, std::sync::Arc::clone(&zoomed)));
+        Some(zoomed)
+    }
 }
 
 fn version(text: Option<&String>, bytes: Option<Vec<u8>>, size: Option<u64>) -> Option<Version> {
@@ -178,7 +205,11 @@ fn version(text: Option<&String>, bytes: Option<Vec<u8>>, size: Option<u64>) -> 
             size,
         ))
     });
-    Some(Version { size, image })
+    Some(Version {
+        size,
+        image,
+        zoomed: std::sync::Arc::default(),
+    })
 }
 
 #[derive(Clone)]

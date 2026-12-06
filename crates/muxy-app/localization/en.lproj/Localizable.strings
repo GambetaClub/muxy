@@ -148,6 +148,7 @@
 "Active sidebar" = "Active sidebar";
 "Active system-wide" = "Active system-wide";
 "Actual Size" = "Actual Size";
+"Actual Size: the image already fits" = "Actual Size: the image already fits";
 "Add %@?" = "Add %@?";
 "Add Binding" = "Add Binding";
 "Add Command" = "Add Command";
@@ -2206,6 +2207,7 @@
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
+"Zoom to Fit" = "Zoom to Fit";
 "Zoomed" = "Zoomed";
 "add project" = "add project";
 "against %@" = "against %@";
