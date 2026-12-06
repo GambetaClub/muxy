@@ -375,7 +375,7 @@ fn ready(
                         .child(against)
                 })),
         )
-        .when(changes.target.is_some(), |header| {
+        .when(listed, |header| {
             header.child(totals(changes.files.len(), added, removed, model))
         })
         .child(div().flex_1())
@@ -458,16 +458,20 @@ fn counts(added: u64, removed: u64, theme: &Theme) -> gpui::Div {
         .flex()
         .flex_none()
         .gap(px(6.0))
-        .child(
-            div()
-                .text_color(theme.diff.added)
-                .child(format!("+{added}")),
-        )
-        .child(
-            div()
-                .text_color(theme.diff.removed)
-                .child(format!("−{removed}")),
-        )
+        .when(added > 0, |counts| {
+            counts.child(
+                div()
+                    .text_color(theme.diff.added)
+                    .child(format!("+{added}")),
+            )
+        })
+        .when(removed > 0, |counts| {
+            counts.child(
+                div()
+                    .text_color(theme.diff.removed)
+                    .child(format!("−{removed}")),
+            )
+        })
 }
 
 fn worktree_controls(
