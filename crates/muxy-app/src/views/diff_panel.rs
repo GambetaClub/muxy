@@ -3718,6 +3718,7 @@ fn half(
         )
     });
     let base = div()
+        .debug_selector(move || format!("diff-half-{index}-{}", side_name(side)))
         .relative()
         .flex()
         .min_w_0()

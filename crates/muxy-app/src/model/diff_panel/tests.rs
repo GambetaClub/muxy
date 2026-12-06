@@ -750,18 +750,48 @@ fn the_files_list_shows_the_selected_file_row_whole(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut TestAppContext) {
-    let old = (0..20)
-        .map(|line| format!("line {line}\n"))
+fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
+    cx: &mut TestAppContext,
+) {
+    let indent = " ".repeat(300);
+    let block = (0..4)
+        .map(|line| format!("{indent}moved_{line}();\n"))
         .collect::<Vec<_>>()
         .concat();
-    let long = format!("{}needle\n", "x".repeat(300));
-    let new = old.replace("line 5\n", &long);
+    let lines_with = |five: &str| -> String {
+        (0..30)
+            .map(|line| match line {
+                5 => format!("{}{five}\n", "x".repeat(300)),
+                _ => format!("line {line}\n"),
+            })
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    let old = lines_with(" alpha").replace("line 15\n", &format!("line 15\n{block}"));
+    let new = lines_with(" omega needle") + &block;
     let settings = DiffSettings {
         expanded: true,
         ..DiffSettings::default()
     };
-    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let reset = |cx: &mut VisualTestContext| {
+        view.update(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            panel.scroll_x.set(px(0.0));
+            panel.list.scroll_to(gpui::ListOffset::default());
+        });
+        settle(cx);
+    };
+    let scrolled = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get())
+    };
+    let shows_column = |cx: &mut VisualTestContext, column: f32| {
+        let text = shown(cx, "diff-row-5-new-text").expect("long line");
+        let x = text.left() + advance(cx, "diff-row-5-new", 313.0) * column;
+        let lines = shown(cx, "diff-panel-lines").expect("lines");
+        x > lines.left() && x < lines.right()
+    };
+    let width = advance(cx, "diff-row-0-old", 6.0);
     let code = shown(cx, "diff-row-0-new-code").expect("code");
     cx.simulate_click(code.center(), Modifiers::none());
     settle(cx);
@@ -769,14 +799,27 @@ fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut Te
     cx.simulate_keystrokes("cmd-f");
     cx.simulate_input("needle");
     settle(cx);
+    let found = (shows_column(cx, 307.0), shows_column(cx, 313.0));
+    reset(cx);
+    let next = shown(cx, "diff-panel-next-change").expect("next change");
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+    let change = view.read_with(cx, |model, _| {
+        model.tab(tab).and_then(|tab| tab.diff.change)
+    });
+    let stepped = shows_column(cx, 301.0);
+    reset(cx);
+    let label = shown(cx, "diff-move-label-0-old").expect("moved label");
+    cx.simulate_click(label.center(), Modifiers::none());
+    settle(cx);
+    let jumped = scrolled(cx);
 
-    let text = shown(cx, "diff-row-5-new-text").expect("long line");
-    let width = text.size.width / 306.0;
-    let (start, end) = (text.left() + width * 300.0, text.left() + width * 306.0);
-    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    assert_eq!(found, (true, true));
+    assert_eq!(change, Some(0));
+    assert!(stepped);
     assert!(
-        start > lines.center().x && end < lines.right(),
-        "needle at {start:?}..{end:?}, pane {lines:?}"
+        jumped > px(0.0) && jumped < width * 300.0,
+        "{jumped:?} for 300 columns of {width:?}"
     );
 }
 
@@ -825,4 +868,77 @@ fn extending_the_selection_with_shift_and_arrows_keeps_its_head_in_view(cx: &mut
         caret > lines.left() && caret < lines.center().x,
         "{caret:?} in {lines:?}"
     );
+}
+
+#[gpui::test]
+fn dragging_the_divider_between_the_sides_resizes_both_and_saves_the_ratio(
+    cx: &mut TestAppContext,
+) {
+    let (view, tab, cx) = opened(cx, "a\nb\n", "a\nc\n", DiffSettings::default());
+    let widths = |cx: &mut VisualTestContext| {
+        let old = shown(cx, "diff-half-1-old").expect("old side");
+        let new = shown(cx, "diff-half-1-new").expect("new side");
+        (old.size.width, new.size.width)
+    };
+    let (old_before, new_before) = widths(cx);
+    let start = shown(cx, "diff-sides-divider").expect("divider").center();
+    let end = point(start.x + px(150.0), start.y);
+
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+
+    let (old_after, new_after) = widths(cx);
+    assert!(
+        (old_after - old_before - px(150.0)).abs() < px(2.0),
+        "{old_before:?} -> {old_after:?}"
+    );
+    assert!(
+        (new_before - new_after - px(150.0)).abs() < px(2.0),
+        "{new_before:?} -> {new_after:?}"
+    );
+    view.read_with(cx, |model, _| {
+        let ratio = model
+            .tab(tab)
+            .and_then(|tab| tab.diff.sides_ratio)
+            .expect("ratio");
+        let share = f32::from(old_after) / f32::from(old_after + new_after);
+        assert!((ratio - share).abs() < 0.01, "{ratio} vs {share}");
+        let saved = muxy_app_core::store::load(&model.path).expect("saved");
+        assert_eq!(saved, model.state);
+    });
+}
+
+#[gpui::test]
+fn a_narrow_panel_shows_inline_and_a_wide_one_side_by_side_without_changing_the_setting(
+    cx: &mut TestAppContext,
+) {
+    let (view, tab, cx) = opened(cx, "a\nb\n", "a\nc\n", DiffSettings::default());
+    let layout = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let drawn = model.diff_panels[&tab]
+                .shown
+                .borrow()
+                .as_ref()
+                .map(|shown| shown.inline);
+            let saved = model.tab(tab).is_some_and(|tab| tab.diff.inline);
+            (drawn, saved)
+        })
+    };
+    let wide = layout(cx);
+
+    cx.simulate_resize(size(px(900.0), px(800.0)));
+    settle(cx);
+    let width = shown(cx, "diff-panel").expect("panel").size.width;
+    let narrow = layout(cx);
+
+    cx.simulate_resize(size(px(2000.0), px(800.0)));
+    settle(cx);
+    let wide_again = layout(cx);
+
+    assert!(width < px(640.0), "{width:?}");
+    assert_eq!(wide, (Some(false), false));
+    assert_eq!(narrow, (Some(true), false));
+    assert_eq!(wide_again, (Some(false), false));
 }
