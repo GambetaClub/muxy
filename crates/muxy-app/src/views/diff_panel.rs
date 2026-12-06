@@ -342,10 +342,10 @@ fn ready(
         .into();
     let added: u64 = changes.files.iter().map(|file| file.added).sum();
     let removed: u64 = changes.files.iter().map(|file| file.removed).sum();
-    let heading = match &changes.target {
-        Some(target) => tr!("%@ against %@", &branch, target),
-        None => branch.clone(),
-    };
+    let against = changes
+        .target
+        .as_ref()
+        .map(|target| tr!("against %@", target));
     let worktrees = (changes.worktrees.len() > 1 || panel.pinned.is_some())
         .then(|| worktree_picker(id, panel, changes, model, cx));
     let listed = changes.target.is_some() && !changes.files.is_empty();
@@ -354,32 +354,26 @@ fn ready(
         .when(listed, |header| header.child(toggle))
         .child(
             div()
-                .min_w_0()
-                .truncate()
+                .flex()
+                .min_w(model.metrics.control_large() * 2.0)
+                .overflow_hidden()
+                .gap(model.metrics.spacing2())
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.fg)
-                .child(heading),
+                .child(div().min_w_0().truncate().child(branch.clone()))
+                .children(against.map(|against| {
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .map(|mut against| {
+                            against.style().flex_shrink = Some(100.0);
+                            against
+                        })
+                        .child(against)
+                })),
         )
         .when(changes.target.is_some(), |header| {
-            header.child(
-                div()
-                    .flex()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .map(|mut counts| {
-                        counts.style().flex_shrink = Some(1000.0);
-                        counts
-                    })
-                    .gap(model.metrics.spacing3())
-                    .child(div().flex_none().text_color(theme.fg_muted).child(
-                        if changes.files.len() == 1 {
-                            tr!("1 file")
-                        } else {
-                            tr!("%lld files", changes.files.len())
-                        },
-                    ))
-                    .child(counts(added, removed, theme)),
-            )
+            header.child(totals(changes.files.len(), added, removed, model))
         })
         .child(div().flex_1())
         .when(panel.loading(), |header| header.child(busy(model)))
@@ -422,6 +416,38 @@ fn ready(
         .child(header)
         .child(below)
         .into_any_element()
+}
+
+fn totals(files: usize, added: u64, removed: u64, model: &AppModel) -> gpui::Div {
+    let theme = &model.theme;
+    let line = model.metrics.control_small();
+    div()
+        .debug_selector(|| "diff-panel-totals".into())
+        .flex()
+        .flex_wrap()
+        .content_start()
+        .min_w_0()
+        .h(line)
+        .overflow_hidden()
+        .map(|mut totals| {
+            totals.style().flex_shrink = Some(1000.0);
+            totals
+        })
+        .child(div().w(px(0.0)).h(line))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(line)
+                .gap(model.metrics.spacing3())
+                .child(div().text_color(theme.fg_muted).child(if files == 1 {
+                    tr!("1 file")
+                } else {
+                    tr!("%lld files", files)
+                }))
+                .child(counts(added, removed, theme)),
+        )
 }
 
 fn counts(added: u64, removed: u64, theme: &Theme) -> gpui::Div {
@@ -1090,10 +1116,13 @@ fn file_title(file: &GitChangedFile, compact: bool, model: &AppModel) -> AnyElem
         None
     };
     div()
+        .id("diff-panel-file-title")
+        .debug_selector(|| "diff-panel-file-title".into())
         .flex()
         .min_w_0()
         .items_center()
         .gap(m.spacing3())
+        .tooltip(muxy_ui::components::tooltip(path.clone(), theme))
         .child(
             div()
                 .flex_none()
@@ -1306,12 +1335,14 @@ fn file_body(
             ];
             let toggles = &toggles[..toggles.len() - usize::from(one_sided)];
             if compact {
-                let items = toggles
-                    .iter()
-                    .cloned()
-                    .map(|(toggle, _, _, label, active)| {
-                        Item::action(label, Command::DiffToggle(id, toggle)).checked_if(active)
-                    })
+                let items = std::iter::once(Item::heading(display_path(file)))
+                    .chain(toggles.iter().cloned().enumerate().map(
+                        |(index, (toggle, _, _, label, active))| {
+                            let item = Item::action(label, Command::DiffToggle(id, toggle))
+                                .checked_if(active);
+                            if index == 0 { item.separated() } else { item }
+                        },
+                    ))
                     .collect();
                 return toolbar
                     .child(separator(model))

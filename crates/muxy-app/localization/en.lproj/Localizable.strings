@@ -9,7 +9,6 @@
 "%@ Images are sent as inline file paths." = "%@ Images are sent as inline file paths.";
 "%@ Isn't Ready to Publish" = "%@ Isn't Ready to Publish";
 "%@ added" = "%@ added";
-"%@ against %@" = "%@ against %@";
 "%@ already exists and isn't an extension. Move it and try again." = "%@ already exists and isn't an extension. Move it and try again.";
 "%@ already exists; move it before installing Gambeterm." = "%@ already exists; move it before installing Gambeterm.";
 "%@ and %@, but %@" = "%@ and %@, but %@";
@@ -2207,6 +2206,7 @@
 "Zoom Out" = "Zoom Out";
 "Zoomed" = "Zoomed";
 "add project" = "add project";
+"against %@" = "against %@";
 "allow" = "allow";
 "and %lld more" = "and %lld more";
 "apply layout" = "apply layout";
