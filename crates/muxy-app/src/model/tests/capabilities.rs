@@ -62,25 +62,6 @@ fn commands_without_a_backend_report_why_and_start_nothing(cx: &mut TestAppConte
     });
 }
 
-#[gpui::test]
-fn remote_servers_without_a_backend_report_why(cx: &mut TestAppContext) {
-    let (boot, _requests) = stub_boot(AppState::bootstrap().expect("state"));
-    let (view, cx) = cx.add_window_view(|window, cx| AppModel::new(boot, window, cx));
-    view.update(cx, |model, cx| {
-        without(model, &[Feature::SshRemotes]);
-        let form = ServerFields {
-            name: "box".into(),
-            host: "box.local".into(),
-            ..Default::default()
-        };
-        assert_eq!(
-            model.save_remote_server(None, &form, cx),
-            Err(reason(Feature::SshRemotes))
-        );
-        assert!(model.settings.servers.is_empty());
-    });
-}
-
 #[cfg(windows)]
 #[test]
 fn windows_reports_why_each_missing_feature_is_unavailable() {
@@ -92,7 +73,7 @@ fn windows_reports_why_each_missing_feature_is_unavailable() {
         Feature::ClipboardImages,
         Feature::CommandLineTool,
         Feature::AppHiding,
-        Feature::SshRemotes,
+        Feature::RemoteServers,
     ] {
         assert_eq!(
             backends.unsupported(feature),

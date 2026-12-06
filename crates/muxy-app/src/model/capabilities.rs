@@ -12,7 +12,7 @@ fn backend(feature: Feature) -> Capability {
         Feature::ClipboardImages => muxy_ui::pasteboard::IMAGE_SUBMISSION,
         Feature::CommandLineTool => crate::cli_install::CAPABILITY,
         Feature::AppHiding => Capability::of(cfg!(target_os = "macos")),
-        Feature::SshRemotes => Capability::of(!cfg!(windows)),
+        Feature::RemoteServers => Capability::of(!cfg!(windows)),
     }
 }
 

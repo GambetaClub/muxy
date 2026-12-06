@@ -54,10 +54,7 @@ fn a_paired_computer_is_listed_and_pairing_again_updates_it(cx: &mut TestAppCont
             (saved[0].name.as_str(), saved[0].group.as_deref()),
             ("Studio", Some("Office"))
         );
-        assert_eq!(
-            saved[0].paired.as_ref().map(|paired| paired.hosts.clone()),
-            Some(invite(1).hosts)
-        );
+        assert_eq!(saved[0].paired.hosts, invite(1).hosts);
         assert_eq!(
             PairingTokens::load(&tokens).expect("tokens").token(studio),
             Some([3; 32])
@@ -141,7 +138,7 @@ fn a_paired_server_is_renamed_from_its_own_form(cx: &mut TestAppContext) {
             .expect("paired");
         let before = credential(model, studio);
         let generation = model.generation(studio);
-        model.open_server_form(Some(studio), cx);
+        model.open_pair_form(Some(studio), cx);
         assert!(matches!(model.overlay, Some(Overlay::PairForm(_))));
         let renamed = PairingForm {
             name: "Studio Mac".into(),

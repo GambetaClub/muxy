@@ -114,22 +114,19 @@ fn each_overlay_hands_the_keyboard_back_to_the_active_pane(cx: &mut TestAppConte
 fn each_overlay_dismiss_cancels_only_its_own_work(cx: &mut TestAppContext) {
     let (view, cx, _, project) = project_workspace(cx);
     for (name, open) in openers(project) {
-        let (interaction, probe) = view.update_in(cx, |model, window, cx| {
+        let interaction = view.update_in(cx, |model, window, cx| {
             model.overlay = None;
             model.appearance.status_bar_visible = true;
             open(model, window, cx);
             model.pending_remote =
                 Some(PendingRemote::new(ServerId::local(), RemoteIntent::HomeTab));
-            (model.git.interaction, model.server_probe_generation)
+            model.git.interaction
         });
         view.update(cx, |model, cx| {
             model.dismiss_overlay(cx);
             let git = matches!(name, "git branches" | "git form" | "ai provider");
             assert_eq!(model.git.interaction != interaction, git, "{name}: Git");
-            let probed = model.server_probe_generation != probe;
-            assert_eq!(probed, name == "server form", "{name}: server probe");
-            let dropped = model.pending_remote.is_none();
-            assert_eq!(dropped, name == "password", "{name}: pending remote");
+            assert!(model.pending_remote.is_some(), "{name}: pending remote");
             let reopened = matches!(model.overlay, Some(Overlay::RemoteServers));
             let expected = name == "menu over remote servers";
             assert_eq!(reopened, expected, "{name}: Remote popover");
@@ -175,7 +172,7 @@ fn a_return_belongs_to_the_overlay_that_closes(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     view.update_in(cx, AppModel::toggle_session_providers);
-    view.update(cx, |model, cx| model.ask_password(ServerId::local(), cx));
+    view.update(cx, |model, cx| model.open_pair_form(None, cx));
     cx.run_until_parked();
     view.update(cx, AppModel::dismiss_overlay);
     cx.run_until_parked();

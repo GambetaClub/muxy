@@ -1,8 +1,6 @@
 use gpui::{AnyWindowHandle, Context};
 use muxy_app_core::ServerId;
 use muxy_app_core::settings::ServerEntry;
-use muxy_client::SshTarget;
-use muxy_core::capability::Feature;
 use muxy_ui::l10n::tr_key;
 use muxy_ui::tr;
 
@@ -11,12 +9,8 @@ use super::{AppModel, ConnectionState, Quitting, ServerStatus};
 #[derive(Clone, Debug)]
 pub(crate) struct RemoteServer {
     pub(crate) entry: ServerEntry,
-    pub(crate) needs_password: bool,
     pub(crate) status: ServerStatus,
     pub(crate) error: Option<String>,
-    pub(crate) missing: bool,
-    pub(crate) incompatible: bool,
-    pub(crate) install: Option<Install>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -42,107 +36,14 @@ impl PendingRemote {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Install {
-    Running,
-    Failed(String),
-}
-
-pub(crate) fn released_version() -> Option<&'static str> {
-    let version = env!("CARGO_PKG_VERSION");
-    (!cfg!(debug_assertions) && version != "2.0.0-beta-0").then_some(version)
-}
-
-pub(super) fn install_command(version: &str) -> String {
-    crate::remote_install::Source::Release(version.into()).command()
-}
-
-pub(crate) fn update_command(version: &str) -> String {
-    format!(
-        "curl -fsSL {}/v{version}/install-muxy.sh | sh -s -- --version {version} --replace",
-        crate::remote_install::RELEASES
-    )
-}
-
-const VERSION_COMMAND: &str = "sh -c 'export PATH=\"$PATH:$HOME/.local/bin\"; exec muxy --version'";
-
-pub(crate) fn incompatible_guidance(name: &str, there: Option<&str>) -> String {
-    let here = env!("CARGO_PKG_VERSION");
-    if there == Some(here) {
-        return tr!(
-            "Gambeterm on %@ is %@, but its running server is another version. Restart it there, which ends its terminals: pkill -x muxy-server",
-            name,
-            here
-        )
-        .to_string();
-    }
-    let there = there.map_or_else(
-        || tr!("Gambeterm on %@ is another version", name),
-        |version| tr!("Gambeterm on %@ is %@", name, version),
-    );
-    let protocol = muxy_protocol::CURRENT.0;
-    let fix = released_version().map_or_else(
-        || tr!("Install a matching build there by hand, from scripts/build-linux-dev.sh."),
-        |version| tr!("Update Gambeterm on %@: %@", name, update_command(version)),
-    );
+fn incompatible_guidance(name: &str) -> String {
     tr!(
-        "%@; this app needs a version that speaks protocol V%lld, like %@. %@",
-        &there,
-        protocol,
-        here,
-        &fix
+        "Gambeterm on %@ is another version; this app needs a version that speaks protocol V%lld, like %@. Update Gambeterm there.",
+        name,
+        muxy_protocol::CURRENT.0,
+        env!("CARGO_PKG_VERSION")
     )
     .to_string()
-}
-
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(crate) struct ServerFields {
-    pub(crate) name: String,
-    pub(crate) host: String,
-    pub(crate) ssh_command: Option<String>,
-    pub(crate) user: String,
-    pub(crate) port: String,
-    pub(crate) identity_file: String,
-    pub(crate) password_login: bool,
-    pub(crate) password: String,
-    pub(crate) group: String,
-}
-
-impl ServerFields {
-    pub(crate) fn destination(&self) -> Result<String, String> {
-        match &self.ssh_command {
-            Some(command) => Ok(command.trim().to_owned()),
-            None => join_destination(&self.host, &self.user, &self.port),
-        }
-    }
-
-    pub(crate) fn probe_key(&self) -> String {
-        self.destination()
-            .unwrap_or_else(|_| self.host.trim().to_owned())
-    }
-
-    fn entry(&self, id: Option<ServerId>) -> Result<ServerEntry, String> {
-        let destination = self.destination()?;
-        let name = match self.name.trim() {
-            "" => destination.clone(),
-            name => name.to_owned(),
-        };
-        let mut entry = ServerEntry::new(name, String::new());
-        if self.ssh_command.is_some() {
-            entry.ssh_command = Some(destination);
-        } else {
-            entry.ssh = destination;
-            entry.identity_file =
-                Some(self.identity_file.trim().to_owned()).filter(|path| !path.is_empty());
-            entry.password_login = self.password_login;
-        }
-        if let Some(id) = id {
-            entry.id = id;
-        }
-        entry.group = group_name(&self.group);
-        entry.validate().map_err(|error| error.to_string())?;
-        Ok(entry)
-    }
 }
 
 pub(crate) fn by_group<'a, T>(
@@ -165,74 +66,6 @@ fn group_name(typed: &str) -> Option<String> {
     Some(typed.trim().to_owned()).filter(|group| !group.is_empty())
 }
 
-pub(crate) fn join_destination(host: &str, user: &str, port: &str) -> Result<String, String> {
-    let (host, user, port) = (host.trim(), user.trim(), port.trim());
-    let invalid =
-        || tr!("Enter an SSH host: a ~/.ssh/config alias, a host name, or an address").to_string();
-    let destination = if user.is_empty() && port.is_empty() {
-        host.to_owned()
-    } else {
-        if host.contains('@') || host.starts_with("ssh://") {
-            return Err(
-                tr!("Put the user and port either in the host or in their own fields").to_string(),
-            );
-        }
-        if user.contains('@') || user.contains(':') {
-            return Err(tr!("Enter a user name without @ or :").to_string());
-        }
-        let login = if user.is_empty() {
-            host.to_owned()
-        } else {
-            format!("{user}@{host}")
-        };
-        if port.is_empty() {
-            login
-        } else {
-            let port: u16 = port
-                .parse()
-                .ok()
-                .filter(|port| *port > 0)
-                .ok_or_else(|| tr!("Use a port from 1 to 65535").to_string())?;
-            let login = if host.contains(':') && !host.starts_with('[') {
-                login.replacen(host, &format!("[{host}]"), 1)
-            } else {
-                login
-            };
-            format!("ssh://{login}:{port}")
-        }
-    };
-    SshTarget::new(&destination).map_err(|_| invalid())?;
-    Ok(destination)
-}
-
-pub(crate) fn split_destination(destination: &str) -> (String, String, String) {
-    let Some(rest) = destination.strip_prefix("ssh://") else {
-        return match destination.split_once('@') {
-            Some((user, host)) => (host.into(), user.into(), String::new()),
-            None => (destination.into(), String::new(), String::new()),
-        };
-    };
-    let (user, address) = rest.rsplit_once('@').unwrap_or(("", rest));
-    let (host, port) = match address.rsplit_once(':') {
-        Some((host, port)) if port.parse::<u16>().is_ok() && !host.ends_with(':') => {
-            (host.trim_start_matches('[').trim_end_matches(']'), port)
-        }
-        _ => (address, ""),
-    };
-    (host.into(), user.into(), port.into())
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum ConnectionTest {
-    Testing,
-    UntrustedHost(String),
-    Installing,
-    NotInstalled(String),
-    InstallFailed(String),
-    Succeeded(String),
-    Failed(String),
-}
-
 impl AppModel {
     pub(crate) fn remote_servers(&self) -> Vec<RemoteServer> {
         self.settings
@@ -242,68 +75,11 @@ impl AppModel {
                 let runtime = self.servers.get(entry.id);
                 RemoteServer {
                     entry: entry.clone(),
-                    needs_password: entry.password_login && !self.servers.passwords.has(entry.id),
                     status: self.status_of(entry.id),
                     error: runtime.and_then(|runtime| runtime.error.clone()),
-                    missing: runtime.is_some_and(|runtime| {
-                        runtime.failure == Some(muxy_client::RemoteReason::NotInstalled)
-                    }),
-                    incompatible: runtime.is_some_and(|runtime| {
-                        runtime.failure == Some(muxy_client::RemoteReason::Incompatible)
-                    }),
-                    install: runtime.and_then(|runtime| runtime.install.clone()),
                 }
             })
             .collect()
-    }
-
-    pub(crate) fn server_probe(&self, destination: &str) -> Option<&ConnectionTest> {
-        self.server_probe
-            .as_ref()
-            .filter(|(tried, _)| tried == destination.trim())
-            .map(|(_, probe)| probe)
-    }
-
-    pub(crate) fn save_remote_server(
-        &mut self,
-        id: Option<ServerId>,
-        form: &ServerFields,
-        cx: &mut Context<Self>,
-    ) -> Result<ServerId, String> {
-        if self.quitting != Quitting::Idle {
-            return Err(tr!("Gambeterm is quitting").to_string());
-        }
-        self.capabilities.check(Feature::SshRemotes)?;
-        if id.is_some_and(|id| self.settings.server(id).is_none()) {
-            return Err(tr!("This remote server is no longer listed").to_string());
-        }
-        let entry = form.entry(id)?;
-        let server = entry.id;
-        let password_login = entry.password_login;
-        if password_login && !form.password.is_empty() {
-            self.servers
-                .passwords
-                .set(server, form.password.clone())
-                .map_err(|error| error.to_string())?;
-        }
-        let path = self.path.with_file_name("settings.toml");
-        let result = if id.is_some() {
-            self.settings.update_server(entry, &path)
-        } else {
-            self.settings.add_server(entry, &path)
-        };
-        if let Err(error) = result {
-            if id.is_none() {
-                self.servers.passwords.forget(server);
-            }
-            return Err(error.to_string());
-        }
-        if !password_login {
-            self.servers.passwords.forget(server);
-        }
-        self.sync_servers(cx);
-        self.connect_on_demand(server, cx);
-        Ok(server)
     }
 
     pub(super) fn sync_servers(&mut self, cx: &mut Context<Self>) {
@@ -350,157 +126,6 @@ impl AppModel {
             self.sync_servers(cx);
         }
         self.connect_server(server, cx);
-    }
-
-    pub(crate) fn test_remote_server(
-        &mut self,
-        id: Option<ServerId>,
-        form: &ServerFields,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_server_probe(id, form, None, None, cx);
-    }
-
-    pub(crate) fn trust_test_server(
-        &mut self,
-        id: Option<ServerId>,
-        form: &ServerFields,
-        cx: &mut Context<Self>,
-    ) {
-        let Ok(destination) = form.destination() else {
-            return;
-        };
-        let Some(ConnectionTest::UntrustedHost(prompt)) = self.server_probe(&destination) else {
-            return;
-        };
-        self.run_server_probe(id, form, None, Some(prompt.clone()), cx);
-    }
-
-    pub(crate) fn clear_server_probe(&mut self) {
-        self.server_probe = None;
-        self.server_probe_generation = self.server_probe_generation.wrapping_add(1);
-    }
-
-    pub(crate) fn install_test_server(
-        &mut self,
-        id: Option<ServerId>,
-        form: &ServerFields,
-        source: crate::remote_install::Source,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_server_probe(id, form, Some(source), None, cx);
-    }
-
-    fn run_server_probe(
-        &mut self,
-        id: Option<ServerId>,
-        form: &ServerFields,
-        install: Option<crate::remote_install::Source>,
-        trusted_host: Option<String>,
-        cx: &mut Context<Self>,
-    ) {
-        self.clear_server_probe();
-        let generation = self.server_probe_generation;
-        let entry = match self
-            .capabilities
-            .check(Feature::SshRemotes)
-            .and_then(|()| form.entry(id))
-        {
-            Ok(entry) => entry,
-            Err(error) => {
-                let tried = form.probe_key();
-                self.server_probe = Some((tried, ConnectionTest::Failed(error)));
-                self.sync_preferences(cx);
-                return;
-            }
-        };
-        let destination = entry.destination().to_owned();
-        let target = match self.test_target(id, &entry, form, trusted_host) {
-            Ok(target) => target,
-            Err(error) => {
-                self.server_probe = Some((destination, ConnectionTest::Failed(error)));
-                self.sync_preferences(cx);
-                return;
-            }
-        };
-        let (target, once) = target;
-        let answers = self.servers.passwords.shared();
-        let pending = if install.is_some() {
-            ConnectionTest::Installing
-        } else {
-            ConnectionTest::Testing
-        };
-        self.server_probe = Some((destination.clone(), pending.clone()));
-        self.sync_preferences(cx);
-        let probe = self.servers.probe();
-        let run = self.servers.run();
-        let result = cx.background_executor().spawn(async move {
-            let installed = install.map_or(Ok(()), |source| {
-                run(&target, &source.command(), source.archive()).map(drop)
-            });
-            let result = match installed {
-                Err(error) => ConnectionTest::InstallFailed(error),
-                Ok(()) => match probe(&target) {
-                    Ok(version) => ConnectionTest::Succeeded(version),
-                    Err(crate::boot::ProbeFailure::NotInstalled(error)) => {
-                        ConnectionTest::NotInstalled(error)
-                    }
-                    Err(crate::boot::ProbeFailure::Other(error)) => ConnectionTest::Failed(error),
-                },
-            };
-            if let Some(once) = once
-                && let Some(prompt) = crate::askpass::Passwords::finish_test(&answers, &once)
-            {
-                return ConnectionTest::UntrustedHost(prompt);
-            }
-            result
-        });
-        cx.spawn(async move |model, cx| {
-            let result = result.await;
-            let _ = model.update(cx, |model, cx| {
-                if model.server_probe_generation == generation {
-                    model.server_probe = Some((destination, result));
-                    model.sync_preferences(cx);
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    fn test_target(
-        &mut self,
-        id: Option<ServerId>,
-        entry: &ServerEntry,
-        form: &ServerFields,
-        trusted_host: Option<String>,
-    ) -> Result<(SshTarget, Option<String>), String> {
-        let target = super::servers::ssh_target(entry, self.servers.proxy.as_ref())
-            .map_err(|error| error.to_string())?;
-        if target.is_custom_command() {
-            return Ok((target, None));
-        }
-        let target = target.with_host_key_prompt();
-        let (password, login) = if entry.password_login {
-            let password = if form.password.is_empty() {
-                id.and_then(|id| self.servers.passwords.password(id))
-            } else {
-                Some(form.password.clone())
-            }
-            .ok_or_else(|| tr!("Enter the password to test logging in with it.").to_string())?;
-            (
-                Some(password),
-                Some(target.login().map_err(|error| error.to_string())?),
-            )
-        } else {
-            (None, None)
-        };
-        let (token, askpass) = self
-            .servers
-            .passwords
-            .for_test(password, login, trusted_host)
-            .map_err(|error| error.to_string())?;
-        Ok((target.with_askpass(askpass), Some(token)))
     }
 
     pub(crate) fn confirm_forget_servers(
@@ -556,9 +181,6 @@ impl AppModel {
         if let Err(error) = self.settings.remove_servers(servers, &path) {
             self.restore_pairings(&taken);
             return Err(error.to_string());
-        }
-        for server in servers {
-            self.servers.passwords.forget(*server);
         }
         self.remote_selection
             .retain(|selected| !servers.contains(selected));
@@ -681,120 +303,10 @@ impl AppModel {
         cx.notify();
     }
 
-    pub(crate) fn confirm_install_server(
-        &mut self,
-        server: ServerId,
-        window: AnyWindowHandle,
-        cx: &mut Context<Self>,
-    ) {
-        let (Some(name), Some(version)) = (
-            self.server_name(server).map(str::to_owned),
-            released_version(),
-        ) else {
-            return;
-        };
-        if self.quitting != Quitting::Idle {
-            return;
-        }
-        self.ask_once(
-            super::dialogs::Question::InstallServer(server),
-            window,
-            async move |parent, cx| {
-                let source = crate::remote_install::Source::Release(version.into());
-                crate::views::confirm::prompt_install_server(parent, &name, &source, cx).await
-            },
-            move |model, response, cx| match response {
-                Ok(true) => model.install_server(server, version, cx),
-                Ok(false) => {}
-                Err(error) => model.fail(error, cx),
-            },
-            cx,
-        );
-    }
-
-    pub(crate) fn install_server(
-        &mut self,
-        server: ServerId,
-        version: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(runtime) = self.servers.get_mut(server) else {
-            return;
-        };
-        let Some(crate::boot::Target::Ssh(target)) = runtime.target.clone() else {
-            return;
-        };
-        if runtime.install == Some(Install::Running) {
-            return;
-        }
-        runtime.install = Some(Install::Running);
-        self.sync_preferences(cx);
-        let run = self.servers.run();
-        let command = install_command(version);
-        let result = cx
-            .background_executor()
-            .spawn(async move { run(&target, &command, None).map(drop) });
-        cx.spawn(async move |model, cx| {
-            let result = result.await;
-            let _ = model.update(cx, |model, cx| {
-                let Some(runtime) = model.servers.get_mut(server) else {
-                    return;
-                };
-                match result {
-                    Ok(()) => {
-                        runtime.install = None;
-                        runtime.failure = None;
-                        runtime.error = None;
-                        model.connect_server(server, cx);
-                    }
-                    Err(error) => runtime.install = Some(Install::Failed(error)),
-                }
-                model.sync_preferences(cx);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    pub(super) fn explain_incompatible(&mut self, server: ServerId, cx: &mut Context<Self>) {
+    pub(super) fn explain_incompatible(&mut self, server: ServerId) {
         let name = self.server_label(server);
-        let Some(runtime) = self.servers.get_mut(server) else {
-            return;
-        };
-        runtime.error = Some(incompatible_guidance(&name, None));
-        let Some(crate::boot::Target::Ssh(target)) = runtime.target.clone() else {
-            return;
-        };
-        let generation = runtime.generation;
-        let run = self.servers.run();
-        let version = cx
-            .background_executor()
-            .spawn(async move { run(&target, VERSION_COMMAND, None) });
-        cx.spawn(async move |model, cx| {
-            let Ok(printed) = version.await else {
-                return;
-            };
-            let version = printed.trim().trim_start_matches("muxy").trim().to_owned();
-            let _ = model.update(cx, |model, cx| {
-                let Some(runtime) = model.servers.get_mut(server) else {
-                    return;
-                };
-                if runtime.generation == generation
-                    && runtime.failure == Some(muxy_client::RemoteReason::Incompatible)
-                    && !version.is_empty()
-                {
-                    runtime.error = Some(incompatible_guidance(&name, Some(&version)));
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
-    pub(crate) fn copy_update_command(&mut self, cx: &mut Context<Self>) {
-        if let Some(version) = released_version() {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(update_command(version)));
-            self.show_notice(tr!("Copied the update command").to_string(), cx);
+        if let Some(runtime) = self.servers.get_mut(server) {
+            runtime.error = Some(incompatible_guidance(&name));
         }
     }
 
@@ -810,18 +322,10 @@ impl AppModel {
         servers: &[ServerId],
         cx: &mut Context<Self>,
     ) {
-        let (asking, ready): (Vec<_>, Vec<_>) = servers
-            .iter()
-            .copied()
-            .filter(|server| self.server_name(*server).is_some())
-            .partition(|server| {
-                self.settings
-                    .server(*server)
-                    .is_some_and(|entry| entry.password_login)
-                    && !self.servers.passwords.has(*server)
-            });
-        for server in ready.into_iter().chain(asking.into_iter().take(1)) {
-            self.reconnect_remote_server(server, cx);
+        for &server in servers {
+            if self.server_name(server).is_some() {
+                self.reconnect_remote_server(server, cx);
+            }
         }
     }
 
@@ -863,40 +367,6 @@ impl AppModel {
             }
             RemoteIntent::HomeTab => {}
         }
-    }
-
-    pub(crate) fn remember_password(
-        &mut self,
-        server: ServerId,
-        password: String,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(pending) = &mut self.pending_remote
-            && pending.server == server
-        {
-            pending.asked = std::time::Instant::now();
-        }
-        match self.servers.passwords.set(server, password) {
-            Ok(()) => self.connect_remote_server(server, cx),
-            Err(error) => {
-                if let Some(runtime) = self.servers.get_mut(server) {
-                    runtime.error =
-                        Some(tr!("Could not take the password: %@", error.to_string()).to_string());
-                }
-                self.sync_preferences(cx);
-                cx.notify();
-            }
-        }
-    }
-
-    pub(crate) fn accepts_prompts(&self) -> bool {
-        !self.quitting() && !self.dialogs.is_open()
-    }
-
-    pub(crate) fn server_failed_login(&self, server: ServerId) -> bool {
-        self.servers.get(server).is_some_and(|runtime| {
-            runtime.failure == Some(muxy_client::RemoteReason::AuthenticationFailed)
-        })
     }
 
     pub(crate) fn status_of(&self, server: ServerId) -> ServerStatus {

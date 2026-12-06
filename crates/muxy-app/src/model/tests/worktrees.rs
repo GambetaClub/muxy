@@ -484,7 +484,7 @@ fn a_finished_worktree_leaves_an_unrelated_overlay_open(cx: &mut TestAppContext)
             muxy_app_core::settings::WorktreeLocation::default(),
             cx,
         );
-        model.ask_password(ServerId::local(), cx);
+        model.open_pair_form(None, cx);
         model.receive_git(
             &muxy_protocol::GitRequest {
                 project: root,
@@ -493,7 +493,7 @@ fn a_finished_worktree_leaves_an_unrelated_overlay_open(cx: &mut TestAppContext)
             Ok(muxy_protocol::GitReply::Done),
             cx,
         );
-        assert!(matches!(model.overlay, Some(Overlay::Password(_))));
+        assert!(matches!(model.overlay, Some(Overlay::PairForm(_))));
     });
 }
 

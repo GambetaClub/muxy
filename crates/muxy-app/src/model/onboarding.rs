@@ -212,7 +212,7 @@ impl AppModel {
         if let Some(tour) = &mut self.onboarding.tour {
             tour.known_servers = Some(known);
         }
-        self.open_server_form(None, cx);
+        self.open_pair_form(None, cx);
     }
 
     pub(crate) fn sync_onboarding(&mut self, cx: &mut Context<Self>) {

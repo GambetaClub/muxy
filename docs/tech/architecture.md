@@ -8,7 +8,6 @@ The processes, the crates, and how data moves between them.
 flowchart LR
     DESKTOP["Desktop app"] <-->|"Unix socket"| LOCAL
     TUI["muxy terminal UI"] <-->|"Unix socket"| LOCAL
-    DESKTOP <-->|"SSH · muxy stdio<br/>from another computer"| LOCAL
     DESKTOP <-->|"TLS · after pairing<br/>from another computer"| NETWORK
     TUI <-->|"SSH · muxy stdio<br/>from another computer"| LOCAL
     subgraph SERVER["muxy-server · one per profile"]

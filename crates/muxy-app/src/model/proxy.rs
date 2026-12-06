@@ -7,7 +7,7 @@ use muxy_app_core::{PaneId, ServerId};
 use muxy_protocol::Feature;
 use muxy_ui::tr;
 
-use super::{AppModel, ConnectionState};
+use super::AppModel;
 
 pub(crate) struct ProxyState {
     pub(crate) settings: Option<ProxySettings>,
@@ -52,48 +52,8 @@ impl AppModel {
         self.proxy.settings = settings;
         self.proxy.error = None;
         crate::proxy::use_for_app(self.proxy.settings.as_ref());
-        self.sync_ssh_proxy(cx);
         cx.notify();
         Ok(())
-    }
-
-    pub(super) fn sync_ssh_proxy(&mut self, cx: &mut Context<Self>) {
-        let proxy = match self
-            .proxy
-            .settings
-            .as_ref()
-            .filter(|settings| settings.global)
-            .map(crate::proxy::ssh_command)
-            .transpose()
-        {
-            Ok(proxy) => proxy,
-            Err(error) => {
-                self.fail(
-                    tr!("Could not use the proxy for SSH: %@", error.to_string()).to_string(),
-                    cx,
-                );
-                None
-            }
-        };
-        if self.servers.proxy == proxy {
-            return;
-        }
-        self.servers.proxy = proxy;
-        for entry in self.settings.servers.clone() {
-            let target = self.servers.target(&entry).ok();
-            let Some(runtime) = self.servers.get(entry.id) else {
-                continue;
-            };
-            if runtime.target == target {
-                continue;
-            }
-            let connected = runtime.connection != ConnectionState::Disconnected;
-            self.disconnect(entry.id, cx);
-            self.servers.restart(&entry);
-            if connected {
-                self.connect_server(entry.id, cx);
-            }
-        }
     }
 
     pub(crate) fn proxy_needs_newer_server(&self) -> bool {

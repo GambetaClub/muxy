@@ -227,7 +227,7 @@ fn footer(model: &AppModel, cx: &mut Context<AppModel>) -> AnyElement {
         })
         .bg(model.sidebar_background())
         .child(extensions_button(model, cx))
-        .when(model.supports(Feature::SshRemotes), |footer| {
+        .when(model.supports(Feature::RemoteServers), |footer| {
             footer.child(super::remote_servers::section(model, cx))
         })
         .child(settings_button(model, cx))

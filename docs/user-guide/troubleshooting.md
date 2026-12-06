@@ -48,15 +48,13 @@ If `muxy --version` shows 1.x, Muxy 1.x's CLI comes first on your `PATH`.
 
 ## A remote server won't connect
 
-- **Host key not trusted:** run `ssh <host>` once and accept the key.
-- **Login refused:** check that `ssh <host>` works with your key or agent. Only
-  the desktop app supports passwords.
-- **Gambeterm isn't installed:** install it from the **Servers** section, or run the
-  installer there. See [Remote servers](../features/remote-servers.md).
+- **Unreachable:** both computers must be on the same network or VPN, and the
+  other one must have **Allow clients** on in **Settings → Servers**.
+- **Revoked or reset:** paste a new link in the server's **Edit…** form. See
+  [Remote servers](../features/remote-servers.md#pair-with-another-computer).
 - **Incompatible version:** install the same version on both computers. If the
   version is right but the old server is still running, run
   `pkill -x muxy-server` there. This ends its terminals.
-- **Terminals end when SSH disconnects (Linux):** run `loginctl enable-linger`.
 
 ## No agent notifications
 

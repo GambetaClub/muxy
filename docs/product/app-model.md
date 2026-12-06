@@ -6,7 +6,7 @@ How people use Gambeterm: the apps, navigation, settings, and updates.
 
 | App | Connects to |
 | --- | --- |
-| Desktop app (macOS) | The server on the same computer, starting it if needed, and the servers of other computers over SSH or after pairing with them. |
+| Desktop app (macOS) | The server on the same computer, starting it if needed, and the servers of other computers after pairing with them. |
 | `muxy` terminal UI | The server on the same computer, starting it if needed, or with `--host`, the server on another computer over SSH. Ships with the desktop app and also on its own. |
 | Phone app | A paired computer's server, over the local network or a VPN, or any computer's server over SSH. |
 
@@ -32,14 +32,11 @@ Terminals**. Closing or detaching such a tab here leaves the terminal running
 in the clients still showing it, and the app doesn't open it here again.
 
 The **Servers** section at the bottom of the sidebar shows each remote server's
-state. Its popover adds servers (host, user, port,
-key file, or a password that Gambeterm asks for and keeps only in memory) and
-manages them. **Pair with Link…** adds another computer from the link its
-**Settings → Servers** shows instead, with no SSH setup. A paired computer
+state and manages them. **Pair with Link…** adds another computer from the
+link its **Settings → Servers** shows. A paired computer
 can't be restarted from here, and pairing again from its **Edit…** form
-recovers one that was revoked or reset. When a server lacks Gambeterm, a released
-app offers to install the same version there; when its version can't talk to
-the app, the section explains how to update it. Removing a server only forgets
+recovers one that was revoked or reset. When its version can't talk to the
+app, the section says so. Removing a server only forgets
 its projects in this app.
 
 **Manage Servers…** opens **Settings → Servers**, where everything about
@@ -216,7 +213,7 @@ A setup failure keeps the new worktree; a teardown failure stops removal.
 | Situation | What you see |
 | --- | --- |
 | The server is offline | Projects stay visible, terminals keep their last screen, and web panes keep working. Edits and closes are replayed on reconnect. |
-| A remote server drops | Its section shows it offline and it reconnects on its own, waiting longer each time, until a login or host key needs you. Its projects never show as failed while offline. |
+| A remote server drops | Its section shows it offline and it reconnects on its own, waiting longer each time, until the other computer stops accepting this one. Its projects never show as failed while offline. |
 | A project's folder is gone | The project shows as failed, also on a remote server. |
 | A terminal ends | Its panes close in every app, including hidden tabs. |
 | The server stops, or the computer restarts | Tabs and splits stay, each showing its last screen. Once the server is back, every terminal pane starts a new shell in the folder it was last in, and [program resume](../features/server.md#program-resume) starts allowed programs again. |
@@ -230,8 +227,7 @@ restarts, or stops it.
 
 The status bar's **Proxy** popover sets up one HTTP or SOCKS5 proxy, with an
 optional login, kept privately and left out of backups. **Use for the whole app**
-sends new terminals on this computer, Gambeterm's own downloads, and SSH to remote
-servers through it. Otherwise, right-click a terminal and choose **Apply
+sends new terminals on this computer and Gambeterm's own downloads through it. Otherwise, right-click a terminal and choose **Apply
 Proxy**: it restarts in the same folder with the proxy, and its tab shows a
 proxy icon. Terminals get the proxy as `http_proxy`, `https_proxy`,
 `all_proxy`, and `no_proxy`. Running terminals keep what they started with.

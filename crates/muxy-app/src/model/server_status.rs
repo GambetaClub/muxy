@@ -53,9 +53,7 @@ impl AppModel {
     }
 
     pub(crate) fn restartable(&self, server: ServerId) -> bool {
-        self.settings
-            .server(server)
-            .is_none_or(|entry| entry.paired.is_none())
+        self.settings.server(server).is_none()
     }
 
     pub(crate) fn server_connect_enabled(&self) -> bool {

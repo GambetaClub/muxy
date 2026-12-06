@@ -12,18 +12,9 @@ pub struct ServerEntry {
     #[serde(deserialize_with = "any_uuid")]
     pub id: ServerId,
     pub name: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub ssh: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ssh_command: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub identity_file: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub password_login: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paired: Option<PairedServer>,
+    pub paired: PairedServer,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -63,32 +54,17 @@ impl PairedServer {
 }
 
 impl ServerEntry {
-    pub fn new(name: String, ssh: String) -> Self {
+    pub fn paired(name: String, paired: PairedServer) -> Self {
         Self {
             id: ServerId::new(),
             name,
-            ssh,
-            ssh_command: None,
-            identity_file: None,
-            password_login: false,
             group: None,
-            paired: None,
-        }
-    }
-
-    pub fn paired(name: String, paired: PairedServer) -> Self {
-        Self {
-            paired: Some(paired),
-            ..Self::new(name, String::new())
+            paired,
         }
     }
 
     pub fn destination(&self) -> &str {
-        match (&self.paired, &self.ssh_command) {
-            (Some(paired), _) => paired.hosts.first().map_or("", String::as_str),
-            (None, Some(command)) => command,
-            (None, None) => &self.ssh,
-        }
+        self.paired.hosts.first().map_or("", String::as_str)
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -99,43 +75,7 @@ impl ServerEntry {
             ));
         }
         Self::validate_name(&self.name)?;
-        if let Some(paired) = &self.paired {
-            if !self.ssh.is_empty()
-                || self.ssh_command.is_some()
-                || self.identity_file.is_some()
-                || self.password_login
-            {
-                return Err(Error::new(
-                    "servers",
-                    "a paired server cannot also have an SSH destination, command, identity file, or password login",
-                ));
-            }
-            paired.validate()?;
-        } else if let Some(command) = &self.ssh_command {
-            if !self.ssh.is_empty() || self.identity_file.is_some() || self.password_login {
-                return Err(Error::new(
-                    "servers",
-                    "custom commands cannot be combined with an SSH destination, identity file, or password login",
-                ));
-            }
-            muxy_core::executable::command_arguments(command)
-                .map_err(|error| Error::new("servers", error))?;
-        } else if self.ssh.trim().is_empty() || self.ssh.chars().any(char::is_control) {
-            return Err(Error::new(
-                "servers",
-                "enter an SSH destination without control characters",
-            ));
-        }
-        if self
-            .identity_file
-            .as_ref()
-            .is_some_and(|path| path.trim().is_empty() || path.chars().any(char::is_control))
-        {
-            return Err(Error::new(
-                "servers",
-                "enter an identity file path without control characters",
-            ));
-        }
+        self.paired.validate()?;
         if let Some(group) = &self.group {
             Self::validate_group(group)?;
         }
@@ -260,6 +200,20 @@ fn any_uuid<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<S
         .map_err(serde::de::Error::custom)
 }
 
+pub(super) fn paired_only<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<ServerEntry>, D::Error> {
+    paired_entries(toml::Value::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+}
+
+fn paired_entries(servers: toml::Value) -> std::result::Result<Vec<ServerEntry>, toml::de::Error> {
+    Vec::<toml::Value>::deserialize(servers)?
+        .into_iter()
+        .filter(|server| server.get("paired").is_some())
+        .map(toml::Value::try_into)
+        .collect()
+}
+
 fn validate(servers: &[ServerEntry]) -> Result<()> {
     let mut ids = HashSet::new();
     for server in servers {
@@ -280,7 +234,7 @@ fn edit_servers(
         super::document::read_document(path).map_err(|error| Error::new("servers", error))?;
     let mut servers: Vec<ServerEntry> = document
         .remove("servers")
-        .map(toml::Value::try_into)
+        .map(paired_entries)
         .transpose()
         .map_err(|error| Error::new("servers", error))?
         .unwrap_or_default();

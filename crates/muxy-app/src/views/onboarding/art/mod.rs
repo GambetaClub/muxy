@@ -164,7 +164,7 @@ fn description(step: Step) -> gpui::SharedString {
         Step::Extensions => tr!("File and Git panels sliding in beside a terminal."),
         Step::Agents => tr!("AI agents working, waiting for you, and done."),
         Step::Composer => tr!("The composer open over two terminals, with a prompt being written."),
-        Step::Remote => tr!("This computer connected to remote servers over SSH."),
+        Step::Remote => tr!("This computer connected to another computer's server."),
         Step::Shortcuts => tr!("Keys being pressed as a window splits and the palette opens."),
     }
 }

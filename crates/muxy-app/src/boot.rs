@@ -8,7 +8,7 @@ use muxy_core::worker::WorkerPool;
 use std::thread;
 
 use muxy_app_core::{AppState, PaneId, ServerId, store};
-use muxy_client::{Attachment, Client, ClientError, ClientEvent, RemoteEndpoint, SshTarget, Start};
+use muxy_client::{Attachment, Client, ClientError, ClientEvent, RemoteEndpoint};
 use muxy_protocol::{
     ChannelId, ErrorCode, ForegroundProcess, HistoryPage, MouseEvent, SavedScreen, SearchPage,
     SearchSource, SessionId, SessionInfo, Size, TerminalColors,
@@ -102,7 +102,6 @@ fn reset_close_shortcuts_once(profile: &std::path::Path) {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Target {
     Local(PathBuf),
-    Ssh(SshTarget),
     Paired {
         endpoint: RemoteEndpoint,
         credential: muxy_protocol::DeviceCredential,
@@ -113,7 +112,6 @@ impl Target {
     fn connect(&self) -> Result<Client, ClientError> {
         match self {
             Self::Local(socket) => Client::connect(socket),
-            Self::Ssh(host) => Client::connect_ssh(host, Start::Never),
             Self::Paired {
                 endpoint,
                 credential,
@@ -123,41 +121,14 @@ impl Target {
     }
 }
 
-pub(crate) type Probe = Arc<dyn Fn(&SshTarget) -> Result<String, ProbeFailure> + Send + Sync>;
-
-#[derive(Debug)]
-pub(crate) enum ProbeFailure {
-    NotInstalled(String),
-    Other(String),
-}
-
-impl From<String> for ProbeFailure {
-    fn from(message: String) -> Self {
-        Self::Other(message)
-    }
-}
-
-impl From<&str> for ProbeFailure {
-    fn from(message: &str) -> Self {
-        Self::Other(message.into())
-    }
-}
-
-pub(crate) type Run =
-    Arc<dyn Fn(&SshTarget, &str, Option<&std::path::Path>) -> Result<String, String> + Send + Sync>;
-
 pub(crate) struct Workers {
     start: Box<dyn Fn(ServerId, Target) -> std::io::Result<Worker>>,
-    probe: Probe,
-    run: Run,
 }
 
 impl Workers {
     fn new(updates: async_channel::Sender<(ServerId, u64, Update)>) -> Self {
         Self {
             start: Box::new(move |server, target| worker(server, target, updates.clone())),
-            probe: Arc::new(probe),
-            run: Arc::new(run),
         }
     }
 
@@ -167,107 +138,12 @@ impl Workers {
     ) -> Self {
         Self {
             start: Box::new(start),
-            probe: Arc::new(|_| Err("SSH is unavailable in tests".into())),
-            run: Arc::new(|_, _, _| Err("SSH is unavailable in tests".into())),
-        }
-    }
-
-    #[cfg(all(test, unix))]
-    pub(crate) fn with_probe(
-        self,
-        probe: impl Fn(&SshTarget) -> Result<String, ProbeFailure> + Send + Sync + 'static,
-    ) -> Self {
-        Self {
-            probe: Arc::new(probe),
-            ..self
-        }
-    }
-
-    #[cfg(all(test, unix))]
-    pub(crate) fn with_run(
-        self,
-        run: impl Fn(&SshTarget, &str, Option<&std::path::Path>) -> Result<String, String>
-        + Send
-        + Sync
-        + 'static,
-    ) -> Self {
-        Self {
-            run: Arc::new(run),
-            ..self
         }
     }
 
     pub(crate) fn start(&self, server: ServerId, target: Target) -> std::io::Result<Worker> {
         (self.start)(server, target)
     }
-
-    pub(crate) fn probe(&self) -> Probe {
-        self.probe.clone()
-    }
-
-    pub(crate) fn run(&self) -> Run {
-        self.run.clone()
-    }
-}
-
-fn run(
-    host: &SshTarget,
-    remote: &str,
-    archive: Option<&std::path::Path>,
-) -> Result<String, String> {
-    let input = match archive {
-        Some(path) => std::fs::File::open(path)
-            .map(std::process::Stdio::from)
-            .map_err(|error| {
-                tr!(
-                    "Cannot read the development build at %@: %@. Run scripts/build-linux-dev.sh in this checkout, then retry installation.",
-                    path.display().to_string(),
-                    error.to_string()
-                )
-                .to_string()
-            })?,
-        None => std::process::Stdio::null(),
-    };
-    let output = host
-        .command(remote)
-        .and_then(|mut command| command.stdin(input).output())
-        .map_err(|error| error.to_string())?;
-    if output.status.success() {
-        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
-    }
-    let last = |bytes: &[u8]| {
-        String::from_utf8_lossy(bytes)
-            .lines()
-            .map(str::trim)
-            .rfind(|line| !line.is_empty())
-            .map(str::to_owned)
-    };
-    Err(last(&output.stderr)
-        .or_else(|| last(&output.stdout))
-        .unwrap_or_else(|| {
-            tr!(
-                "%@ exited with %@",
-                host.to_string(),
-                output.status.to_string()
-            )
-            .to_string()
-        }))
-}
-
-pub(crate) fn probe(host: &SshTarget) -> Result<String, ProbeFailure> {
-    let client = Client::connect_ssh(host, Start::IfNeeded).map_err(|error| {
-        let message = explain(&Target::Ssh(host.clone()), &error);
-        match error {
-            ClientError::Remote {
-                reason: muxy_client::RemoteReason::NotInstalled,
-                ..
-            } => ProbeFailure::NotInstalled(message),
-            _ => ProbeFailure::Other(message),
-        }
-    })?;
-    let version = client.server_info().build.version.clone();
-    client.disconnect();
-    Ok(version)
 }
 
 impl std::fmt::Debug for Workers {
@@ -824,7 +700,6 @@ fn connect(
             Some(instance) => crate::server::reconnect_after_update(socket, instance)?,
             None => crate::server::ensure_server_running(socket)?,
         },
-        Target::Ssh(host) => Client::connect_ssh(host, Start::IfNeeded)?,
         Target::Paired { .. } => target.connect()?,
     };
     client.identify(muxy_protocol::ClientKind::Desktop)?;
@@ -858,9 +733,6 @@ fn connect(
 
 fn explain(target: &Target, error: &ClientError) -> String {
     match (target, error) {
-        (Target::Ssh(host), ClientError::Timeout | ClientError::Disconnected) => {
-            format!("{host}: {error}")
-        }
         (Target::Paired { endpoint, .. }, error) => {
             let address = endpoint.hosts.first().map_or("", String::as_str);
             match error.remote_reason() {
@@ -1336,10 +1208,6 @@ fn finished_if_gone(result: Result<(), ClientError>) -> Result<(), ClientError> 
 fn stop_server(client: &Client, target: &Target) -> Result<(), ClientError> {
     match target {
         Target::Local(socket) => crate::server::stop_server(client, socket),
-        Target::Ssh(_) => match client.stop_server() {
-            Err(ClientError::Disconnected) => Ok(()),
-            result => result,
-        },
         Target::Paired { endpoint, .. } => match client.stop_server() {
             Err(ClientError::Disconnected) => confirm_stopped(endpoint),
             result => result,

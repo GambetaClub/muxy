@@ -7,13 +7,15 @@ use muxy_protocol::{ChannelId, ProjectDescriptor, ServerPath};
 pub(super) fn entry(id: ServerId, name: &str) -> ServerEntry {
     ServerEntry {
         id,
-        name: name.into(),
-        ssh: "dev@box".into(),
-        ssh_command: None,
-        identity_file: None,
-        password_login: false,
-        group: None,
-        paired: None,
+        ..ServerEntry::paired(
+            name.into(),
+            muxy_app_core::settings::PairedServer {
+                hosts: vec!["box.local".into()],
+                port: 7419,
+                fingerprint: "ab".repeat(32),
+                device: muxy_protocol::DeviceId::from_u128(1),
+            },
+        )
     }
 }
 
