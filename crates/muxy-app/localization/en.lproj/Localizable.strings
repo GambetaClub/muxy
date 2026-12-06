@@ -148,6 +148,7 @@
 "Active sidebar" = "Active sidebar";
 "Active system-wide" = "Active system-wide";
 "Actual Size" = "Actual Size";
+"Actual Size: the image already fits" = "Actual Size: the image already fits";
 "Add %@?" = "Add %@?";
 "Add Binding" = "Add Binding";
 "Add Command" = "Add Command";
@@ -175,6 +176,7 @@
 "Add the %@ marketplace before installing from it." = "Add the %@ marketplace before installing from it.";
 "Add the essentials" = "Add the essentials";
 "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"" = "Add ~/.local/bin to your PATH. For this shell, run:\nexport PATH=\"$HOME/.local/bin:$PATH\"";
+"Added" = "Added";
 "Added, %@" = "Added, %@";
 "Adding…" = "Adding…";
 "Additional Prompt" = "Additional Prompt";
@@ -1028,6 +1030,7 @@
 "Increase font size" = "Increase font size";
 "Indigo" = "Indigo";
 "Inline file path" = "Inline file path";
+"Inline view: the file exists on one side only" = "Inline view: the file exists on one side only";
 "Inline view: the panel is too narrow for side by side" = "Inline view: the panel is too narrow for side by side";
 "Input" = "Input";
 "Insert Path" = "Insert Path";
@@ -2141,7 +2144,6 @@
 "Video" = "Video";
 "Video Fill" = "Video Fill";
 "View" = "View";
-"View Options" = "View Options";
 "View as List" = "View as List";
 "View as Tree" = "View as Tree";
 "Viewfinder" = "Viewfinder";
@@ -2205,6 +2207,7 @@
 "Zoom" = "Zoom";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
+"Zoom to Fit" = "Zoom to Fit";
 "Zoomed" = "Zoomed";
 "add project" = "add project";
 "against %@" = "against %@";

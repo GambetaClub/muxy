@@ -748,3 +748,34 @@ fn the_files_list_shows_the_selected_file_row_whole(cx: &mut TestAppContext) {
         "{row:?} in {list:?}"
     );
 }
+
+#[gpui::test]
+fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut TestAppContext) {
+    let old = (0..20)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let long = format!("{}needle\n", "x".repeat(300));
+    let new = old.replace("line 5\n", &long);
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let code = shown(cx, "diff-row-0-new-code").expect("code");
+    cx.simulate_click(code.center(), Modifiers::none());
+    settle(cx);
+
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("needle");
+    settle(cx);
+
+    let text = shown(cx, "diff-row-5-new-text").expect("long line");
+    let width = text.size.width / 306.0;
+    let (start, end) = (text.left() + width * 300.0, text.left() + width * 306.0);
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    assert!(
+        start > lines.center().x && end < lines.right(),
+        "needle at {start:?}..{end:?}, pane {lines:?}"
+    );
+}

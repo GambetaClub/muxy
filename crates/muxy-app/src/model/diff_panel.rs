@@ -42,6 +42,8 @@ pub(crate) struct DiffPanel {
     pub(crate) lines_bounds: Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
     pub(crate) dragging: Rc<std::cell::Cell<bool>>,
     pub(crate) scrolling_x: Rc<std::cell::Cell<Option<usize>>>,
+    pub(crate) scrollbars_hovered: Rc<std::cell::Cell<bool>>,
+    pub(crate) scrollbars_until: Rc<std::cell::Cell<Option<std::time::Instant>>>,
     pub(crate) image_area: Rc<std::cell::Cell<gpui::Size<Pixels>>>,
     pub(crate) revealed: std::cell::RefCell<Option<(String, Pixels)>>,
     pub(crate) find_input: Option<gpui::Entity<muxy_ui::text_input::TextInput>>,
@@ -50,6 +52,8 @@ pub(crate) struct DiffPanel {
 }
 
 type FoundKey = (*const Comparison, bool, String, find::Options);
+
+const EXACT_BUDGET: std::time::Duration = std::time::Duration::from_secs(1);
 
 pub(crate) struct Shown {
     pub(crate) inline: bool,
@@ -60,6 +64,10 @@ pub(crate) struct Shown {
 impl DiffPanel {
     pub(crate) fn loading(&self) -> bool {
         self.pending
+    }
+
+    pub(crate) fn file_loading(&self) -> bool {
+        self.requested.is_some() || matches!(&self.file, FileContent::Ready(view) if view.computing)
     }
 
     pub(crate) fn folder(&self) -> Option<String> {
@@ -107,6 +115,8 @@ impl Default for DiffPanel {
             lines_bounds: Rc::default(),
             dragging: Rc::default(),
             scrolling_x: Rc::default(),
+            scrollbars_hovered: Rc::default(),
+            scrollbars_until: Rc::default(),
             find_input: None,
             find_subscription: None,
             found: std::cell::RefCell::default(),
@@ -140,10 +150,37 @@ pub(crate) struct BinaryView {
     pub(crate) new: Option<Version>,
 }
 
+type Zoomed = (u32, std::sync::Arc<gpui::RenderImage>);
+
 #[derive(Clone)]
 pub(crate) struct Version {
     pub(crate) size: Option<u64>,
     pub(crate) image: Option<(std::sync::Arc<gpui::Image>, (u32, u32))>,
+    zoomed: std::sync::Arc<std::sync::Mutex<Option<Zoomed>>>,
+}
+
+impl Version {
+    pub(crate) fn zoomed(&self, factor: u32) -> Option<std::sync::Arc<gpui::RenderImage>> {
+        let mut cache = self.zoomed.lock().ok()?;
+        if let Some((cached, zoomed)) = &*cache
+            && *cached == factor
+        {
+            return Some(std::sync::Arc::clone(zoomed));
+        }
+        let (source, (width, height)) = self.image.as_ref()?;
+        let mut pixels = image::imageops::resize(
+            &image::load_from_memory(source.bytes()).ok()?.into_rgba8(),
+            width * factor,
+            height * factor,
+            image::imageops::FilterType::Nearest,
+        );
+        for pixel in pixels.pixels_mut() {
+            pixel.0.swap(0, 2);
+        }
+        let zoomed = std::sync::Arc::new(gpui::RenderImage::new([image::Frame::new(pixels)]));
+        *cache = Some((factor, std::sync::Arc::clone(&zoomed)));
+        Some(zoomed)
+    }
 }
 
 fn version(text: Option<&String>, bytes: Option<Vec<u8>>, size: Option<u64>) -> Option<Version> {
@@ -168,7 +205,11 @@ fn version(text: Option<&String>, bytes: Option<Vec<u8>>, size: Option<u64>) -> 
             size,
         ))
     });
-    Some(Version { size, image })
+    Some(Version {
+        size,
+        image,
+        zoomed: std::sync::Arc::default(),
+    })
 }
 
 #[derive(Clone)]
@@ -177,6 +218,7 @@ pub(crate) struct FileView {
     pub(crate) comparison: Rc<Comparison>,
     pub(crate) spans: Option<Rc<[Vec<Spans>; 2]>>,
     pub(crate) widest: usize,
+    pub(crate) computing: bool,
 }
 
 pub(crate) fn display_path(file: &GitChangedFile) -> String {
@@ -225,6 +267,7 @@ pub(crate) enum DiffToggle {
     Unchanged,
     Inline,
     ImageSize,
+    Tree,
 }
 
 impl AppModel {
@@ -243,6 +286,7 @@ impl AppModel {
                 DiffToggle::Unchanged => settings.expanded = !settings.expanded,
                 DiffToggle::Inline => settings.inline = !settings.inline,
                 DiffToggle::ImageSize => settings.image_actual = !settings.image_actual,
+                DiffToggle::Tree => settings.tree = !settings.tree,
             },
             cx,
         );
@@ -614,7 +658,27 @@ impl AppModel {
             }
         };
         self.edit_diff_settings(tab, |settings| settings.find_match = Some(next), cx);
-        self.reveal_diff_row(tab, found[next as usize].row, cx);
+        let found = &found[next as usize];
+        self.reveal_diff_row(tab, found.row, cx);
+        self.reveal_diff_columns(tab, found.row, found.old, found.range.clone(), cx);
+    }
+
+    fn reveal_diff_columns(
+        &mut self,
+        tab: TabId,
+        row: u32,
+        old: bool,
+        bytes: std::ops::Range<usize>,
+        cx: &mut Context<Self>,
+    ) {
+        let (window, model) = (self.window, cx.entity().downgrade());
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, cx| {
+                model.update(cx, |model, cx| {
+                    model.scroll_diff_to_columns(tab, (row, old, bytes), window, cx);
+                })
+            });
+        });
     }
 
     pub(crate) fn reveal_diff_row(&mut self, tab: TabId, row: u32, cx: &mut Context<Self>) {
@@ -691,9 +755,13 @@ impl AppModel {
                     row.old == Some(moved.old.start)
                 }
         });
-        if let Some(row) = target.and_then(|row| u32::try_from(row).ok()) {
-            self.reveal_diff_row(tab, row, cx);
-        }
+        let Some(row) = target.and_then(|row| u32::try_from(row).ok()) else {
+            return;
+        };
+        let text = selection::text(&comparison, rows[row as usize], !to_new, inline);
+        let lead = text.map_or(0, |text| text.len() - text.trim_start().len());
+        self.reveal_diff_row(tab, row, cx);
+        self.reveal_diff_columns(tab, row, !to_new, lead..lead, cx);
     }
 
     pub(crate) fn diff_file_location(&self, tab: TabId) -> Option<std::path::PathBuf> {
@@ -727,11 +795,18 @@ impl AppModel {
         cx.notify();
     }
 
-    pub(crate) fn compute_diff_anyway(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        let Some(FileContent::Ready(view)) = self.diff_panels.get(&tab).map(|panel| &panel.file)
+    pub(crate) fn compute_diff_exactly(
+        &mut self,
+        tab: TabId,
+        budget: Option<std::time::Duration>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(FileContent::Ready(view)) =
+            self.diff_panels.get_mut(&tab).map(|panel| &mut panel.file)
         else {
             return;
         };
+        view.computing = true;
         let request = view.request.clone();
         let comparison = Rc::clone(&view.comparison);
         let (old, new, ignore_whitespace) = (
@@ -739,10 +814,12 @@ impl AppModel {
             comparison.new.join("\n"),
             comparison.ignore_whitespace,
         );
-        let computed = cx
-            .background_spawn(async move { Comparison::exhaustive(&old, &new, ignore_whitespace) });
+        let computed = cx.background_spawn(async move {
+            let deadline = budget.map(|budget| std::time::Instant::now() + budget);
+            Comparison::exact(&old, &new, ignore_whitespace, deadline)
+        });
         cx.spawn(async move |model, cx| {
-            let full = Rc::new(computed.await);
+            let full = computed.await.map(Rc::new);
             let _ = model.update(cx, |model, cx| {
                 let expanded = model.tab(tab).is_some_and(|tab| tab.diff.expanded);
                 if let Some(panel) = model.diff_panels.get_mut(&tab)
@@ -750,9 +827,12 @@ impl AppModel {
                     && view.request == request
                     && Rc::ptr_eq(&view.comparison, &comparison)
                 {
-                    view.comparison = full;
-                    panel.shown.replace(None);
-                    panel.collapse(expanded);
+                    view.computing = false;
+                    if let Some(full) = full {
+                        view.comparison = full;
+                        panel.shown.replace(None);
+                        panel.collapse(expanded);
+                    }
                 }
                 cx.notify();
             });
@@ -857,6 +937,9 @@ impl AppModel {
             next
         };
         panel.flash = Some(next);
+        if let Some((row, old, bytes)) = self.first_changed_word(tab, next) {
+            self.reveal_diff_columns(tab, row, old, bytes, cx);
+        }
         self.edit_diff_settings(tab, |settings| settings.change = Some(next), cx);
         cx.spawn(async move |model, cx| {
             cx.background_executor()
@@ -872,6 +955,34 @@ impl AppModel {
             });
         })
         .detach();
+    }
+
+    fn first_changed_word(
+        &self,
+        tab: TabId,
+        change: u32,
+    ) -> Option<(u32, bool, std::ops::Range<usize>)> {
+        let (comparison, inline) = self.shown_diff(tab)?;
+        let rows = if inline {
+            &comparison.inline
+        } else {
+            &comparison.side_by_side
+        };
+        let mut changed = (0_u32..)
+            .zip(rows)
+            .filter(|(_, row)| row.change == Some(change));
+        let (first, first_row) = changed.clone().next()?;
+        let word = changed.find_map(|(index, row)| {
+            let old = row
+                .old
+                .and_then(|line| comparison.old_marks[line as usize].first());
+            let new = row
+                .new
+                .and_then(|line| comparison.new_marks[line as usize].first());
+            old.map(|range| (index, true, range.clone()))
+                .or_else(|| new.map(|range| (index, false, range.clone())))
+        });
+        Some(word.unwrap_or((first, first_row.new.is_none(), 0..0)))
     }
 
     pub(crate) fn reveal_diff_lines(
@@ -1408,16 +1519,24 @@ impl AppModel {
             .filter(|tab| tab.diff.expanded)
             .map(|tab| tab.id)
             .collect();
+        let mut shown = Vec::new();
         for (tab, panel) in &mut self.diff_panels {
             if panel.requested.as_ref() == Some(request) {
+                shown.push(*tab);
                 panel.requested = None;
                 panel.file = FileContent::Ready(FileView {
                     request: request.clone(),
                     comparison: Rc::clone(comparison),
                     spans: None,
                     widest,
+                    computing: false,
                 });
                 panel.collapse(expanded.contains(tab));
+            }
+        }
+        if comparison.stopped_early() {
+            for tab in shown {
+                self.compute_diff_exactly(tab, Some(EXACT_BUDGET), cx);
             }
         }
         cx.notify();
