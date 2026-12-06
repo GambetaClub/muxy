@@ -172,6 +172,7 @@ fn busy(model: &AppModel) -> AnyElement {
         .bottom_0()
         .h(px(2.0))
         .overflow_hidden()
+        .bg(model.theme.accent.opacity(0.25))
         .child(
             div()
                 .absolute()
@@ -626,12 +627,12 @@ fn files_split(
     let m = model.metrics;
     let total = panel.height.get();
     let row = f32::from(m.control_small());
-    let rows = share_total(model.diff_entries(tab).len().min(6));
+    let rows = share_total(model.diff_entries(tab).len().min(12));
     let available = (total - 1.0).max(1.0);
     let ratio = tab
         .diff
         .files_ratio
-        .unwrap_or_else(|| ((row * rows + 2.0) / available).min(1.0 / 3.0));
+        .unwrap_or_else(|| ((row * rows + 2.0) / available).min(0.4));
     let fit = ((available * ratio).round() - 2.0).max(0.0);
     let list = px((fit / row).floor() * row + 2.0);
     let height = Rc::clone(&panel.height);
@@ -1614,6 +1615,12 @@ fn find_bar(
             whole_word: Some(tab.diff.find_word),
             regex: Some(tab.diff.find_regex),
             floating: true,
+            no_results: total == 0
+                && tab
+                    .diff
+                    .find
+                    .as_ref()
+                    .is_some_and(|query| !query.is_empty()),
             theme: &model.theme,
             metrics: model.metrics,
         },
@@ -2211,11 +2218,15 @@ impl Style {
     }
 
     fn glyphs(&self) -> Pixels {
-        self.metrics.icon_sm() + self.metrics.spacing3()
+        if self.moves {
+            self.metrics.icon_sm() + self.metrics.spacing3()
+        } else {
+            px(0.0)
+        }
     }
 
     fn number_width(&self, char_width: Pixels) -> Pixels {
-        columns(char_width, self.digits) + self.metrics.spacing5() + self.metrics.spacing3()
+        columns(char_width, self.digits) + self.metrics.spacing2() + self.metrics.spacing3()
     }
 
     fn numbers(&self, char_width: Pixels, inline: bool) -> Pixels {
@@ -2227,8 +2238,16 @@ impl Style {
         self.glyphs() + self.number_width(char_width) * columns
     }
 
-    fn code_extent(&self, side: Pixels, inline: bool, char_width: Pixels) -> Pixels {
-        side - self.numbers(char_width, inline) - gutter(char_width) - self.metrics.spacing5()
+    fn code_gap(&self, inline: bool, old: bool) -> Pixels {
+        if !inline && old {
+            self.metrics.spacing3()
+        } else {
+            px(0.0)
+        }
+    }
+
+    fn code_extent(&self, side: Pixels, inline: bool, old: bool, char_width: Pixels) -> Pixels {
+        side - self.numbers(char_width, inline) - gutter(char_width) - self.code_gap(inline, old)
     }
 
     fn banner(&self, view: &FileView, row: Row, inline: bool) -> bool {
@@ -2245,13 +2264,13 @@ impl Style {
 
     fn scroll_limit(&self, width: f32, ratio: f32, inline: bool, window: &Window) -> Pixels {
         let char_width = self.char_width(window);
-        let shown = if inline {
-            px(width)
+        let visible = if inline {
+            self.code_extent(px(width), true, false, char_width)
         } else {
             let left = left_width(width, ratio, window.scale_factor());
-            left.min(px(width - 1.0) - left)
+            self.code_extent(left, false, true, char_width)
+                .min(self.code_extent(px(width - 1.0) - left, false, false, char_width))
         };
-        let visible = self.code_extent(shown, inline, char_width);
         (columns(char_width, self.widest) - visible).max(px(0.0))
     }
 }
@@ -2281,6 +2300,61 @@ fn anchor(line: &Line) -> (Option<u32>, Option<u32>) {
         Line::Row(_, row) => (row.old, row.new),
         Line::Hidden(region) => (Some(region.start), None),
     }
+}
+
+fn perf_probe(
+    view: &FileView,
+    list: &gpui::ListState,
+    window: gpui::AnyWindowHandle,
+    cx: &mut Context<AppModel>,
+) {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    thread_local! {
+        static STAGE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    }
+    if !*ENABLED.get_or_init(|| {
+        std::env::var("MUXY_DIFF_PERF").is_ok_and(|value| value == "1")
+            && std::env::var_os("MUXY_DIR").is_some()
+    }) {
+        return;
+    }
+    let stage = STAGE.get();
+    if stage == 0 {
+        perf_mark("painted");
+        STAGE.set(1);
+    }
+    if stage <= 1 && view.spans.is_some() {
+        perf_mark("highlighted");
+        STAGE.set(2);
+        let list = list.clone();
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| perf_scroll(list, 600, window));
+        });
+    }
+}
+
+fn perf_scroll(list: gpui::ListState, frames: u32, window: &mut Window) {
+    if frames == 600 {
+        perf_mark("scrolling");
+    }
+    if frames == 0 {
+        perf_mark("scrolled");
+        return;
+    }
+    list.scroll_by(px(120.0));
+    window.refresh();
+    window.on_next_frame(move |window, _| perf_scroll(list, frames - 1, window));
+}
+
+fn perf_mark(stage: &str) {
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let _ = std::io::Write::write_fmt(
+        &mut std::io::stderr(),
+        format_args!("diff-perf {stage} {at}\n"),
+    );
 }
 
 fn sync_list(
@@ -2465,7 +2539,7 @@ fn code_style(
         found: model
             .diff_matches(tab.id)
             .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
-        moves: !tab.diff.hide_moves,
+        moves: !tab.diff.hide_moves && !comparison.moves.is_empty(),
         only: if comparison.old.is_empty() {
             Some(Side::New)
         } else if comparison.new.is_empty() {
@@ -2499,7 +2573,34 @@ fn compared(
     let finding = tab.diff.find.is_some() && panel.find_input.is_some();
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
+    let first = panel.shown.borrow().is_none();
     sync_list(panel, view, inline, &lines, tab.diff.change);
+    if first && finding {
+        let (entity, id) = (cx.entity().downgrade(), tab.id);
+        cx.defer(move |cx| {
+            let _ = entity.update(cx, |model, cx| model.reveal_diff_match(id, cx));
+        });
+    }
+    perf_probe(view, &panel.list, model.window, cx);
+    let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
+    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "A few rows under the find widget"
+    )]
+    let covered = (find_height / style.height).ceil() as usize;
+    let under_find = finding
+        && style
+            .found
+            .as_ref()
+            .and_then(|(found, current)| found.get((*current)?))
+            .is_some_and(|found| {
+                (inline || !found.old || found.both)
+                    && lines[..covered.min(lines.len())]
+                        .iter()
+                        .any(|line| matches!(line, Line::Row(row, _) if *row == found.row))
+            });
     let entity = cx.entity().downgrade();
     let id = tab.id;
     let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
@@ -2586,12 +2687,13 @@ fn compared(
             .into_any_element()
     })
     .size_full()
-    .when(!style.wrap, |lines| {
-        lines.pb(px(muxy_ui::scrollbar::WIDTH) + m.spacing2())
-    })
-    .when(finding, |lines| {
-        lines.pt(m.control_medium() + m.spacing2() * 3.0 + px(2.0))
-    });
+    .pb(beyond_last_line
+        + if style.wrap {
+            px(0.0)
+        } else {
+            px(muxy_ui::scrollbar::WIDTH) + m.spacing2()
+        })
+    .when(under_find, |lines| lines.pt(find_height));
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
@@ -2789,6 +2891,7 @@ fn compared(
                 panel
                     .scroll_x
                     .set((panel.scroll_x.get() - delta).clamp(px(0.0), limit));
+                model.reveal_diff_scrollbars(id, cx);
                 cx.notify();
             }),
         );
@@ -2937,6 +3040,21 @@ impl AppModel {
                 _ => return false,
             };
             self.drag_diff_selection(tab, head[0], head[1], cx);
+            if let Some(index) = hit
+                .lines
+                .iter()
+                .position(|line| matches!(line, Line::Row(row, _) if *row == head[0]))
+            {
+                list.scroll_to_reveal_item(index);
+            }
+            let rows = rows(&hit.view, hit.inline);
+            if let Some(row) = rows.get(head[0] as usize) {
+                let text = selection::text(&hit.view.comparison, *row, selection.old, hit.inline)
+                    .unwrap_or_default();
+                let at = head[1] as usize;
+                let bytes = selection::bytes(text, at..at);
+                self.scroll_diff_to_columns(tab, (head[0], selection.old, bytes), window, cx);
+            }
             return true;
         }
         let step = hit.style.char_width(window) * 4.0;
@@ -3009,7 +3127,7 @@ impl AppModel {
         } else {
             px(width - 1.0) - left
         };
-        let extent = style.code_extent(side, inline, char_width);
+        let extent = style.code_extent(side, inline, old, char_width);
         let margin = char_width * 4.0;
         let current = panel.scroll_x.get();
         let wanted = if start < current {
@@ -3059,29 +3177,27 @@ impl Hit {
         let style = &self.style;
         let char_width = style.char_width(window);
         let height = px(6.0);
-        let track = |left: Pixels, side: Pixels| {
-            let start = left + side
-                - style.metrics.spacing5()
-                - style.code_extent(side, self.inline, char_width);
+        let track = |left: Pixels, side: Pixels, old: bool| {
+            let extent = style.code_extent(side, self.inline, old, char_width);
+            let start = left + side - style.code_gap(self.inline, old) - extent;
             gpui::Bounds::new(
                 gpui::point(start, area.bottom() - height - px(2.0)),
-                gpui::size(
-                    style
-                        .code_extent(side, self.inline, char_width)
-                        .max(px(0.0)),
-                    height,
-                ),
+                gpui::size(extent.max(px(0.0)), height),
             )
         };
         if self.inline {
-            return [track(area.left(), area.size.width), gpui::Bounds::default()];
+            return [
+                track(area.left(), area.size.width, false),
+                gpui::Bounds::default(),
+            ];
         }
         let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
         [
-            track(area.left(), left),
+            track(area.left(), left, true),
             track(
                 area.left() + left + px(1.0),
                 area.size.width - left - px(1.0),
+                false,
             ),
         ]
     }
@@ -3096,15 +3212,16 @@ impl Hit {
         let char_width = style.char_width(window);
         let full = px(self.width.get() - RULER);
         let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
-        let fits = |side: Pixels| {
-            (f32::from(style.code_extent(side, self.inline, char_width)) / f32::from(char_width))
-                .floor()
-                .max(1.0) as usize
+        let fits = |side: Pixels, old: bool| {
+            (f32::from(style.code_extent(side, self.inline, old, char_width))
+                / f32::from(char_width))
+            .floor()
+            .max(1.0) as usize
         };
         let (old_fits, new_fits) = if self.inline {
-            (fits(full), fits(full))
+            (fits(full, false), fits(full, false))
         } else {
-            (fits(left), fits(full - left - px(1.0)))
+            (fits(left, true), fits(full - left - px(1.0), false))
         };
         let comparison = &self.view.comparison;
         let rows = |row: Row, old: bool, fits: usize| {
@@ -3210,7 +3327,7 @@ impl Hit {
             return None;
         }
         let along = if style.wrap {
-            let per_line = (f32::from(style.code_extent(extent, self.inline, char_width))
+            let per_line = (f32::from(style.code_extent(extent, self.inline, old, char_width))
                 / f32::from(char_width))
             .floor()
             .max(1.0);
@@ -3438,11 +3555,11 @@ fn move_end(view: &FileView, row: Row, side: Option<Side>) -> Option<(usize, boo
     match (side, row.old, row.new) {
         (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => all
             .iter()
-            .position(|found| found.old.start == old)
+            .position(|found| view.comparison.label_line(found, true) == old)
             .map(|index| (index, true)),
         (Some(Side::New) | None, _, Some(new)) => all
             .iter()
-            .position(|found| found.new.start == new)
+            .position(|found| view.comparison.label_line(found, false) == new)
             .map(|index| (index, false)),
         _ => None,
     }
@@ -3621,7 +3738,7 @@ fn half(
             .flex_none()
             .w(number_width)
             .pl(m.spacing3())
-            .pr(m.spacing5())
+            .pr(m.spacing2())
             .flex()
             .justify_end()
             .text_color(if current { theme.fg } else { theme.fg_dim })
@@ -3684,7 +3801,7 @@ fn half(
                         ..background(fill)
                     };
                     overlays.push((found.range.clone(), highlight));
-                    if chosen || kind.is_some() {
+                    if chosen || kind.is_some() || fill.a == 0.0 {
                         outlines.push(found.range.clone());
                     }
                 }
@@ -3703,6 +3820,7 @@ fn half(
         )
     });
     let base = div()
+        .debug_selector(move || format!("diff-half-{index}-{}", side_name(side)))
         .relative()
         .flex()
         .min_w_0()
@@ -3755,7 +3873,7 @@ fn half(
             div()
                 .flex_1()
                 .min_w_0()
-                .mr(m.spacing5())
+                .mr(style.code_gap(side.is_none(), side == Some(Side::Old)))
                 .overflow_hidden()
                 .child(
                     div()

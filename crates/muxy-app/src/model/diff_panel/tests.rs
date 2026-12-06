@@ -362,7 +362,7 @@ fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gp
     let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
     let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
     let metrics = muxy_ui::theme::Metrics::new(1.0);
-    let char_width = number.size.width - metrics.spacing5() - metrics.spacing3();
+    let char_width = number.size.width - metrics.spacing2() - metrics.spacing3();
     point(code.left() + char_width * column, code.center().y)
 }
 
@@ -664,10 +664,9 @@ fn scrolling_right_as_far_as_it_goes_shows_the_last_character_of_the_longest_lin
 
     let text = shown(cx, "diff-row-11-inline-text").expect("long line");
     let lines = shown(cx, "diff-panel-lines").expect("lines");
-    let end = lines.right() - muxy_ui::theme::Metrics::new(1.0).spacing5();
     assert!(
-        (text.right() - end).abs() < px(1.0),
-        "{text:?} ends at {end:?}"
+        (text.right() - lines.right()).abs() < px(1.0),
+        "{text:?} ends at {lines:?}"
     );
 }
 
@@ -750,18 +749,48 @@ fn the_files_list_shows_the_selected_file_row_whole(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut TestAppContext) {
-    let old = (0..20)
-        .map(|line| format!("line {line}\n"))
+fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
+    cx: &mut TestAppContext,
+) {
+    let indent = " ".repeat(300);
+    let block = (0..4)
+        .map(|line| format!("{indent}moved_{line}();\n"))
         .collect::<Vec<_>>()
         .concat();
-    let long = format!("{}needle\n", "x".repeat(300));
-    let new = old.replace("line 5\n", &long);
+    let lines_with = |five: &str| -> String {
+        (0..30)
+            .map(|line| match line {
+                5 => format!("{}{five}\n", "x".repeat(300)),
+                _ => format!("line {line}\n"),
+            })
+            .collect::<Vec<_>>()
+            .concat()
+    };
+    let old = lines_with(" alpha").replace("line 15\n", &format!("line 15\n{block}"));
+    let new = lines_with(" omega needle") + &block;
     let settings = DiffSettings {
         expanded: true,
         ..DiffSettings::default()
     };
-    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let reset = |cx: &mut VisualTestContext| {
+        view.update(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            panel.scroll_x.set(px(0.0));
+            panel.list.scroll_to(gpui::ListOffset::default());
+        });
+        settle(cx);
+    };
+    let scrolled = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get())
+    };
+    let shows_column = |cx: &mut VisualTestContext, column: f32| {
+        let text = shown(cx, "diff-row-5-new-text").expect("long line");
+        let x = text.left() + advance(cx, "diff-row-5-new", 313.0) * column;
+        let lines = shown(cx, "diff-panel-lines").expect("lines");
+        x > lines.left() && x < lines.right()
+    };
+    let width = advance(cx, "diff-row-0-old", 6.0);
     let code = shown(cx, "diff-row-0-new-code").expect("code");
     cx.simulate_click(code.center(), Modifiers::none());
     settle(cx);
@@ -769,13 +798,251 @@ fn stepping_to_a_find_match_past_the_right_edge_scrolls_it_into_view(cx: &mut Te
     cx.simulate_keystrokes("cmd-f");
     cx.simulate_input("needle");
     settle(cx);
+    let found = (shows_column(cx, 307.0), shows_column(cx, 313.0));
+    reset(cx);
+    let next = shown(cx, "diff-panel-next-change").expect("next change");
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+    let change = view.read_with(cx, |model, _| {
+        model.tab(tab).and_then(|tab| tab.diff.change)
+    });
+    let stepped = shows_column(cx, 301.0);
+    reset(cx);
+    let label = shown(cx, "diff-move-label-0-old").expect("moved label");
+    cx.simulate_click(label.center(), Modifiers::none());
+    settle(cx);
+    let jumped = scrolled(cx);
+
+    assert_eq!(found, (true, true));
+    assert_eq!(change, Some(0));
+    assert!(stepped);
+    assert!(
+        jumped > px(0.0) && jumped < width * 300.0,
+        "{jumped:?} for 300 columns of {width:?}"
+    );
+}
+
+#[gpui::test]
+fn extending_the_selection_with_shift_and_arrows_keeps_its_head_in_view(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let old = old.replace("line 60\n", &format!("line 60 {}\n", "x".repeat(400)));
+    let new = old.replace("line 150\n", "line one fifty\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let code = shown(cx, "diff-row-0-old-text").expect("code");
+    cx.simulate_click(
+        point(code.left() + px(1.0), code.center().y),
+        Modifiers::none(),
+    );
+    settle(cx);
+
+    cx.simulate_keystrokes(&["shift-down"; 60].join(" "));
+    settle(cx);
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let head = shown(cx, "diff-side-row-60-old").expect("head row drawn");
+    assert!(
+        head.top() >= lines.top() && head.bottom() <= lines.bottom(),
+        "{head:?} in {lines:?}"
+    );
+
+    cx.simulate_keystrokes(&["shift-right"; 300].join(" "));
+    settle(cx);
+    let text = shown(cx, "diff-row-60-old-text").expect("long line");
+    let caret = text.left() + advance(cx, "diff-row-60-old", 408.0) * 300.0;
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let head = view.read_with(cx, |model, _| {
+        model
+            .tab(tab)
+            .and_then(|tab| tab.diff.selection)
+            .map(|selection| selection.head)
+    });
+    assert_eq!(head, Some([60, 300]));
+    assert!(
+        caret > lines.left() && caret < lines.center().x,
+        "{caret:?} in {lines:?}"
+    );
+}
+
+#[gpui::test]
+fn dragging_the_divider_between_the_sides_resizes_both_and_saves_the_ratio(
+    cx: &mut TestAppContext,
+) {
+    let (view, tab, cx) = opened(cx, "a\nb\n", "a\nc\n", DiffSettings::default());
+    let widths = |cx: &mut VisualTestContext| {
+        let old = shown(cx, "diff-half-1-old").expect("old side");
+        let new = shown(cx, "diff-half-1-new").expect("new side");
+        (old.size.width, new.size.width)
+    };
+    let (old_before, new_before) = widths(cx);
+    let start = shown(cx, "diff-sides-divider").expect("divider").center();
+    let end = point(start.x + px(150.0), start.y);
+
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, gpui::MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, gpui::MouseButton::Left, Modifiers::none());
+    settle(cx);
+
+    let (old_after, new_after) = widths(cx);
+    assert!(
+        (old_after - old_before - px(150.0)).abs() < px(2.0),
+        "{old_before:?} -> {old_after:?}"
+    );
+    assert!(
+        (new_before - new_after - px(150.0)).abs() < px(2.0),
+        "{new_before:?} -> {new_after:?}"
+    );
+    view.read_with(cx, |model, _| {
+        let ratio = model
+            .tab(tab)
+            .and_then(|tab| tab.diff.sides_ratio)
+            .expect("ratio");
+        let share = f32::from(old_after) / f32::from(old_after + new_after);
+        assert!((ratio - share).abs() < 0.01, "{ratio} vs {share}");
+        let saved = muxy_app_core::store::load(&model.path).expect("saved");
+        assert_eq!(saved, model.state);
+    });
+}
+
+#[gpui::test]
+fn a_narrow_panel_shows_inline_and_a_wide_one_side_by_side_without_changing_the_setting(
+    cx: &mut TestAppContext,
+) {
+    let (view, tab, cx) = opened(cx, "a\nb\n", "a\nc\n", DiffSettings::default());
+    let layout = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let drawn = model.diff_panels[&tab]
+                .shown
+                .borrow()
+                .as_ref()
+                .map(|shown| shown.inline);
+            let saved = model.tab(tab).is_some_and(|tab| tab.diff.inline);
+            (drawn, saved)
+        })
+    };
+    let wide = layout(cx);
+
+    cx.simulate_resize(size(px(900.0), px(800.0)));
+    settle(cx);
+    let width = shown(cx, "diff-panel").expect("panel").size.width;
+    let narrow = layout(cx);
+
+    cx.simulate_resize(size(px(2000.0), px(800.0)));
+    settle(cx);
+    let wide_again = layout(cx);
+
+    assert!(width < px(640.0), "{width:?}");
+    assert_eq!(wide, (Some(false), false));
+    assert_eq!(narrow, (Some(true), false));
+    assert_eq!(wide_again, (Some(false), false));
+}
+
+#[gpui::test]
+fn hovering_or_scrolling_the_code_reveals_the_horizontal_scrollbars(cx: &mut TestAppContext) {
+    let long = "x".repeat(400);
+    let old = (0..20)
+        .map(|line| format!("line {line} {long}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 10 ", "line 10 changed ");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let state = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let panel = &model.diff_panels[&tab];
+            let revealed = panel
+                .scrollbars_until
+                .get()
+                .is_some_and(|until| std::time::Instant::now() < until);
+            (panel.scrollbars_hovered.get(), revealed)
+        })
+    };
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let idle = state(cx);
+
+    cx.simulate_mouse_move(lines.center(), None, Modifiers::none());
+    settle(cx);
+    let hovered = state(cx);
+    cx.simulate_mouse_move(point(px(1.0), px(1.0)), None, Modifiers::none());
+    settle(cx);
+    let left = state(cx);
+    wheel(cx, point(px(-200.0), px(0.0)));
+    let scrolled = state(cx);
+
+    assert_eq!(idle, (false, false));
+    assert_eq!(hovered, (true, false));
+    assert_eq!(left, (false, false));
+    assert!(scrolled.1, "{scrolled:?}");
+}
+
+#[gpui::test]
+fn the_files_list_opens_with_a_row_per_file_up_to_twelve(cx: &mut TestAppContext) {
+    let (list, row) = thirty_files(cx, "f00.txt");
+
+    let rows = ((list.size.height - px(2.0)) / row.size.height).round();
+    assert!((rows - 12.0).abs() < 0.01, "{list:?} with rows of {row:?}");
+}
+
+#[gpui::test]
+fn the_files_list_of_two_files_opens_two_rows_tall(cx: &mut TestAppContext) {
+    let (_, _, cx) = opened(cx, "a\n", "b\n", DiffSettings::default());
+    let list = shown(cx, "diff-files").expect("list");
+    let row = shown(cx, "diff-file-notes.txt").expect("row");
+
+    let rows = ((list.size.height - px(2.0)) / row.size.height).round();
+    assert!((rows - 2.0).abs() < 0.01, "{list:?} with rows of {row:?}");
+}
+
+#[gpui::test]
+fn stepping_to_a_change_on_the_last_line_scrolls_it_past_the_bottom(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 299\n", "line last\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+    let next = shown(cx, "diff-panel-next-change").expect("next change");
+
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let row = shown(cx, "diff-half-299-new").expect("changed row");
+    assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
+}
+
+#[gpui::test]
+fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
+    let old = (0..20)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 5\n", &format!("{}needle\n", "x".repeat(300)));
+    let settings = DiffSettings {
+        expanded: true,
+        find: Some("needle".into()),
+        find_match: Some(0),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
 
     let text = shown(cx, "diff-row-5-new-text").expect("long line");
-    let width = text.size.width / 306.0;
-    let (start, end) = (text.left() + width * 300.0, text.left() + width * 306.0);
+    let start = text.left() + advance(cx, "diff-row-5-new", 306.0) * 300.0;
     let lines = shown(cx, "diff-panel-lines").expect("lines");
     assert!(
-        start > lines.center().x && end < lines.right(),
-        "needle at {start:?}..{end:?}, pane {lines:?}"
+        start > lines.center().x && start < lines.right(),
+        "needle at {start:?}, pane {lines:?}"
     );
 }

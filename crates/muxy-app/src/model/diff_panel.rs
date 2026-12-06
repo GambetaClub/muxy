@@ -658,9 +658,18 @@ impl AppModel {
             }
         };
         self.edit_diff_settings(tab, |settings| settings.find_match = Some(next), cx);
-        let found = &found[next as usize];
+        self.reveal_diff_match(tab, cx);
+    }
+
+    pub(crate) fn reveal_diff_match(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        let current = self.tab(tab).and_then(|tab| tab.diff.find_match);
+        let Some(found) =
+            current.and_then(|current| self.diff_matches(tab)?.get(current as usize).cloned())
+        else {
+            return;
+        };
         self.reveal_diff_row(tab, found.row, cx);
-        self.reveal_diff_columns(tab, found.row, found.old, found.range.clone(), cx);
+        self.reveal_diff_columns(tab, found.row, found.old, found.range, cx);
     }
 
     fn reveal_diff_columns(
@@ -747,12 +756,13 @@ impl AppModel {
         } else {
             &comparison.side_by_side
         };
+        let line = comparison.label_line(moved, !to_new);
         let target = rows.iter().position(|row| {
             row.change.is_some()
                 && if to_new {
-                    row.new == Some(moved.new.start)
+                    row.new == Some(line)
                 } else {
-                    row.old == Some(moved.old.start)
+                    row.old == Some(line)
                 }
         });
         let Some(row) = target.and_then(|row| u32::try_from(row).ok()) else {
