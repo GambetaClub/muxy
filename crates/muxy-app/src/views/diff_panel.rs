@@ -2512,6 +2512,24 @@ fn compared(
     let lines: Rc<[Line]> = compare_lines(rows(view, inline), &panel.hidden).into();
     let lines_for_ruler = Rc::clone(&lines);
     sync_list(panel, view, inline, &lines, tab.diff.change);
+    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "A few rows under the find widget"
+    )]
+    let covered = (find_height / style.height).ceil() as usize;
+    let under_find = finding
+        && style
+            .found
+            .as_ref()
+            .and_then(|(found, current)| found.get((*current)?))
+            .is_some_and(|found| {
+                (inline || !found.old || found.both)
+                    && lines[..covered.min(lines.len())]
+                        .iter()
+                        .any(|line| matches!(line, Line::Row(row, _) if *row == found.row))
+            });
     let entity = cx.entity().downgrade();
     let id = tab.id;
     let ratio = tab.diff.sides_ratio.unwrap_or(0.5);
@@ -2601,9 +2619,7 @@ fn compared(
     .when(!style.wrap, |lines| {
         lines.pb(px(muxy_ui::scrollbar::WIDTH) + m.spacing2())
     })
-    .when(finding, |lines| {
-        lines.pt(m.control_medium() + m.spacing2() * 3.0 + px(2.0))
-    });
+    .when(under_find, |lines| lines.pt(find_height));
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
