@@ -58,6 +58,20 @@ pub(crate) struct Shown {
 }
 
 impl DiffPanel {
+    pub(crate) fn loading(&self) -> bool {
+        self.pending
+    }
+
+    pub(crate) fn folder(&self) -> Option<String> {
+        let path = self
+            .pinned
+            .as_ref()
+            .or(self.source.as_ref().map(|(_, path)| path))?;
+        let path = String::from_utf8_lossy(&path.0);
+        let path = path.trim_end_matches('/');
+        Some(path.rsplit('/').next().unwrap_or(path).to_owned())
+    }
+
     fn collapse(&mut self, expanded: bool) {
         self.hidden = match &self.file {
             FileContent::Ready(view) if !expanded => {

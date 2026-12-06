@@ -48,35 +48,51 @@ pub(crate) fn wrap(
                 ..
             },
         ) => ready(tab, panel, changes, model, cx),
-        Some(DiffPanel {
-            content: DiffContent::NotRepository,
-            ..
-        }) => state(
-            Icon::Folder,
-            tr!("This folder is not in a Git repository"),
-            None,
-            None,
+        Some(
+            panel @ DiffPanel {
+                content: DiffContent::NotRepository,
+                ..
+            },
+        ) => headed(
+            Some(panel),
+            state(
+                Icon::Folder,
+                tr!("This folder is not in a Git repository"),
+                None,
+                None,
+                model,
+                cx,
+            ),
             model,
-            cx,
         ),
-        Some(DiffPanel {
-            content: DiffContent::Failed(error),
-            ..
-        }) => state(
-            Icon::TriangleAlert,
-            tr!("The changes could not be loaded"),
-            Some(error.clone().into()),
-            Some(tab.id),
+        Some(
+            panel @ DiffPanel {
+                content: DiffContent::Failed(error),
+                ..
+            },
+        ) => headed(
+            Some(panel),
+            state(
+                Icon::TriangleAlert,
+                tr!("The changes could not be loaded"),
+                Some(error.clone().into()),
+                Some(tab.id),
+                model,
+                cx,
+            ),
             model,
-            cx,
         ),
-        _ => state(
-            Icon::GitCompare,
-            tr!("Loading the diff…"),
-            None,
-            None,
+        panel => headed(
+            panel,
+            state(
+                Icon::GitCompare,
+                tr!("Loading the diff…"),
+                None,
+                None,
+                model,
+                cx,
+            ),
             model,
-            cx,
         ),
     };
     let width = model
@@ -122,6 +138,55 @@ pub(crate) fn wrap(
     )
 }
 
+fn headed(panel: Option<&DiffPanel>, body: AnyElement, model: &AppModel) -> AnyElement {
+    let folder = panel.and_then(DiffPanel::folder);
+    let loading = panel.is_none_or(DiffPanel::loading);
+    div()
+        .flex()
+        .flex_col()
+        .size_full()
+        .child(
+            bar(model)
+                .children(folder.map(|folder| {
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(model.theme.fg)
+                        .child(folder)
+                }))
+                .child(div().flex_1())
+                .when(loading, |header| header.child(busy(model))),
+        )
+        .child(body)
+        .into_any_element()
+}
+
+fn busy(model: &AppModel) -> AnyElement {
+    div()
+        .debug_selector(|| "diff-panel-busy".into())
+        .flex_none()
+        .child(super::tab_activity::spinner(
+            "diff-panel-busy",
+            model.metrics.font_caption(),
+            model,
+        ))
+        .into_any_element()
+}
+
+fn plain(error: &str) -> String {
+    let line = error
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or(error);
+    let line = line.strip_prefix("BadRequest: ").unwrap_or(line);
+    let line = ["error: ", "fatal: "]
+        .iter()
+        .find_map(|prefix| line.strip_prefix(prefix))
+        .unwrap_or(line);
+    line.to_owned()
+}
+
 fn state(
     icon: Icon,
     title: SharedString,
@@ -157,28 +222,53 @@ fn state(
                 .text_color(theme.fg)
                 .child(title),
         )
-        .children(detail.map(|detail| {
+        .children(detail.clone().map(|detail| {
+            let shown: SharedString = if failed {
+                plain(&detail).into()
+            } else {
+                detail.clone()
+            };
             div()
+                .id("diff-panel-error")
+                .debug_selector(|| "diff-panel-error".into())
                 .max_w(px(420.0))
-                .text_center()
+                .truncate()
                 .text_size(m.font_footnote())
                 .text_color(theme.fg_muted)
-                .child(detail)
+                .when(failed, |row| {
+                    row.tooltip(muxy_ui::components::tooltip(detail, theme))
+                })
+                .child(shown)
         }))
         .children(retry.map(|tab| {
             let entity = cx.entity().downgrade();
-            muxy_ui::controls::button(
-                muxy_ui::controls::Style {
-                    theme,
-                    metrics: &model.metrics,
-                },
-                "diff-panel-retry",
-                muxy_ui::controls::Button::secondary(&tr!("Retry")),
-                move |_, _, cx| {
-                    let _ = entity.update(cx, |model, cx| model.retry_diff(tab, cx));
-                },
-            )
-            .debug_selector(|| "diff-panel-retry".into())
+            let style = || muxy_ui::controls::Style {
+                theme,
+                metrics: &model.metrics,
+            };
+            let detail = detail.unwrap_or_default();
+            div()
+                .flex()
+                .gap(m.spacing3())
+                .child(
+                    muxy_ui::controls::button(
+                        style(),
+                        "diff-panel-retry",
+                        muxy_ui::controls::Button::secondary(&tr!("Retry")),
+                        move |_, _, cx| {
+                            let _ = entity.update(cx, |model, cx| model.retry_diff(tab, cx));
+                        },
+                    )
+                    .debug_selector(|| "diff-panel-retry".into()),
+                )
+                .child(muxy_ui::controls::button(
+                    style(),
+                    "diff-panel-copy-error",
+                    muxy_ui::controls::Button::secondary(&tr!("Copy Details")),
+                    move |_, _, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(detail.to_string()));
+                    },
+                ))
         }))
         .into_any_element()
 }
@@ -292,6 +382,7 @@ fn ready(
             )
         })
         .child(div().flex_1())
+        .when(panel.loading(), |header| header.child(busy(model)))
         .when(listed, |header| header.child(buttons))
         .children(worktrees);
     let body = match &changes.target {
