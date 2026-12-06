@@ -1874,13 +1874,32 @@ impl Style {
         advance
     }
 
+    fn glyphs(&self) -> Pixels {
+        self.metrics.icon_sm() + self.metrics.spacing3()
+    }
+
     fn number_width(&self, char_width: Pixels) -> Pixels {
-        columns(char_width, self.digits) + self.metrics.spacing5() * 2.0 + self.metrics.spacing3()
+        columns(char_width, self.digits) + self.metrics.spacing5() + self.metrics.spacing3()
+    }
+
+    fn numbers(&self, char_width: Pixels, inline: bool) -> Pixels {
+        self.glyphs() + self.number_width(char_width) * if inline { 2.0 } else { 1.0 }
     }
 
     fn code_extent(&self, side: Pixels, inline: bool, char_width: Pixels) -> Pixels {
-        let numbers = self.number_width(char_width) * if inline { 2.0 } else { 1.0 };
-        side - numbers - gutter(char_width) - self.metrics.spacing5()
+        side - self.numbers(char_width, inline) - gutter(char_width) - self.metrics.spacing5()
+    }
+
+    fn banner(&self, view: &FileView, row: Row, inline: bool) -> bool {
+        let sides: &[Option<Side>] = if inline {
+            &[None]
+        } else {
+            &[Some(Side::Old), Some(Side::New)]
+        };
+        self.moves
+            && sides
+                .iter()
+                .any(|side| move_end(view, row, *side).is_some())
     }
 
     fn scroll_limit(&self, width: f32, ratio: f32, inline: bool, window: &Window) -> Pixels {
@@ -2153,23 +2172,52 @@ fn compared(
                 &item_style,
             )
             .when_some(
-                moved_label(id, &item_view, row.1, side, &entity, &item_style),
-                |half, label| half.relative().child(label),
+                moved_arrow(id, &item_view, row.1, side, &entity, &item_style),
+                |half, arrow| half.relative().child(arrow),
             )
         };
-        if inline {
-            return half(None).w_full().into_any_element();
+        let banner = |side| {
+            moved_banner(
+                id,
+                &item_view,
+                row.1,
+                side,
+                char_width,
+                &entity,
+                &item_style,
+            )
+        };
+        let left = left_width(width.get() - RULER, ratio, window.scale_factor());
+        let divider = || div().flex_none().w(px(1.0)).bg(item_style.theme.border);
+        let line = if inline {
+            half(None).w_full()
+        } else {
+            div()
+                .flex()
+                .w_full()
+                .child(half(Some(Side::Old)).flex_none().w(left))
+                .child(divider())
+                .child(half(Some(Side::New)).flex_1())
+        };
+        if !item_style.banner(&item_view, row.1, inline) {
+            return line.into_any_element();
         }
+        let banners = if inline {
+            div().flex().w_full().children(banner(None))
+        } else {
+            div()
+                .flex()
+                .w_full()
+                .child(div().flex_none().w(left).children(banner(Some(Side::Old))))
+                .child(divider())
+                .child(div().flex_1().children(banner(Some(Side::New))))
+        };
         div()
             .flex()
+            .flex_col()
             .w_full()
-            .child(half(Some(Side::Old)).flex_none().w(left_width(
-                width.get() - RULER,
-                ratio,
-                window.scale_factor(),
-            )))
-            .child(div().flex_none().w(px(1.0)).bg(item_style.theme.border))
-            .child(half(Some(Side::New)).flex_1())
+            .child(banners)
+            .child(line)
             .into_any_element()
     })
     .size_full();
@@ -2584,6 +2632,9 @@ impl Hit {
                 }
                 _ => 1,
             };
+            if let Line::Row(_, row) = line {
+                total += u32::from(style.banner(&self.view, *row, self.inline));
+            }
             offsets.push(total);
         }
         offsets
@@ -2608,11 +2659,11 @@ impl Hit {
         let (index, _) = self.item(position.y)?;
         let bounds = self.bounds.get();
         let char_width = self.style.char_width(window);
-        let numbers = self.style.number_width(char_width);
+        let numbers = self.style.numbers(char_width, self.inline);
         let left = left_width(self.width.get() - RULER, self.ratio, window.scale_factor());
         let x = position.x - bounds.left();
         let in_numbers = if self.inline {
-            x < numbers * 2.0
+            x < numbers
         } else {
             x < numbers || (x > left && x < left + px(1.0) + numbers)
         };
@@ -2649,14 +2700,21 @@ impl Hit {
                 bounds.size.width - left - px(1.0),
             )
         };
-        let numbers = style.number_width(char_width) * if self.inline { 2.0 } else { 1.0 };
-        let code = origin + numbers + gutter(char_width);
+        let code = origin + style.numbers(char_width, self.inline) + gutter(char_width);
+        let banner = if style.banner(&self.view, row, self.inline) {
+            style.height
+        } else {
+            px(0.0)
+        };
+        if position.y < item.top() + banner {
+            return None;
+        }
         let along = if style.wrap {
             let per_line = (f32::from(style.code_extent(extent, self.inline, char_width))
                 / f32::from(char_width))
             .floor()
             .max(1.0);
-            let visual = (f32::from(position.y - item.top()) / f32::from(style.height))
+            let visual = (f32::from(position.y - item.top() - banner) / f32::from(style.height))
                 .floor()
                 .max(0.0);
             visual * per_line + f32::from(position.x - code) / f32::from(char_width)
@@ -2874,7 +2932,35 @@ enum Lane {
     Current,
 }
 
-fn moved_label(
+fn move_end(view: &FileView, row: Row, side: Option<Side>) -> Option<(usize, bool)> {
+    row.change?;
+    let all = &view.comparison.moves;
+    match (side, row.old, row.new) {
+        (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => all
+            .iter()
+            .position(|found| found.old.start == old)
+            .map(|index| (index, true)),
+        (Some(Side::New) | None, _, Some(new)) => all
+            .iter()
+            .position(|found| found.new.start == new)
+            .map(|index| (index, false)),
+        _ => None,
+    }
+}
+
+fn move_text(view: &FileView, index: usize, to_new: bool) -> SharedString {
+    let moved = &view.comparison.moves[index];
+    let lines = if to_new { &moved.new } else { &moved.old };
+    let (first, last) = (lines.start + 1, lines.end);
+    match (to_new, moved.edited) {
+        (true, false) => tr!("Code moved to lines %lld–%lld", first, last),
+        (true, true) => tr!("Code moved with changes to lines %lld–%lld", first, last),
+        (false, false) => tr!("Code moved from lines %lld–%lld", first, last),
+        (false, true) => tr!("Code moved with changes from lines %lld–%lld", first, last),
+    }
+}
+
+fn moved_arrow(
     tab: TabId,
     view: &FileView,
     row: Row,
@@ -2882,33 +2968,12 @@ fn moved_label(
     entity: &gpui::WeakEntity<AppModel>,
     style: &Style,
 ) -> Option<AnyElement> {
-    if !style.moves || row.change.is_none() {
+    if !style.moves {
         return None;
     }
-    let all = &view.comparison.moves;
-    let (index, to_new, text, name) = match (side, row.old, row.new) {
-        (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => {
-            let index = all.iter().position(|found| found.old.start == old)?;
-            let moved = &all[index];
-            let text = if moved.edited {
-                tr!("Moved with changes to line %lld", moved.new.start + 1)
-            } else {
-                tr!("Moved to line %lld", moved.new.start + 1)
-            };
-            (index, true, text, "old")
-        }
-        (Some(Side::New) | None, _, Some(new)) => {
-            let index = all.iter().position(|found| found.new.start == new)?;
-            let moved = &all[index];
-            let text = if moved.edited {
-                tr!("Moved with changes from line %lld", moved.old.start + 1)
-            } else {
-                tr!("Moved from line %lld", moved.old.start + 1)
-            };
-            (index, false, text, "new")
-        }
-        _ => return None,
-    };
+    let (index, to_new) = move_end(view, row, side)?;
+    let name = if to_new { "old" } else { "new" };
+    let text = move_text(view, index, to_new);
     let entity = entity.clone();
     let theme = &style.theme;
     Some(
@@ -2916,11 +2981,13 @@ fn moved_label(
             .id(SharedString::from(format!("diff-move-{index}-{name}")))
             .debug_selector(move || format!("diff-move-{index}-{name}"))
             .absolute()
-            .left(px(3.0))
+            .left_0()
             .top_0()
+            .w(style.glyphs())
             .h(style.height)
             .flex()
             .items_center()
+            .justify_center()
             .cursor_pointer()
             .role(AriaRole::Button)
             .aria_label(text.clone())
@@ -2931,6 +2998,59 @@ fn moved_label(
                     .size(style.metrics.icon_sm())
                     .text_color(theme.accent),
             )
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));
+            })
+            .into_any_element(),
+    )
+}
+
+fn moved_banner(
+    tab: TabId,
+    view: &FileView,
+    row: Row,
+    side: Option<Side>,
+    char_width: Pixels,
+    entity: &gpui::WeakEntity<AppModel>,
+    style: &Style,
+) -> Option<AnyElement> {
+    if !style.moves {
+        return None;
+    }
+    let (index, to_new) = move_end(view, row, side)?;
+    let name = if to_new { "old" } else { "new" };
+    let entity = entity.clone();
+    let theme = &style.theme;
+    let m = style.metrics;
+    Some(
+        div()
+            .id(SharedString::from(format!(
+                "diff-move-label-{index}-{name}"
+            )))
+            .debug_selector(move || format!("diff-move-label-{index}-{name}"))
+            .flex()
+            .items_center()
+            .gap(m.spacing2())
+            .h(style.height)
+            .pl(style.numbers(char_width, side.is_none()) + gutter(char_width))
+            .pr(m.spacing5())
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .font_family(".SystemUIFont")
+            .text_size(m.font_caption())
+            .text_color(theme.fg_muted)
+            .cursor_pointer()
+            .hover(|label| label.text_color(theme.fg))
+            .role(AriaRole::Button)
+            .child(
+                svg()
+                    .path(Icon::ArrowRightLeft.path())
+                    .size(m.icon_xs())
+                    .flex_none()
+                    .text_color(theme.accent),
+            )
+            .child(move_text(view, index, to_new))
             .on_click(move |_, _, cx| {
                 cx.stop_propagation();
                 let _ = entity.update(cx, |model, cx| model.jump_to_move(tab, index, to_new, cx));
@@ -3001,7 +3121,7 @@ fn half(
         div()
             .flex_none()
             .w(number_width)
-            .pl(m.spacing5() + m.spacing3())
+            .pl(m.spacing3())
             .pr(m.spacing5())
             .flex()
             .justify_end()
@@ -3092,45 +3212,48 @@ fn half(
         Some(Side::New) => vec![(Side::New, new)],
         None => vec![(Side::Old, old), (Side::New, new)],
     };
-    base.children(
-        columns
-            .into_iter()
-            .map(|(column, line)| number(column, line)),
-    )
-    .child(
-        div()
-            .flex_none()
-            .w(gutter(char_width))
-            .flex()
-            .justify_center()
-            .text_color(mark_color)
-            .child(mark),
-    )
-    .child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .mr(m.spacing5())
-            .overflow_hidden()
-            .child(
-                div()
-                    .debug_selector(move || format!("diff-row-{index}-{}-code", side_name(side)))
-                    .when(style.wrap, Styled::w_full)
-                    .when(!style.wrap, |code| code.flex().ml(-scroll_x))
-                    .children(code),
-            ),
-    )
-    .when(moved, |half| {
-        half.child(
-            div()
-                .absolute()
-                .left_0()
-                .top_0()
-                .bottom_0()
-                .w(px(2.0))
-                .bg(theme.accent),
+    base.child(div().flex_none().w(style.glyphs()))
+        .children(
+            columns
+                .into_iter()
+                .map(|(column, line)| number(column, line)),
         )
-    })
+        .child(
+            div()
+                .flex_none()
+                .w(gutter(char_width))
+                .flex()
+                .justify_center()
+                .text_color(mark_color)
+                .child(mark),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .mr(m.spacing5())
+                .overflow_hidden()
+                .child(
+                    div()
+                        .debug_selector(move || {
+                            format!("diff-row-{index}-{}-code", side_name(side))
+                        })
+                        .when(style.wrap, Styled::w_full)
+                        .when(!style.wrap, |code| code.flex().ml(-scroll_x))
+                        .children(code),
+                ),
+        )
+        .when(moved, |half| {
+            half.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(2.0))
+                    .bg(theme.accent),
+            )
+        })
 }
 
 fn side_name(side: Option<Side>) -> &'static str {

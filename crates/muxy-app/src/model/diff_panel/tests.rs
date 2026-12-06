@@ -362,7 +362,7 @@ fn column(cx: &mut VisualTestContext, row: usize, side: &str, column: f32) -> gp
     let code = shown(cx, &format!("diff-row-{row}-{side}-code")).expect("code");
     let number = shown(cx, &format!("diff-side-row-{row}-{side}")).expect("number");
     let metrics = muxy_ui::theme::Metrics::new(1.0);
-    let char_width = number.size.width - metrics.spacing5() * 2.0 - metrics.spacing3();
+    let char_width = number.size.width - metrics.spacing5() - metrics.spacing3();
     point(code.left() + char_width * column, code.center().y)
 }
 

@@ -507,6 +507,10 @@
 "Cloud" = "Cloud";
 "Cloud Fill" = "Cloud Fill";
 "Code" = "Code";
+"Code moved from lines %lld–%lld" = "Code moved from lines %lld–%lld";
+"Code moved to lines %lld–%lld" = "Code moved to lines %lld–%lld";
+"Code moved with changes from lines %lld–%lld" = "Code moved with changes from lines %lld–%lld";
+"Code moved with changes to lines %lld–%lld" = "Code moved with changes to lines %lld–%lld";
 "Codepoint fonts" = "Codepoint fonts";
 "Collapse Composer" = "Collapse Composer";
 "Collapse Project" = "Collapse Project";
@@ -1219,10 +1223,6 @@
 "Move to New Window" = "Move to New Window";
 "Move to Project" = "Move to Project";
 "Move to Right" = "Move to Right";
-"Moved from line %lld" = "Moved from line %lld";
-"Moved to line %lld" = "Moved to line %lld";
-"Moved with changes from line %lld" = "Moved with changes from line %lld";
-"Moved with changes to line %lld" = "Moved with changes to line %lld";
 "Moves were not searched: this diff has too many changed blocks" = "Moves were not searched: this diff has too many changed blocks";
 "Music Note" = "Music Note";
 "Music Note List" = "Music Note List";
