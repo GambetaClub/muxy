@@ -3442,12 +3442,6 @@ fn half(
         (None, Some(_)) => Some(Side::New),
         _ => None,
     });
-    let moved = style.moves
-        && match kind {
-            Some(Side::Old) => comparison.moved(old, None).is_some(),
-            Some(Side::New) => comparison.moved(None, new).is_some(),
-            None => false,
-        };
     let (background, strong, mark, mark_color) = tone(kind, theme);
     let current = row.change.is_some() && row.change == style.change;
     let background = if row.change.is_some() && row.change == style.flash {
@@ -3542,7 +3536,18 @@ fn half(
         .line_height(style.height)
         .text_size(style.size)
         .when(!style.wrap, Styled::whitespace_nowrap)
-        .when_some(background, Styled::bg);
+        .when_some(background, Styled::bg)
+        .when(current, |half| {
+            half.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(2.0))
+                    .bg(theme.accent),
+            )
+        });
     if text.is_none() {
         return base.bg(pattern_slash(theme.diff.hatch, 1.5, 5.0));
     }
@@ -3586,28 +3591,6 @@ fn half(
                         .children(code),
                 ),
         )
-        .when(moved, |half| {
-            half.child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(px(2.0))
-                    .bg(theme.accent.opacity(0.5)),
-            )
-        })
-        .when(current, |half| {
-            half.child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(px(2.0))
-                    .bg(theme.accent),
-            )
-        })
 }
 
 fn side_name(side: Option<Side>) -> &'static str {

@@ -227,15 +227,6 @@ fn slide(
     true
 }
 
-impl Comparison {
-    pub(crate) fn moved(&self, old: Option<u32>, new: Option<u32>) -> Option<usize> {
-        self.moves.iter().position(|moved| {
-            old.is_some_and(|old| moved.old.contains(&old))
-                || new.is_some_and(|new| moved.new.contains(&new))
-        })
-    }
-}
-
 pub(crate) fn ruler_marks(lines: &[Line], moves: &[Move]) -> Vec<(Mark, Range<usize>)> {
     let mut marks: Vec<(Mark, Range<usize>)> = Vec::new();
     for (index, line) in lines.iter().enumerate() {
