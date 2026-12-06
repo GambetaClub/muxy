@@ -3929,7 +3929,23 @@ fn half(
                         .when(style.wrap, Styled::w_full)
                         .when(!style.wrap, |code| code.flex().ml(-scroll_x))
                         .children(code),
-                ),
+                )
+                .when(side == Some(Side::Old) && !style.wrap, |code| {
+                    let edge = background.unwrap_or(theme.bg);
+                    code.relative().child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .right_0()
+                            .w(m.spacing3())
+                            .bg(gpui::linear_gradient(
+                                90.0,
+                                gpui::linear_color_stop(edge.opacity(0.0), 0.0),
+                                gpui::linear_color_stop(edge, 1.0),
+                            )),
+                    )
+                }),
         )
 }
 
