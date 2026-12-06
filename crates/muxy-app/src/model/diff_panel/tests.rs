@@ -1076,3 +1076,22 @@ fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
         .fold(lines.bottom(), Pixels::min);
     assert!(top <= lines.top(), "first row at {top:?} in {lines:?}");
 }
+
+#[gpui::test]
+fn a_restored_change_on_the_last_line_shows_above_the_bottom(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 299\n", "line last\n");
+    let settings = DiffSettings {
+        expanded: true,
+        change: Some(0),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let row = shown(cx, "diff-half-299-new").expect("changed row");
+    assert!(row.bottom() < lines.center().y, "{row:?} in {lines:?}");
+}

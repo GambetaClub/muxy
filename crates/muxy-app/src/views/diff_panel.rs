@@ -2580,6 +2580,20 @@ fn compared(
         cx.defer(move |cx| {
             let _ = entity.update(cx, |model, cx| model.reveal_diff_match(id, cx));
         });
+    } else if first
+        && let Some(start) = tab
+            .diff
+            .change
+            .and_then(|change| change_start(&lines, change))
+    {
+        let (entity, list) = (cx.entity().downgrade(), panel.list.clone());
+        cx.defer(move |cx| {
+            list.scroll_to(ListOffset {
+                item_ix: start.saturating_sub(compare::CONTEXT),
+                offset_in_item: px(0.0),
+            });
+            let _ = entity.update(cx, |_, cx| cx.notify());
+        });
     }
     perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
