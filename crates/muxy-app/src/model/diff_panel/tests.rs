@@ -797,16 +797,12 @@ fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
         });
         settle(cx);
     };
-    let scrolled = |cx: &mut VisualTestContext| {
-        view.read_with(cx, |model, _| model.diff_panels[&tab].scroll_x.get())
-    };
     let shows_column = |cx: &mut VisualTestContext, column: f32| {
         let text = shown(cx, "diff-row-5-new-text").expect("long line");
         let x = text.left() + advance(cx, "diff-row-5-new", 313.0) * column;
         let lines = shown(cx, "diff-panel-lines").expect("lines");
         x > lines.left() && x < lines.right()
     };
-    let width = advance(cx, "diff-row-0-old", 6.0);
     let code = shown(cx, "diff-row-0-new-code").expect("code");
     cx.simulate_click(code.center(), Modifiers::none());
     settle(cx);
@@ -827,14 +823,26 @@ fn find_next_change_and_the_moved_label_scroll_their_target_into_view_sideways(
     let label = shown(cx, "diff-move-label-0-old").expect("moved label");
     cx.simulate_click(label.center(), Modifiers::none());
     settle(cx);
-    let jumped = scrolled(cx);
+    let target = view.read_with(cx, |model, _| {
+        let FileContent::Ready(file) = &model.diff_panels[&tab].file else {
+            panic!("diff not ready");
+        };
+        file.comparison
+            .side_by_side
+            .iter()
+            .position(|row| row.new == Some(30))
+            .expect("moved row")
+    });
+    let pane = shown(cx, &format!("diff-half-{target}-new")).expect("moved row");
+    let text = shown(cx, &format!("diff-row-{target}-new-text")).expect("moved text");
+    let landed = text.left() + advance(cx, &format!("diff-row-{target}-new"), 309.0) * 300.0;
 
     assert_eq!(found, (true, true));
     assert_eq!(change, Some(0));
     assert!(stepped);
     assert!(
-        jumped > px(0.0) && jumped < width * 300.0,
-        "{jumped:?} for 300 columns of {width:?}"
+        landed > pane.left() && landed < pane.right(),
+        "moved code at {landed:?}, pane {pane:?}"
     );
 }
 
