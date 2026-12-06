@@ -983,3 +983,21 @@ fn hovering_or_scrolling_the_code_reveals_the_horizontal_scrollbars(cx: &mut Tes
     assert_eq!(left, (false, false));
     assert!(scrolled.1, "{scrolled:?}");
 }
+
+#[gpui::test]
+fn the_files_list_opens_with_a_row_per_file_up_to_twelve(cx: &mut TestAppContext) {
+    let (list, row) = thirty_files(cx, "f00.txt");
+
+    let rows = ((list.size.height - px(2.0)) / row.size.height).round();
+    assert!((rows - 12.0).abs() < 0.01, "{list:?} with rows of {row:?}");
+}
+
+#[gpui::test]
+fn the_files_list_of_two_files_opens_two_rows_tall(cx: &mut TestAppContext) {
+    let (_, _, cx) = opened(cx, "a\n", "b\n", DiffSettings::default());
+    let list = shown(cx, "diff-files").expect("list");
+    let row = shown(cx, "diff-file-notes.txt").expect("row");
+
+    let rows = ((list.size.height - px(2.0)) / row.size.height).round();
+    assert!((rows - 2.0).abs() < 0.01, "{list:?} with rows of {row:?}");
+}

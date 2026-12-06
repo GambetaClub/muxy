@@ -626,12 +626,12 @@ fn files_split(
     let m = model.metrics;
     let total = panel.height.get();
     let row = f32::from(m.control_small());
-    let rows = share_total(model.diff_entries(tab).len().min(6));
+    let rows = share_total(model.diff_entries(tab).len().min(12));
     let available = (total - 1.0).max(1.0);
     let ratio = tab
         .diff
         .files_ratio
-        .unwrap_or_else(|| ((row * rows + 2.0) / available).min(1.0 / 3.0));
+        .unwrap_or_else(|| ((row * rows + 2.0) / available).min(0.4));
     let fit = ((available * ratio).round() - 2.0).max(0.0);
     let list = px((fit / row).floor() * row + 2.0);
     let height = Rc::clone(&panel.height);
