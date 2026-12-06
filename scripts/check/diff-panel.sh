@@ -69,6 +69,7 @@ shoot computed-exactly feature '{"file":"gen/routes.ts","find":"route599 ","find
 shoot files-top feature '{"file":"config.json","tree":true}'
 shoot files-selected-last feature '{"file":"web/long.js"}'
 shoot find-current-match feature '{"file":"src/lib.rs","find":"retries","find_match":0}'
+shoot find-first-row feature '{"file":"src/lib.rs","find":"checksum","find_match":0}'
 shoot moved-label feature '{"file":"src/lib.rs","inline":true,"change":5}'
 shoot narrow-header feature '{"file":"src/lib.rs","ratio":0.85}'
 shoot end-of-file feature '{"file":"src/lib.rs","change":7}'
@@ -90,3 +91,4 @@ shoot light-files-selected feature '{"file":"src/utils/strings.rs"}'
 shoot light-selection feature '{"file":"src/lib.rs","selection":{"anchor":[10,8],"head":[13,12]}}'
 shoot light-image-changed feature '{"file":"assets/logo.png"}'
 shoot light-narrow-more feature '{"file":"src/utils/strings.rs","ratio":0.8}'
+shoot light-loading feature '{"file":"gen/schema.ts"}' 0

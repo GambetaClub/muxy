@@ -1800,13 +1800,13 @@ pub const ALL: &[Shortcut] = &[
         id: "next_diff_change",
         keys: platform_keys!(&["alt-f5", "ctrl-alt-down"], &["alt-f5"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
     Shortcut {
         id: "previous_diff_change",
         keys: platform_keys!(&["shift-alt-f5", "ctrl-alt-up"], &["shift-alt-f5"]),
         contexts: &[Some("WorkspaceTabs")],
-        key_contexts: &[&[Some("WorkspaceTabs")]],
+        key_contexts: &[&[Some("WorkspaceTabs")], &[Some("WorkspaceTabs")]],
     },
 ];
 

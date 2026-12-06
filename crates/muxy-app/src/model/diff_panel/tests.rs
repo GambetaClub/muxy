@@ -315,6 +315,10 @@ fn the_change_arrows_step_through_changes_and_wrap(cx: &mut TestAppContext) {
     assert_eq!(press(cx, "shift-alt-f5"), Some(0));
     assert_eq!(press(cx, "shift-alt-f5"), Some(2));
     assert!(shown(cx, "diff-panel-counter: 3 of 3").is_some());
+    assert_eq!(press(cx, "ctrl-alt-down"), Some(0));
+    assert_eq!(press(cx, "ctrl-alt-up"), Some(2));
+    assert_eq!(press(cx, "f7"), Some(0));
+    assert_eq!(press(cx, "shift-f7"), Some(2));
 }
 
 #[gpui::test]
@@ -1048,6 +1052,34 @@ fn stepping_to_a_change_on_the_last_line_scrolls_it_past_the_bottom(cx: &mut Tes
 }
 
 #[gpui::test]
+fn stepping_to_a_change_already_in_view_does_not_scroll(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 10\n", "line ten\n")
+        .replace("line 14\n", "line fourteen\n");
+    let settings = DiffSettings {
+        expanded: true,
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let next = shown(cx, "diff-panel-next-change").expect("next change");
+
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+    cx.simulate_click(next.center(), Modifiers::none());
+    settle(cx);
+
+    let top = view.read_with(cx, |model, _| {
+        let top = model.diff_panels[&tab].list.logical_scroll_top();
+        (top.item_ix, top.offset_in_item)
+    });
+    assert_eq!(top, (0, px(0.0)));
+}
+
+#[gpui::test]
 fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
     let old = (0..20)
         .map(|line| format!("line {line}\n"))
@@ -1071,18 +1103,19 @@ fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
     );
 }
 
-#[gpui::test]
-fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
+fn find_space_at_the_top_scrolls_away_with_the_rows(
     cx: &mut TestAppContext,
+    find_match: Option<u32>,
 ) {
     let old = (0..300)
         .map(|line| format!("line {line}\n"))
         .collect::<Vec<_>>()
         .concat();
-    let new = old.replace("line 2\n", "line needle\n");
+    let new = old.replace("line 0\n", "line needle\n");
     let settings = DiffSettings {
         expanded: true,
         find: Some("needle".into()),
+        find_match,
         ..DiffSettings::default()
     };
     let (_, _, cx) = opened(cx, &old, &new, settings);
@@ -1091,14 +1124,75 @@ fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
     let first = shown(cx, "diff-half-0-new").expect("first row");
     assert!(first.top() >= find.bottom(), "{first:?} under {find:?}");
 
-    wheel(cx, point(px(0.0), px(-800.0)));
+    wheel(cx, point(px(0.0), px(-30.0)));
+    let moved = shown(cx, "diff-half-0-new").expect("first row");
+    assert_eq!(first.top() - moved.top(), px(30.0));
 
+    wheel(cx, point(px(0.0), px(-800.0)));
     let lines = shown(cx, "diff-panel-lines").expect("lines");
     let top = (0..300)
         .filter_map(|row| shown(cx, &format!("diff-half-{row}-new")))
         .map(|half| half.top())
         .fold(lines.bottom(), Pixels::min);
     assert!(top <= lines.top(), "first row at {top:?} in {lines:?}");
+}
+
+#[gpui::test]
+fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
+    cx: &mut TestAppContext,
+) {
+    find_space_at_the_top_scrolls_away_with_the_rows(cx, None);
+}
+
+#[gpui::test]
+fn find_space_above_a_current_match_on_the_first_row_scrolls_away_with_it(cx: &mut TestAppContext) {
+    find_space_at_the_top_scrolls_away_with_the_rows(cx, Some(0));
+}
+
+#[gpui::test]
+fn find_steps_scroll_only_to_a_match_hidden_or_under_the_widget(cx: &mut TestAppContext) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old
+        .replace("line 100\n", "needle 100\n")
+        .replace("line 102\n", "needle 102\n");
+    let settings = DiffSettings {
+        expanded: true,
+        find: Some("needle".into()),
+        ..DiffSettings::default()
+    };
+    let (view, tab, cx) = opened(cx, &old, &new, settings);
+    let scrolled = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |model, _| {
+            let top = model.diff_panels[&tab].list.logical_scroll_top();
+            (top.item_ix, top.offset_in_item)
+        })
+    };
+    let step = |cx: &mut VisualTestContext, previous: bool| {
+        view.update(cx, |model, cx| model.step_diff_find(tab, previous, cx));
+        settle(cx);
+        scrolled(cx)
+    };
+    let clear = |cx: &mut VisualTestContext, row: usize| {
+        let find = shown(cx, "diff-find").expect("find widget");
+        let lines = shown(cx, "diff-panel-lines").expect("lines");
+        let half = shown(cx, &format!("diff-half-{row}-new")).expect("match row");
+        half.top() >= find.bottom() && half.bottom() <= lines.bottom()
+    };
+
+    let revealed = scrolled(cx);
+    assert!(clear(cx, 100));
+    assert_eq!(step(cx, false), revealed);
+    assert!(clear(cx, 102));
+
+    let find = shown(cx, "diff-find").expect("find widget");
+    let half = shown(cx, "diff-half-100-new").expect("match row");
+    wheel(cx, point(px(0.0), find.top() - half.top()));
+    assert!(!clear(cx, 100));
+    step(cx, true);
+    assert!(clear(cx, 100));
 }
 
 #[gpui::test]
