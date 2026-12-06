@@ -1046,3 +1046,33 @@ fn a_restored_find_shows_its_current_match(cx: &mut TestAppContext) {
         "needle at {start:?}, pane {lines:?}"
     );
 }
+
+#[gpui::test]
+fn find_open_at_the_top_keeps_the_first_rows_below_the_widget_until_scrolled(
+    cx: &mut TestAppContext,
+) {
+    let old = (0..300)
+        .map(|line| format!("line {line}\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    let new = old.replace("line 2\n", "line needle\n");
+    let settings = DiffSettings {
+        expanded: true,
+        find: Some("needle".into()),
+        ..DiffSettings::default()
+    };
+    let (_, _, cx) = opened(cx, &old, &new, settings);
+
+    let find = shown(cx, "diff-find").expect("find widget");
+    let first = shown(cx, "diff-half-0-new").expect("first row");
+    assert!(first.top() >= find.bottom(), "{first:?} under {find:?}");
+
+    wheel(cx, point(px(0.0), px(-800.0)));
+
+    let lines = shown(cx, "diff-panel-lines").expect("lines");
+    let top = (0..300)
+        .filter_map(|row| shown(cx, &format!("diff-half-{row}-new")))
+        .map(|half| half.top())
+        .fold(lines.bottom(), Pixels::min);
+    assert!(top <= lines.top(), "first row at {top:?} in {lines:?}");
+}

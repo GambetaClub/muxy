@@ -2583,13 +2583,14 @@ fn compared(
     }
     perf_probe(view, &panel.list, model.window, cx);
     let beyond_last_line = panel.list.viewport_bounds().size.height / 2.0;
-    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(2.0);
+    let find_height = m.control_medium() + m.spacing2() * 3.0 + px(4.0);
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "A few rows under the find widget"
     )]
     let covered = (find_height / style.height).ceil() as usize;
+    let scrolled = -panel.list.scroll_px_offset_for_scrollbar().y;
     let under_find = finding
         && style
             .found
@@ -2693,7 +2694,13 @@ fn compared(
         } else {
             px(muxy_ui::scrollbar::WIDTH) + m.spacing2()
         })
-    .when(under_find, |lines| lines.pt(find_height));
+    .when(finding, |lines| {
+        lines.pt(if under_find {
+            find_height
+        } else {
+            (find_height - scrolled).max(px(0.0))
+        })
+    });
     let wheel_width = Rc::clone(&panel.width);
     let hit = Hit {
         view: view.clone(),
