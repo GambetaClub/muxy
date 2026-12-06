@@ -334,7 +334,7 @@ fn find_counts_matches_in_row_order_once_per_unchanged_line() {
 }
 
 #[test]
-fn moved_blocks_of_three_lines_or_more_are_found_whole_with_their_blank_edges() {
+fn moved_blocks_of_three_lines_or_more_pair_line_for_line_with_shared_blank_edges() {
     let checksum = "fn checksum(bytes: &[u8]) -> u32 {\n    let mut sum = 0u32;\n    for byte in bytes {\n        sum = sum.wrapping_mul(31).wrapping_add(u32::from(*byte));\n    }\n    sum\n}\n";
     let middle = "pub struct Config {\n    pub name: String,\n}\n\npub fn total(values: &[u64]) -> u64 {\n    values.iter().sum()\n}\n";
     let short = "fn one() {}\nfn two() {}\n";
@@ -343,12 +343,12 @@ fn moved_blocks_of_three_lines_or_more_are_found_whole_with_their_blank_edges() 
         (
             format!("{checksum}\n{middle}"),
             format!("{middle}\n{checksum}"),
-            vec![(0..8, 7..15, false)],
+            vec![(0..7, 8..15, false)],
         ),
         (
             format!("{checksum}\n{middle}"),
             format!("{middle}\n{}", checksum.replace("31", "37")),
-            vec![(0..8, 7..15, true)],
+            vec![(0..7, 8..15, true)],
         ),
         (
             format!("{short}\n{middle}"),
@@ -361,12 +361,22 @@ fn moved_blocks_of_three_lines_or_more_are_found_whole_with_their_blank_edges() 
                 "{middle}{}\n{checksum}",
                 total.replace("iter()", "iter().copied()")
             ),
-            vec![(0..8, 10..18, false)],
+            vec![(0..7, 11..18, false)],
         ),
         (
             format!("{checksum}\n{middle}"),
             format!("{middle}{checksum}"),
             vec![(0..7, 7..14, false)],
+        ),
+        (
+            format!("{checksum}\n{middle}{total}"),
+            format!("{middle}{total}\n{checksum}\n// end\n"),
+            vec![(0..8, 11..19, false)],
+        ),
+        (
+            format!("keep();\n\n{checksum}{middle}{total}"),
+            format!("keep();\n{middle}{total}\n{checksum}"),
+            vec![(1..9, 11..19, false)],
         ),
     ];
     for (old, new, expected) in cases {
@@ -377,6 +387,15 @@ fn moved_blocks_of_three_lines_or_more_are_found_whole_with_their_blank_edges() 
             .map(|moved| (moved.old.clone(), moved.new.clone(), moved.edited))
             .collect();
         assert_eq!(found, expected, "{new}");
+        for moved in &comparison.moves {
+            let old_label = comparison.label_line(moved, true) as usize;
+            let new_label = comparison.label_line(moved, false) as usize;
+            assert_eq!(
+                comparison.old[old_label], comparison.new[new_label],
+                "{new}"
+            );
+            assert!(!comparison.old[old_label].trim().is_empty(), "{new}");
+        }
     }
 }
 

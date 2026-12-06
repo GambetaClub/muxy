@@ -747,12 +747,13 @@ impl AppModel {
         } else {
             &comparison.side_by_side
         };
+        let line = comparison.label_line(moved, !to_new);
         let target = rows.iter().position(|row| {
             row.change.is_some()
                 && if to_new {
-                    row.new == Some(moved.new.start)
+                    row.new == Some(line)
                 } else {
-                    row.old == Some(moved.old.start)
+                    row.old == Some(line)
                 }
         });
         let Some(row) = target.and_then(|row| u32::try_from(row).ok()) else {

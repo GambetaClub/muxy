@@ -524,40 +524,58 @@ impl Comparison {
         (!budget.late()).then_some(comparison)
     }
 
+    pub(crate) fn label_line(&self, moved: &Move, old: bool) -> u32 {
+        let (range, lines) = if old {
+            (&moved.old, &self.old)
+        } else {
+            (&moved.new, &self.new)
+        };
+        range
+            .clone()
+            .find(|line| !lines[*line as usize].trim().is_empty())
+            .unwrap_or(range.start)
+    }
+
     fn widened(&self, mut moves: Vec<Move>) -> Vec<Move> {
-        let blank = |lines: &[String], line: u32| lines[line as usize].trim().is_empty();
+        let hunk = |old: bool, line: u32| {
+            self.changes.iter().find_map(|change| {
+                let hunk = if old { &change.old } else { &change.new };
+                hunk.contains(&line).then(|| hunk.clone())
+            })
+        };
         for index in 0..moves.len() {
-            let taken = |old: bool, line: u32| {
-                moves.iter().enumerate().any(|(other, moved)| {
-                    other != index && if old { &moved.old } else { &moved.new }.contains(&line)
-                })
+            let (Some(old_hunk), Some(new_hunk)) = (
+                hunk(true, moves[index].old.start),
+                hunk(false, moves[index].new.start),
+            ) else {
+                continue;
             };
-            let grow = |old: bool| {
-                let (range, lines) = if old {
-                    (&moves[index].old, &self.old)
+            let free = |old: bool, line: u32| {
+                let (hunk, lines) = if old {
+                    (&old_hunk, &self.old)
                 } else {
-                    (&moves[index].new, &self.new)
+                    (&new_hunk, &self.new)
                 };
-                let hunk = self.changes.iter().find_map(|change| {
-                    let hunk = if old { &change.old } else { &change.new };
-                    hunk.contains(&range.start).then(|| hunk.clone())
-                })?;
-                let free = |line: u32| blank(lines, line) && !taken(old, line);
-                let mut grown = range.clone();
-                while grown.start > hunk.start && free(grown.start - 1) {
-                    grown.start -= 1;
-                }
-                while grown.end < hunk.end && free(grown.end) {
-                    grown.end += 1;
-                }
-                Some(grown)
+                hunk.contains(&line)
+                    && lines[line as usize].trim().is_empty()
+                    && !moves.iter().enumerate().any(|(other, moved)| {
+                        other != index && if old { &moved.old } else { &moved.new }.contains(&line)
+                    })
             };
-            if let (Some(old), Some(new)) = (grow(true), grow(false))
-                && old != moves[index].old
-                && new != moves[index].new
+            let mut grown = moves[index].clone();
+            while grown.old.start > 0
+                && grown.new.start > 0
+                && free(true, grown.old.start - 1)
+                && free(false, grown.new.start - 1)
             {
-                (moves[index].old, moves[index].new) = (old, new);
+                grown.old.start -= 1;
+                grown.new.start -= 1;
             }
+            while free(true, grown.old.end) && free(false, grown.new.end) {
+                grown.old.end += 1;
+                grown.new.end += 1;
+            }
+            moves[index] = grown;
         }
         moves
     }

@@ -3438,11 +3438,11 @@ fn move_end(view: &FileView, row: Row, side: Option<Side>) -> Option<(usize, boo
     match (side, row.old, row.new) {
         (Some(Side::Old) | None, Some(old), None) | (Some(Side::Old), Some(old), _) => all
             .iter()
-            .position(|found| found.old.start == old)
+            .position(|found| view.comparison.label_line(found, true) == old)
             .map(|index| (index, true)),
         (Some(Side::New) | None, _, Some(new)) => all
             .iter()
-            .position(|found| found.new.start == new)
+            .position(|found| view.comparison.label_line(found, false) == new)
             .map(|index| (index, false)),
         _ => None,
     }
