@@ -390,7 +390,7 @@ fn a_huge_uneven_block_reports_stopping_early_unless_computed_exactly() {
     });
 
     let quick = Comparison::new(&old, &new, true);
-    let exact = Comparison::exhaustive(&old, &new, true);
+    let exact = Comparison::exact(&old, &new, true, None).expect("no deadline");
 
     assert!(quick.stopped_early());
     assert!(!exact.stopped_early());

@@ -106,6 +106,8 @@ gen_old = "".join(f"export const OLD_{n} = {n};\n" for n in range(10000))
 gen_new = "".join(f"export const NEW_{n} = {n * 2};\n" for n in range(10000))
 routes_old = "".join(f"export const route{n} = '/old/{n}';\n" for n in range(600))
 routes_new = "".join(f"export const path{n} = '/new/{n * 7}';\n" for n in range(700))
+handlers_old = "".join(f"export const handler{n} = '/old/{n}';\n" for n in range(8000))
+handlers_new = "".join(f"export const endpoint{n} = '/new/{n * 7}';\n" for n in range(9000))
 
 if stage == "many":
     for n in range(200):
@@ -125,6 +127,7 @@ if stage == "base":
     put("README.md", "# Fixture\n\nA repository for the diff panel check.\n\n- one\n- two\n")
     put("gen/schema.ts", gen_old)
     put("gen/routes.ts", routes_old)
+    put("gen/handlers.ts", handlers_old)
     put("docs/guide.md", "# Guide\n\nRead the README first.\n")
     for n in range(200):
         put(f"many/part{n // 20:02}/module_{n:03}.rs", f"pub fn value_{n}() -> u32 {{\n    {n}\n}}\n")
@@ -142,6 +145,7 @@ else:
     put("README.md", "# Fixture\n\nA repository for the **diff panel** check.\n\n- one\n- two\n- three\n")
     put("gen/schema.ts", gen_new)
     put("gen/routes.ts", routes_new)
+    put("gen/handlers.ts", handlers_new)
 PY
 }
 

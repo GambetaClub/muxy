@@ -119,14 +119,31 @@ fn unchanged_pairs(left: &[&str], right: &[&str]) -> Vec<(usize, usize)> {
 
 type Hunk = (Range<u32>, Range<u32>);
 
-fn moves(old: &[String], new: &[String], hunks: &[Hunk], limited: bool) -> Option<Vec<Move>> {
+#[derive(Clone, Copy)]
+enum Budget {
+    Capped,
+    Until(std::time::Instant),
+    Unbounded,
+}
+
+impl Budget {
+    fn capped(self) -> bool {
+        matches!(self, Self::Capped)
+    }
+
+    fn late(self) -> bool {
+        matches!(self, Self::Until(deadline) if std::time::Instant::now() > deadline)
+    }
+}
+
+fn moves(old: &[String], new: &[String], hunks: &[Hunk], budget: Budget) -> Option<Vec<Move>> {
     let removals: Vec<usize> = (0..hunks.len())
         .filter(|index| hunks[*index].0.len() >= MIN_MOVE)
         .collect();
     let additions: Vec<usize> = (0..hunks.len())
         .filter(|index| hunks[*index].1.len() >= MIN_MOVE)
         .collect();
-    if limited && removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
+    if budget.capped() && removals.len().saturating_mul(additions.len()) > MOVE_PAIRS {
         return None;
     }
     let text = |lines: &[String], range: &Range<u32>| -> Vec<String> {
@@ -137,6 +154,9 @@ fn moves(old: &[String], new: &[String], hunks: &[Hunk], limited: bool) -> Optio
     };
     let mut candidates = Vec::new();
     for &removal in &removals {
+        if budget.late() {
+            return None;
+        }
         let left = text(old, &hunks[removal].0);
         let left: Vec<&str> = left.iter().map(String::as_str).collect();
         for &addition in additions.iter().filter(|addition| **addition != removal) {
@@ -425,11 +445,17 @@ pub(crate) struct Comparison {
 
 impl Comparison {
     pub(crate) fn new(old: &str, new: &str, ignore_whitespace: bool) -> Self {
-        Self::compute(old, new, ignore_whitespace, true)
+        Self::compute(old, new, ignore_whitespace, Budget::Capped).unwrap_or_default()
     }
 
-    pub(crate) fn exhaustive(old: &str, new: &str, ignore_whitespace: bool) -> Self {
-        Self::compute(old, new, ignore_whitespace, false)
+    pub(crate) fn exact(
+        old: &str,
+        new: &str,
+        ignore_whitespace: bool,
+        deadline: Option<std::time::Instant>,
+    ) -> Option<Self> {
+        let budget = deadline.map_or(Budget::Unbounded, Budget::Until);
+        Self::compute(old, new, ignore_whitespace, budget)
     }
 
     pub(crate) fn line_counts(&self) -> (u64, u64) {
@@ -447,7 +473,7 @@ impl Comparison {
         self.moves_capped || self.align_capped
     }
 
-    fn compute(old: &str, new: &str, ignore_whitespace: bool, limited: bool) -> Self {
+    fn compute(old: &str, new: &str, ignore_whitespace: bool, budget: Budget) -> Option<Self> {
         let mut input = InternedInput::default();
         input.update_before(old.lines().map(|line| line_key(line, ignore_whitespace)));
         input.update_after(new.lines().map(|line| line_key(line, ignore_whitespace)));
@@ -465,7 +491,7 @@ impl Comparison {
         };
         let mut hunks: Vec<Hunk> = diff.hunks().map(|hunk| (hunk.before, hunk.after)).collect();
         let key = |line: &String| line_key(line, ignore_whitespace).to_owned();
-        let found = moves(&comparison.old, &comparison.new, &hunks, limited).map(|found| {
+        let found = moves(&comparison.old, &comparison.new, &hunks, budget).map(|found| {
             let old: Vec<String> = comparison.old.iter().map(key).collect();
             let new: Vec<String> = comparison.new.iter().map(key).collect();
             let slid = found.iter().fold(false, |slid, moved| {
@@ -474,15 +500,18 @@ impl Comparison {
                     | slid
             });
             if slid {
-                moves(&comparison.old, &comparison.new, &hunks, limited).unwrap_or(found)
+                moves(&comparison.old, &comparison.new, &hunks, budget).unwrap_or(found)
             } else {
                 found
             }
         });
         let (mut old_line, mut new_line) = (0, 0);
         for (before, after) in hunks {
+            if budget.late() {
+                return None;
+            }
             comparison.unchanged(&mut old_line, &mut new_line, before.start);
-            comparison.change(before, after, limited);
+            comparison.change(before, after, budget);
             old_line = comparison.changes.last().map_or(0, |change| change.old.end);
             new_line = comparison.changes.last().map_or(0, |change| change.new.end);
         }
@@ -492,7 +521,7 @@ impl Comparison {
             Some(found) => comparison.moves = comparison.widened(found),
             None => comparison.moves_capped = true,
         }
-        comparison
+        (!budget.late()).then_some(comparison)
     }
 
     fn widened(&self, mut moves: Vec<Move>) -> Vec<Move> {
@@ -547,14 +576,14 @@ impl Comparison {
         }
     }
 
-    fn change(&mut self, old: Range<u32>, new: Range<u32>, limited: bool) {
+    fn change(&mut self, old: Range<u32>, new: Range<u32>, budget: Budget) {
         let index = u32::try_from(self.changes.len()).ok();
         let side_by_side = self.side_by_side.len();
         let inline = self.inline.len();
         let (pairs, capped) = align(
             &self.old[old.start as usize..old.end as usize],
             &self.new[new.start as usize..new.end as usize],
-            limited,
+            budget,
         );
         self.align_capped |= capped;
         let (mut left, mut right) = (old.start, new.start);
@@ -680,7 +709,7 @@ fn similarity(left: &[(char, char)], right: &[(char, char)]) -> usize {
     2000 * common / (left.len() + right.len())
 }
 
-fn align(old: &[String], new: &[String], limited: bool) -> (Vec<(u32, u32, bool)>, bool) {
+fn align(old: &[String], new: &[String], budget: Budget) -> (Vec<(u32, u32, bool)>, bool) {
     let old: Vec<_> = old.iter().map(|line| bigrams(line)).collect();
     let new: Vec<_> = new.iter().map(|line| bigrams(line)).collect();
     let score = |left: usize, right: usize| {
@@ -688,7 +717,7 @@ fn align(old: &[String], new: &[String], limited: bool) -> (Vec<(u32, u32, bool)
         (score >= SIMILAR).then_some(score)
     };
     let index = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
-    let capped = limited && old.len().saturating_mul(new.len()) > ALIGN_CELLS;
+    let capped = budget.capped() && old.len().saturating_mul(new.len()) > ALIGN_CELLS;
     if old.len() == new.len() || capped {
         let pairs = (0..old.len().min(new.len()))
             .filter_map(|line| {
@@ -701,6 +730,9 @@ fn align(old: &[String], new: &[String], limited: bool) -> (Vec<(u32, u32, bool)
     let width = new.len() + 1;
     let mut best = vec![0_usize; (old.len() + 1) * width];
     for left in (0..old.len()).rev() {
+        if budget.late() {
+            return (Vec::new(), false);
+        }
         for right in (0..new.len()).rev() {
             let paired =
                 score(left, right).map_or(0, |score| score + best[(left + 1) * width + right + 1]);

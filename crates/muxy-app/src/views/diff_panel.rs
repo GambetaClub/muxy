@@ -1532,7 +1532,7 @@ fn file_body(
     };
     let finder = find_bar(tab, panel, model, cx);
     let notice = shown
-        .filter(|view| view.comparison.stopped_early())
+        .filter(|view| view.comparison.stopped_early() && !view.computing)
         .map(|_| stopped_early(id, model, cx));
     div()
         .flex()
@@ -1959,7 +1959,7 @@ fn stopped_early(id: TabId, model: &AppModel, cx: &mut Context<AppModel>) -> gpu
                 "diff-panel-compute-anyway",
                 muxy_ui::controls::Button::secondary(&tr!("Compute Exactly")),
                 move |_, _, cx| {
-                    let _ = entity.update(cx, |model, cx| model.compute_diff_anyway(id, cx));
+                    let _ = entity.update(cx, |model, cx| model.compute_diff_exactly(id, None, cx));
                 },
             )
             .debug_selector(|| "diff-panel-compute-anyway".into()),
@@ -3891,6 +3891,7 @@ mod tests {
             comparison: Rc::new(Comparison::new("a\nb\n", "a\nc\n", true)),
             spans: None,
             widest: 10,
+            computing: false,
         };
         for (index, row) in view.comparison.side_by_side.iter().enumerate() {
             for side in [Some(Side::Old), Some(Side::New), None] {

@@ -118,7 +118,8 @@ shoot not-a-repo plain '{}'
 shoot no-target orphan '{}'
 shoot error locked '{"file":"secret.txt"}'
 shoot loading feature '{"file":"gen/schema.ts"}' 0
-shoot stopped-early feature '{"file":"gen/routes.ts"}'
+shoot stopped-early feature '{"file":"gen/handlers.ts"}' 5
+shoot computed-exactly feature '{"file":"gen/routes.ts"}'
 shoot files-top feature '{"file":"gen/routes.ts"}'
 shoot files-selected-last feature '{"file":"web/long.js"}'
 shoot find-current-match feature '{"file":"src/lib.rs","find":"retries","find_match":0}'

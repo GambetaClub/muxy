@@ -53,6 +53,8 @@ pub(crate) struct DiffPanel {
 
 type FoundKey = (*const Comparison, bool, String, find::Options);
 
+const EXACT_BUDGET: std::time::Duration = std::time::Duration::from_secs(1);
+
 pub(crate) struct Shown {
     pub(crate) inline: bool,
     pub(crate) comparison: std::rc::Weak<Comparison>,
@@ -65,7 +67,7 @@ impl DiffPanel {
     }
 
     pub(crate) fn file_loading(&self) -> bool {
-        self.requested.is_some()
+        self.requested.is_some() || matches!(&self.file, FileContent::Ready(view) if view.computing)
     }
 
     pub(crate) fn folder(&self) -> Option<String> {
@@ -185,6 +187,7 @@ pub(crate) struct FileView {
     pub(crate) comparison: Rc<Comparison>,
     pub(crate) spans: Option<Rc<[Vec<Spans>; 2]>>,
     pub(crate) widest: usize,
+    pub(crate) computing: bool,
 }
 
 pub(crate) fn display_path(file: &GitChangedFile) -> String {
@@ -761,11 +764,18 @@ impl AppModel {
         cx.notify();
     }
 
-    pub(crate) fn compute_diff_anyway(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        let Some(FileContent::Ready(view)) = self.diff_panels.get(&tab).map(|panel| &panel.file)
+    pub(crate) fn compute_diff_exactly(
+        &mut self,
+        tab: TabId,
+        budget: Option<std::time::Duration>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(FileContent::Ready(view)) =
+            self.diff_panels.get_mut(&tab).map(|panel| &mut panel.file)
         else {
             return;
         };
+        view.computing = true;
         let request = view.request.clone();
         let comparison = Rc::clone(&view.comparison);
         let (old, new, ignore_whitespace) = (
@@ -773,10 +783,12 @@ impl AppModel {
             comparison.new.join("\n"),
             comparison.ignore_whitespace,
         );
-        let computed = cx
-            .background_spawn(async move { Comparison::exhaustive(&old, &new, ignore_whitespace) });
+        let computed = cx.background_spawn(async move {
+            let deadline = budget.map(|budget| std::time::Instant::now() + budget);
+            Comparison::exact(&old, &new, ignore_whitespace, deadline)
+        });
         cx.spawn(async move |model, cx| {
-            let full = Rc::new(computed.await);
+            let full = computed.await.map(Rc::new);
             let _ = model.update(cx, |model, cx| {
                 let expanded = model.tab(tab).is_some_and(|tab| tab.diff.expanded);
                 if let Some(panel) = model.diff_panels.get_mut(&tab)
@@ -784,9 +796,12 @@ impl AppModel {
                     && view.request == request
                     && Rc::ptr_eq(&view.comparison, &comparison)
                 {
-                    view.comparison = full;
-                    panel.shown.replace(None);
-                    panel.collapse(expanded);
+                    view.computing = false;
+                    if let Some(full) = full {
+                        view.comparison = full;
+                        panel.shown.replace(None);
+                        panel.collapse(expanded);
+                    }
                 }
                 cx.notify();
             });
@@ -1473,16 +1488,24 @@ impl AppModel {
             .filter(|tab| tab.diff.expanded)
             .map(|tab| tab.id)
             .collect();
+        let mut shown = Vec::new();
         for (tab, panel) in &mut self.diff_panels {
             if panel.requested.as_ref() == Some(request) {
+                shown.push(*tab);
                 panel.requested = None;
                 panel.file = FileContent::Ready(FileView {
                     request: request.clone(),
                     comparison: Rc::clone(comparison),
                     spans: None,
                     widest,
+                    computing: false,
                 });
                 panel.collapse(expanded.contains(tab));
+            }
+        }
+        if comparison.stopped_early() {
+            for tab in shown {
+                self.compute_diff_exactly(tab, Some(EXACT_BUDGET), cx);
             }
         }
         cx.notify();
