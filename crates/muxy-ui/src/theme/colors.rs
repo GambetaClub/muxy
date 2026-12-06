@@ -70,6 +70,14 @@ impl Theme {
         let danger = theme.palette_color(1).unwrap_or(rgb(0xec_48_99));
         let diff_add = theme.palette_color(2).unwrap_or(rgb(0x22_c5_5e));
         let diff_hunk = theme.palette_color(6).unwrap_or(accent);
+        let renamed = [diff_hunk, accent, theme.palette_color(5).unwrap_or(accent)]
+            .into_iter()
+            .find(|color| {
+                [diff_add, danger, warning]
+                    .iter()
+                    .all(|other| hue_gap((*color).into(), (*other).into()) >= 0.06)
+            })
+            .unwrap_or(diff_hunk);
         let light = Hsla::from(bg).l > 0.5;
         let over = |color: Rgba, alpha: f32, under: Hsla| {
             let mut alpha = alpha;
@@ -90,7 +98,7 @@ impl Theme {
             over(danger, 0.28, removed_line),
         ];
         let code = |color: Hsla| readable(color, &code_backgrounds);
-        let on_bg = [warning, diff_add, danger, diff_hunk]
+        let on_bg = [warning, diff_add, danger, renamed]
             .map(|color| readable(color.into(), &[bg.into()]));
         let fill = |alpha: f32| blend(with_alpha(accent, alpha).into(), bg.into());
         let mut alpha = if light { 0.16 } else { 0.24 };
@@ -131,7 +139,7 @@ impl Theme {
                 modified: listed(warning),
                 added: listed(diff_add),
                 removed: listed(danger),
-                renamed: listed(diff_hunk),
+                renamed: listed(renamed),
             },
             list_selected,
             syntax: SyntaxColors {
@@ -181,6 +189,11 @@ fn blend(top: Hsla, bottom: Hsla) -> Hsla {
         a: 1.0,
     }
     .into()
+}
+
+fn hue_gap(left: Hsla, right: Hsla) -> f32 {
+    let gap = (left.h - right.h).abs();
+    gap.min(1.0 - gap)
 }
 
 fn relative_luminance(color: Hsla) -> f32 {
@@ -294,6 +307,13 @@ mod tests {
             if ["Dark Modern", "Brogrammer", "Atom One Light"].contains(&name) {
                 for color in colored {
                     assert!(color.s >= 0.4, "{name}: {color:?} lost its hue");
+                }
+                let statuses = [diff.modified, diff.added, diff.removed, diff.renamed];
+                for (index, status) in statuses.iter().enumerate() {
+                    for other in &statuses[index + 1..] {
+                        let gap = hue_gap(*status, *other);
+                        assert!(gap >= 0.05, "{name}: {status:?} and {other:?} share a hue");
+                    }
                 }
             }
         }
