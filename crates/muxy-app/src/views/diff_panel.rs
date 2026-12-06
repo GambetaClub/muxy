@@ -2441,15 +2441,23 @@ fn compared(
         if !item_style.banner(&item_view, row.1, inline) {
             return line.into_any_element();
         }
+        let labelled = |side, filler: bool| {
+            let label = banner(Some(side));
+            div()
+                .when(label.is_none() && filler, |half| {
+                    half.bg(pattern_slash(item_style.theme.diff.hatch, 1.5, 5.0))
+                })
+                .children(label)
+        };
         let banners = if inline {
             div().flex().w_full().children(banner(None))
         } else {
             div()
                 .flex()
                 .w_full()
-                .child(div().flex_none().w(left).children(banner(Some(Side::Old))))
+                .child(labelled(Side::Old, row.1.old.is_none()).flex_none().w(left))
                 .child(divider())
-                .child(div().flex_1().children(banner(Some(Side::New))))
+                .child(labelled(Side::New, row.1.new.is_none()).flex_1())
         };
         div()
             .flex()
