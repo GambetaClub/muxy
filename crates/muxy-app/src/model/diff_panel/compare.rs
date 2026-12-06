@@ -489,10 +489,48 @@ impl Comparison {
         let end = u32::try_from(comparison.old.len()).unwrap_or(u32::MAX);
         comparison.unchanged(&mut old_line, &mut new_line, end);
         match found {
-            Some(found) => comparison.moves = found,
+            Some(found) => comparison.moves = comparison.widened(found),
             None => comparison.moves_capped = true,
         }
         comparison
+    }
+
+    fn widened(&self, mut moves: Vec<Move>) -> Vec<Move> {
+        let blank = |lines: &[String], line: u32| lines[line as usize].trim().is_empty();
+        for index in 0..moves.len() {
+            let taken = |old: bool, line: u32| {
+                moves.iter().enumerate().any(|(other, moved)| {
+                    other != index && if old { &moved.old } else { &moved.new }.contains(&line)
+                })
+            };
+            let grow = |old: bool| {
+                let (range, lines) = if old {
+                    (&moves[index].old, &self.old)
+                } else {
+                    (&moves[index].new, &self.new)
+                };
+                let hunk = self.changes.iter().find_map(|change| {
+                    let hunk = if old { &change.old } else { &change.new };
+                    hunk.contains(&range.start).then(|| hunk.clone())
+                })?;
+                let free = |line: u32| blank(lines, line) && !taken(old, line);
+                let mut grown = range.clone();
+                while grown.start > hunk.start && free(grown.start - 1) {
+                    grown.start -= 1;
+                }
+                while grown.end < hunk.end && free(grown.end) {
+                    grown.end += 1;
+                }
+                Some(grown)
+            };
+            if let (Some(old), Some(new)) = (grow(true), grow(false))
+                && old != moves[index].old
+                && new != moves[index].new
+            {
+                (moves[index].old, moves[index].new) = (old, new);
+            }
+        }
+        moves
     }
 
     fn unchanged(&mut self, old: &mut u32, new: &mut u32, until: u32) {
