@@ -2211,11 +2211,15 @@ impl Style {
     }
 
     fn glyphs(&self) -> Pixels {
-        self.metrics.icon_sm() + self.metrics.spacing3()
+        if self.moves {
+            self.metrics.icon_sm() + self.metrics.spacing3()
+        } else {
+            px(0.0)
+        }
     }
 
     fn number_width(&self, char_width: Pixels) -> Pixels {
-        columns(char_width, self.digits) + self.metrics.spacing5() + self.metrics.spacing3()
+        columns(char_width, self.digits) + self.metrics.spacing2() + self.metrics.spacing3()
     }
 
     fn numbers(&self, char_width: Pixels, inline: bool) -> Pixels {
@@ -2465,7 +2469,7 @@ fn code_style(
         found: model
             .diff_matches(tab.id)
             .map(|found| (found, tab.diff.find_match.map(|current| current as usize))),
-        moves: !tab.diff.hide_moves,
+        moves: !tab.diff.hide_moves && !comparison.moves.is_empty(),
         only: if comparison.old.is_empty() {
             Some(Side::New)
         } else if comparison.new.is_empty() {
@@ -3637,7 +3641,7 @@ fn half(
             .flex_none()
             .w(number_width)
             .pl(m.spacing3())
-            .pr(m.spacing5())
+            .pr(m.spacing2())
             .flex()
             .justify_end()
             .text_color(if current { theme.fg } else { theme.fg_dim })
