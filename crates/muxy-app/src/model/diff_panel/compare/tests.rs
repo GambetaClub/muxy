@@ -81,6 +81,7 @@ fn only_the_changed_part_of_a_paired_line_is_marked() {
             vec![23..24],
             vec![23..24],
         ),
+        ("    199  ", "    598", vec![4..7], vec![4..7]),
     ] {
         let comparison = Comparison::new(&format!("{old}\n"), &format!("{new}\n"), true);
         assert_eq!(comparison.old_marks[0], old_marks, "{old} -> {new}");
@@ -206,7 +207,10 @@ fn a_changed_block_pairs_lines_by_position_when_counts_match_and_by_similarity_o
             .map(|row| (row.old, row.new))
             .collect();
         assert_eq!(changed, rows, "{new}");
-        if old.contains("total") {
+        if old.contains("total") && !old.contains("count") {
+            assert_eq!(comparison.old_marks[1].first(), Some(&(4..15)));
+            assert_eq!(comparison.new_marks[1].first(), Some(&(4..31)));
+        } else if old.contains("total") {
             assert!(comparison.old_marks[1].is_empty() && comparison.new_marks[1].is_empty());
         }
         for row in &rows {

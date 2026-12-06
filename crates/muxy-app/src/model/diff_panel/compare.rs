@@ -633,6 +633,16 @@ impl Comparison {
                 );
                 self.old_marks[paired_left as usize] = old_marks;
                 self.new_marks[paired_right as usize] = new_marks;
+            } else if old.len() == 1 && new.len() == 1 {
+                let content = |line: &str| {
+                    let start = line.len() - line.trim_start().len();
+                    (start < line.trim_end().len())
+                        .then(|| start..line.trim_end().len())
+                        .into_iter()
+                        .collect()
+                };
+                self.old_marks[paired_left as usize] = content(&self.old[paired_left as usize]);
+                self.new_marks[paired_right as usize] = content(&self.new[paired_right as usize]);
             }
             self.side_by_side.push(Row {
                 old: Some(paired_left),
