@@ -1393,7 +1393,11 @@ impl AppModel {
             .old
             .iter()
             .chain(&comparison.new)
-            .map(|line| line.chars().count())
+            .map(|line| {
+                line.chars()
+                    .map(|character| if character == '\t' { 4 } else { 1 })
+                    .sum::<usize>()
+            })
             .max()
             .unwrap_or(0);
         let expanded: Vec<TabId> = self
