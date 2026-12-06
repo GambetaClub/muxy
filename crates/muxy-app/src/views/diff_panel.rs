@@ -172,6 +172,7 @@ fn busy(model: &AppModel) -> AnyElement {
         .bottom_0()
         .h(px(2.0))
         .overflow_hidden()
+        .bg(model.theme.accent.opacity(0.25))
         .child(
             div()
                 .absolute()
